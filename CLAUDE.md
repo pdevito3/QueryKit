@@ -25,6 +25,8 @@ QueryKit is a .NET library for parsing and applying filtering and sorting operat
   - `/QueryKit.WebApiTestProject/` - Test web API for integration scenarios
   - `/SharedTestingHelper/` - Shared test utilities and data builders
 
+- **Measuring Instruments**: `/tools/` - Compares results, speed, and Native AOT behavior with the published package QueryKit 1.18.0. It is not in QueryKit.sln and it is not packed. See `tools/README.md`
+
 ## Development Commands
 
 ### Building
