@@ -94,6 +94,26 @@ public class InitializerTests
         app.Run().Should().Equal("members of Seed -> Id", "members of Order -> Id");
     }
 
+    [Theory]
+    [InlineData("", "members of Seed -> QueryKitMetadataException")]
+    [InlineData("QueryKit.Generated.AppShapes.Load();", "members of Seed -> Id")]
+    public void an_app_that_filters_in_its_own_initializer_loads_its_shapes_first(string first, string expected)
+    {
+        var app = TestApp.Of($$"""
+            public class Seed { public int Id { get; set; } }
+            static class Startup
+            {
+                [System.Runtime.CompilerServices.ModuleInitializer]
+                internal static void Run() { {{first}} Probe.Members<Seed>(); }
+            }
+            """, "Probe.Members<Seed>();");
+
+        var lines = app.Run();
+
+        lines.Should().HaveCount(2).And.HaveElementAt(1, "members of Seed -> Id");
+        lines[0].Should().StartWith(expected);
+    }
+
     [Fact]
     public void two_threads_start_two_assemblies_that_wait_for_each_other()
     {

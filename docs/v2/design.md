@@ -323,7 +323,7 @@ Two libraries can be built against different versions of one entity assembly. Th
 
 Each slot holds an immutable array of factories. `Register` swaps in a longer array with `Interlocked.CompareExchange`, and the merged shape belongs to that array. A registration in any order, on any thread, therefore never leaves a stale shape. Registration builds nothing.
 
-`[ModuleInitializer]` runs before any other code in the module. A call in the project's own source sits in the assembly that generated the shape, so the shape is always registered in time.
+`[ModuleInitializer]` runs before any other code in the module, except the module initializers of the project itself. A call in the project's own source sits in the assembly that generated the shape, so the shape is registered in time. A project that filters in a module initializer of its own must first call `QueryKit.Generated.<AssemblyName>Shapes.Load()`.
 
 A shape can also come from a referenced assembly, for example when a shared project holds the `QueryKitType` attributes. .NET runs that assembly's initializer only when some of its code runs. For this reason each generated assembly has a public class, `QueryKit.Generated.<AssemblyName>Shapes`, with one method, `Load()`. In the class name, `_` replaces each character that C# does not allow. The static constructor of that class passes the `Load` of each reference to `AddSource`, and then registers the shapes. QueryKit calls every source when a lookup of a type, a member, or a `SoundsLike` method finds nothing, and then looks again. A source that has finished does nothing. A source that another thread still runs makes the lookup wait. For this reason no flag says that a source is loaded. Native AOT runs every initializer at startup.
 
@@ -800,6 +800,7 @@ Types that generated code cannot serve:
 
 32. `HasConversion<string>` does not build a type with `required` members, unless its constructor has `[SetsRequiredMembers]`.
 33. A path does not go into a type of `System.Reflection`, such as `Handler.Name` on a `System.Type` property, or into a member whose type is an interface with an unimplemented static abstract member.
+34. A filter in a module initializer of the same project throws `QueryKitMetadataException`, unless the initializer first calls `QueryKit.Generated.<AssemblyName>Shapes.Load()`.
 
 Configuration:
 
