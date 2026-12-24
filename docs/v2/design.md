@@ -1,6 +1,6 @@
 # QueryKit v2 design
 
-QueryKit v2 parses the same filter and sort strings as v1.18.0 and gives the same results. It allocates less, uses no reflection, and runs under Native AOT. This document sets the types, the signatures, and the order of work. Section 9 lists every breaking change.
+QueryKit v2 parses the same filter and sort strings as v1.18.0 and gives the same results. It allocates less, uses no reflection, and runs under Native AOT. This document sets the types, the signatures, and the order of work. The consumer API stays the same, except where v1 was wrong or where a member has no use left. Section 9 lists every breaking change.
 
 Four decisions came with the task and are not argued here:
 
@@ -22,11 +22,13 @@ text -> FilterReader -> SyntaxNode[] -> FilterBinder -> TreeBuilder -> Expressio
 2. `FilterBinder` resolves names against `TypeShape<T>`, converts values, and applies the rules for allow lists, depth, and ignored clauses.
 3. The binder calls one of two builders. `TreeBuilder` makes an expression tree with v1's shape. `StepBuilder` makes a chain of small objects that test rows directly.
 
-Two limits hold whatever we build, so they come first.
+Three limits hold whatever we build, so they come first.
 
 **EF Core cannot run a QueryKit filter under Native AOT today.** EF's documentation says that its Native AOT support is experimental, and that [dynamic queries are not supported](https://learn.microsoft.com/en-us/ef/core/performance/nativeaot-and-precompiled-queries#dynamic-queries-are-not-supported). A filter that arrives as text is always a dynamic query. Under AOT, v2 promises parsing, tree building, and in-memory filters and sorts. If EF adds dynamic queries under AOT, v2 should need no change, but nobody can test that today.
 
-**"No `Compile()`" and "never slower at any row count" cannot both hold.** v2 was faster than v1 in every measured case up to 20,000 rows. From about 100,000 in-memory rows, a filter with several cheap clauses is slower, by up to 2 times. Section 6 has the numbers, and section 10 asks the user to accept the gap.
+**A source generator never sees the output of another source generator.** A QueryKit call in a `.razor` file is such output, and so is a property that `[ObservableProperty]` makes from a field. An analyzer sees everything, so the package has one that compares the final compilation with the generated shapes. It turns each gap into a build error or warning that gives the fix (section 3.7).
+
+**"No `Compile()`" and "never slower at any row count" cannot both hold.** v2 was faster than v1 in every measured case up to 20,000 rows. From about 100,000 in-memory rows, a filter with several cheap clauses is slower, by up to 2 times. Section 6 has the numbers, and section 10 asks the user to accept the gap. Every time in this document is provisional, because the machine was loaded. The final benchmark (U9) decides what the README can claim.
 
 ## 2. Public API
 
@@ -45,7 +47,7 @@ Every public member of v1.18.0 is in this section. "Same" means the same name, s
 | `SortParser.SortExpressionInfo<T>` with `Expression`, `IsAscending` | Same | |
 | `QueryKitPropertyMappings.Property`, `DerivedProperty`, `CustomOperation` | Same | |
 | `QueryKitPropertyMappings.GetPropertyInfo`, `GetPropertyInfoByQueryName`, `GetDerivedPropertyInfoByQueryName`, `GetCustomOperationInfoByQueryName`, `GetPropertyPathByQueryName`, `GetMaxDepthForProperty` | Same | |
-| `QueryKitPropertyMappings.ReplaceAliasesWithPropertyPaths` | Removed | The parser stopped using it. Only two tests call it |
+| `QueryKitPropertyMappings.ReplaceAliasesWithPropertyPaths` | Removed | Obsolete. It was a step of an old parser that rewrote the filter text. The parser stopped using it, and it also rewrites names inside quoted values |
 | `QueryKitPropertyMapping<TModel>`: constructor, `PreventFilter`, `PreventSort`, `HasQueryName`, `HasConversion<TTarget>`, `HasMaxDepth`, `HasCaseInsensitiveMode` | Same | |
 | `QueryKitCustomOperationMapping<TModel>`: `HasQueryName`, `PreventFilter` | Same | |
 | `QueryKitPropertyInfo`: `Name`, `CanFilter`, `CanSort`, `QueryName`, `CaseInsensitiveComparison` | Same | |
@@ -81,19 +83,17 @@ The settings on both `IQueryKitConfiguration` and `QueryKitSettings` are the ope
 | v1 member | v2 | Reason |
 |---|---|---|
 | `ComparisonOperator`: 24 factory methods (`EqualsOperator(bool caseInsensitive = false, bool usesAll = false)` and so on) | Same | |
-| `ComparisonOperator`: 24 `CaseSensitive...Operator` fields | Changed to `readonly` | Any code could replace `==` for the whole process |
-| `ComparisonOperator`: `GetByOperatorString`, `Operator()`, `IsCountOperator()`, `IsStringComparisonOperator`, `CaseInsensitive`, `UsesAll`, `CaseSensitiveAppendix`, `AllPrefix` | Same | Custom operations receive an operator and read these |
-| `ComparisonOperator.GetExpression<T>` | Removed | It builds trees by reflection. `TreeBuilder` does this work |
-| `ComparisonOperator` protected constructor | Removed, and the class is sealed | The parser cannot call a consumer's operator. `CustomOperation` is the supported way |
+| `ComparisonOperator`: 24 `CaseSensitive...Operator` fields | Changed to `readonly` | Any code could replace `==` for the whole process, and a parser reads these from many threads |
+| `ComparisonOperator`: `GetByOperatorString`, `Operator()`, `IsCountOperator()`, `IsStringComparisonOperator()`, `CaseInsensitive`, `UsesAll`, `CaseSensitiveAppendix`, `AllPrefix` | Same | Custom operations receive an operator and read these |
+| `GetExpression` on `ComparisonOperator`, `LogicalOperator`, and `ArithmeticOperator` | Same | Each forwards to the code in `Trees/` that builds the same clause for a filter. An operand type with no shape throws `QueryKitMetadataException` |
 | `LogicalOperator`: `AndOperator`, `OrOperator`, `GetByOperatorString`, `Operator()` | Same | |
-| `LogicalOperator`: `GetExpression`, constructor | Removed, and the class is sealed | As for `ComparisonOperator` |
 | `ArithmeticOperator`: `Symbol`, `Precedence`, `FromSymbol`, `Add`, `Subtract`, `Multiply`, `Divide`, `Modulo` | Same | |
-| `ArithmeticOperator`: `GetExpression`, protected constructor | Removed, and the class is sealed | Only the parser used them |
-| From SmartEnum: `Name`, `Value`, `List`, `ToString`, equality, `FromName`, `TryFromName`, `FromValue`, `TryFromValue`, conversions to and from `int` | Same | Declared on the operator classes. A failed lookup throws `QueryKitParsingException`, not `SmartEnumNotFoundException` |
-| From SmartEnum: `CompareTo`, `<`, `<=`, `>`, `>=`, `When`, `Then` | Removed | The order of operators has no meaning, and a C# `switch` does the work of `When` |
+| The protected constructors of the three classes, and the protected setters of `CaseInsensitive` and `UsesAll` | Removed, and the classes are sealed | Obsolete. No API accepts an operator that a consumer writes. `CustomOperation` is the supported way |
+| From SmartEnum: `Name`, `Value`, `List`, `ToString`, `GetHashCode`, equality, `CompareTo`, `<`, `<=`, `>`, `>=`, `FromName`, `TryFromName`, `FromValue`, `TryFromValue`, and conversions to and from `int` | Same | Declared on the operator classes, with the same overloads. A failed lookup throws `QueryKitParsingException`, because `SmartEnumNotFoundException` is a type of the removed package |
+| From SmartEnum: `When` and `Then` | Removed | They return types of the removed package. A C# `switch` does their work |
 
 ```csharp
-public sealed class ComparisonOperator : IEquatable<ComparisonOperator>
+public sealed class ComparisonOperator : IEquatable<ComparisonOperator>, IComparable<ComparisonOperator>
 {
     public const char CaseSensitiveAppendix = '*';
     public const char AllPrefix = '%';
@@ -103,16 +103,18 @@ public sealed class ComparisonOperator : IEquatable<ComparisonOperator>
     public int Value { get; }                        // 0 to 23, unchanged from v1
     public bool CaseInsensitive { get; }
     public bool UsesAll { get; }
-    public bool IsStringComparisonOperator { get; }
 
     public static readonly ComparisonOperator CaseSensitiveEqualsOperator;   // and 23 more
     public static ComparisonOperator EqualsOperator(bool caseInsensitive = false, bool usesAll = false); // and 23 more
 
     public static ComparisonOperator GetByOperatorString(string op, bool caseInsensitive = false, bool usesAll = false);
-    public string Operator();                        // Name, plus "*" when case-insensitive
+    // Name, plus "*" when case-insensitive. The operators > < >= <= ~~ !~ have no "*" form and return Name.
+    public string Operator();
     public bool IsCountOperator();
-    // FromName, TryFromName, FromValue, TryFromValue, int conversions.
-    // Equality compares Value only, as SmartEnum does: "==" equals "==*".
+    public bool IsStringComparisonOperator();
+    public Expression GetExpression<T>(Expression left, Expression right, Type? dbContextType, CaseInsensitiveMode mode = CaseInsensitiveMode.Lower);
+    // FromName, TryFromName, FromValue, TryFromValue, int conversions, CompareTo, and < <= > >=.
+    // Equality and order use Value only, as SmartEnum does: "==" equals "==*".
 }
 ```
 
@@ -120,14 +122,14 @@ The factories return shared instances. There are 24 operators and 4 flag combina
 
 ### QueryKit.Expressions
 
-`ArithmeticExpression` (`ToLinqExpression`, `GetExpressionType`), `BinaryArithmeticExpression` (`Left`, `Operator`, `Right`), `GroupedArithmeticExpression` (`Inner`), `LiteralArithmeticExpression` (`Value`, `ValueType`), and `PropertyArithmeticExpression` (`PropertyPath`) are removed. They were the parser's own nodes. No public method accepted or returned one.
+`ArithmeticExpression` (`ToLinqExpression`, `GetExpressionType`), `BinaryArithmeticExpression` (`Left`, `Operator`, `Right`), `GroupedArithmeticExpression` (`Inner`), `LiteralArithmeticExpression` (`Value`, `ValueType`), and `PropertyArithmeticExpression` (`PropertyPath`) are removed as obsolete. They were nodes of the old parser. No public method accepts or returns one, and `ToLinqExpression` finds members by reflection.
 
 ### New members
 
 ```csharp
 namespace QueryKit;
 
-/// Asks the generator for a type that no QueryKit call in the source names.
+/// Asks the generator for a type that no QueryKit call in the project's own source names.
 [AttributeUsage(AttributeTargets.Assembly, AllowMultiple = true)]
 public sealed class QueryKitTypeAttribute(Type type) : Attribute;
 ```
@@ -145,34 +147,37 @@ namespace QueryKit.Generated;
 
 public static class QueryKitMetadata
 {
-    // Idempotent. The first call for a type wins.
-    public static void Register<T>(Func<TypeShape<T>> create);
-    public static void RegisterSoundsLike<TContext>(Expression<Func<string, string>> template, Func<string, string> call);
+    public static void Register<T>(Func<TypeShape<T>> create);      // adds to earlier shapes of T (section 3.5)
+    public static void RegisterSoundsLike<R>(Type context, Expression<Func<string, R>> template, Func<string, R> call);
+    public static void AddSource(Action load);                      // runs only when a lookup finds nothing
 }
 
 public abstract class TypeShape
 {
     public abstract Type Type { get; }
-    public MemberShape? Find(ReadOnlySpan<char> name);   // ignores case, declaration order
+    public MemberShape? Find(ReadOnlySpan<char> name);              // ignores case, declaration order
+    public virtual TypeShape? Item => null;                         // the element type of a collection
+    internal abstract MemberShape Derived(LambdaExpression lambda); // a member whose getter is the user's lambda
 }
 
-public sealed class TypeShape<T> : TypeShape
-{
-    public TypeShape(MemberShape[] members, TextConstructor<T>? fromText = null, ValueReader<T>? read = null);
-}
+public class TypeShape<T>(MemberShape[] members, TextConstructor<T>? fromText = null, ValueReader<T>? read = null) : TypeShape;
+public sealed class ValueShape<V, TKind> : TypeShape<V>;            // a value that clauses compare
+public sealed class CollectionShape<TCollection, TItem> : TypeShape<TCollection> where TCollection : IEnumerable<TItem>;
 
 // What the binder and both builders can ask of a member. No caller sees the type arguments.
 public abstract class MemberShape
 {
     public string Name { get; }
     public bool AllowsNull { get; }                      // from the nullable annotation, for #211
-    public abstract TypeShape Value { get; }             // the element type for a collection
+    public abstract TypeShape Shape { get; }             // the shape of the member's own type
 
     internal abstract Expression On(Expression owner);   // TreeBuilder
     internal abstract Step? Test(in BoundClause clause);  // StepBuilder
     internal abstract SortKey SortKey();                 // in-memory sort
 }
 ```
+
+A filter and a sort read a path through a collection in different ways, as in v1. A filter takes the next name from `Shape.Item`: `Kids.Age` is the age of each kid, and `Tags.Count` is an unknown property. A sort takes the next name from `Shape` itself: `Tags.Count`, `Tags.Capacity`, and `Array.Length` are sort keys, and `Kids.Age` is not recognized. A sort that ends on a collection throws v1's `SortParsingException`, except for `byte[]`. A `CollectionShape` therefore holds the collection type's own members too.
 
 The member types are sealed:
 
@@ -193,6 +198,8 @@ public interface INullableGet<V> where V : struct { static abstract V? Get(objec
 public interface IObjectGet { static abstract object? Get(object row); }
 public interface IInnerGet<TOwner, V> where TOwner : struct { static abstract V Get(in TOwner owner); }
 ```
+
+`row` is the row object, or the boxed row when `TOwner` is a struct. Only sorts accept struct rows.
 
 `TKind` says which comparisons the value type has, because `int` has `>`, `DateTime` has only `CompareTo` as an interface, and an enum has neither. The generator picks the kind, and the member asks it for a step:
 
@@ -227,7 +234,7 @@ file struct OrderTotal : IValueGet<decimal>
 
 `On(owner)` calls `MemberExpression.Update(owner)` on the template body. No code names a `PropertyInfo` or a `MethodInfo`. The same method serves `Select`, `Any`, `Contains`, and every other call that v1 found by reflection. The template is built on first use and kept.
 
-`Unsafe.As` is safe here because the row type is fixed by the registration. Debug builds of QueryKit's own tests assert the type.
+For a struct row, the getter reads `Unsafe.Unbox<TOwner>(row).Total`. Both calls are safe because the registration fixes the row type. Debug builds of QueryKit's own tests assert the type.
 
 **Best alternative: `MethodInfo` and `PropertyInfo` fields that the generator fills with `typeof(T).GetProperty(...)`.** It loses because the team standard bans `System.Reflection`, and because the trimmer must then be told to keep each member.
 
@@ -239,19 +246,21 @@ file struct OrderTotal : IValueGet<decimal>
 | `HasConversion<TTarget>` for another target | Nothing. The library holds the readers for built-in types. The generator reads `TTarget` from the call when it is an enum |
 | Enums | `ValueReader<T>`: `Enum.TryParse<T>`, which is AOT-safe. Matching is case-sensitive, and numbers are accepted |
 | `Nullable<T>` | `NullableMember`. `HasValue` and `Value` resolve as members |
-| Collections | `CollectionMember` with typed `Select`, `SelectMany`, `Any`, `All`, `Count`, and `Contains` templates |
+| Collections | `CollectionShape` with typed `Any`, `All`, `Count`, and `Contains` templates. `Select` and `SelectMany` come from the member that the path reads next |
 | Two collections in one path | `SelectMany` from the outer member. The typed call needs both type arguments, so the generator emits it for each collection whose item type has a collection |
 | User-defined operators (`Money + Money`, record `==`) | One operator template and one delegate for each public operator |
 | Arithmetic conversions | Nothing. The library has a fixed table from pairs of numeric types to the result type, with v1's ranks |
-| `SoundsLike` | `RegisterSoundsLike<TContext>` for each `typeof(X)` assigned to `DbContextType` that has a public static `SoundsLike(string)` |
-| Derived properties | Nothing. The user's lambda is the template (section 5.4) |
+| `SoundsLike` | `RegisterSoundsLike` for each type that declares a public static `SoundsLike(string)`, in the project or in a referenced assembly. The value of `DbContextType` does not matter, so `db.GetType()` and `typeof(TContext)` work. As in v1, a static method of a base class is not found |
+| Derived properties | A shape for the type that the lambda returns, before its conversion to `object`: `x => x.Kids.Count > 1 ? Size.Large : Size.Small` gives `Size`, and `x => x.Kids.Where(...)` gives a `CollectionShape<IEnumerable<Kid>, Kid>`. The lambda is the template (section 5.4) |
 | Custom operations | Nothing for the operation. `TModel` is discovered like any other type |
 
-Members follow v1's order: declared members first, then inherited ones, and properties before fields. Lookup ignores case, and the first match wins. Indexers, static members, and non-public members are skipped.
+Members follow v1's order: declared members first, then inherited ones, and properties before fields. Lookup ignores case, and the first match wins. Indexers, static members, non-public members, and properties with a private getter are skipped.
 
 The library has built-in shapes for `string`, `DateTime`, `DateTimeOffset`, `DateOnly`, `TimeOnly`, `TimeSpan`, `Guid`, and the numeric types.
 
-`QueryKitMetadata` has one static generic slot per type, so a lookup is a field read. There is no dictionary of types, except for the `DbContextType` lookup.
+The generated code sits in a class with `[Obsolete]`, below a `#pragma warning disable` with no codes. Obsolete code can read a member with `[Obsolete(error: true)]`, and the pragma covers a custom `DiagnosticId` and `[Experimental]`. The code compiles with warnings as errors.
+
+`QueryKitMetadata` has one static generic slot per type, so a lookup is a field read. Two lookups start from a `System.Type` and use a dictionary: the type that a derived property returns, and the type in `DbContextType`.
 
 ### 3.3 How types are discovered
 
@@ -262,7 +271,9 @@ public static Page<T> Search<T>(this IQueryable<T> rows, string filter) => ...Ap
 db.Orders.Search(text);                                                                                       // root: Order
 ```
 
-The set of names to look for grows until nothing new is found. Interface implementations and overrides carry through to the interface or base method. The rule over-approximates on purpose: `IHandler<ListQuery<T>, Page<T>>` marks `T`.
+The set of names to look for grows until nothing new is found. Interface implementations and overrides carry through to the interface or base method. A type parameter of a C# 14 `extension` block makes a carrier of each method and property in the block, and of the static method that the compiler makes for it. The rule over-approximates on purpose: `IHandler<ListQuery<T>, Page<T>>` marks `T`.
+
+Each lambda that a QueryKit call or a carrier takes as `Expression<Func<T, object>>` can be a derived property. The type that it returns is a root. When the argument is a variable, the generator reads the variable's initializer. For a lambda that run-time code builds, the return type needs `QueryKitType`.
 
 A library exports its carriers, so an app that calls `Search<Order>` gets a shape for `Order`:
 
@@ -270,13 +281,17 @@ A library exports its carriers, so an app that calls `Search<Order>` gets a shap
 [assembly: QueryKitCarrier("M:Lib.Ext.Search``1(System.Linq.IQueryable{``0},System.String)#0")]
 ```
 
+For an extension block, the exported id is the id of the static method.
+
+To find `SoundsLike` in assemblies built without the generator, it reads the method names of each reference once. For 168 references (66 MB) that took 5 ms.
+
 A library built with the generator that has no carrier exports an empty marker. A referenced assembly that uses QueryKit but has no marker was built without the generator. The generator treats each of its public type parameters as a carrier.
 
 From each root, the generator walks public members to find the types a path can reach. Three rules bound the walk:
 
 - A type from the consumer's code or a third-party package is walked fully.
-- A framework type is described, but the types of its members are not, unless they have a built-in shape. `Uri.Host` works. `Uri.Host.Length` works because `string` is built in.
-- A constructed generic type stops at five levels, so `Node<Node<...>>` ends. The generator reports QK003.
+- A framework type is described, but the types of its members are not, unless they have a built-in shape. `Uri.Host` works. `Uri.Host.Length` works because `string` is built in. The type arguments of a framework type follow their own rule, so `Dictionary<string, Order>` reaches `Order`.
+- A generic type can nest five levels deeper than the root does. A type written in the source is served at any depth. The limit only ends a type that grows, such as `class Grow<T> { Grow<Grow<T>> Next; }`. The analyzer reports QK003.
 
 **Best alternative: an attribute on each filterable type.** It gives a smaller generator. It loses because every consumer would have to edit every entity, and the consumer API is meant to stay the same. `[assembly: QueryKitType(typeof(X))]` stays as the answer for types that only run-time code names.
 
@@ -293,15 +308,22 @@ The prototype reads `CompilationProvider` and scans everything on each edit. The
 
 Steps 3 and 4 run per type. Steps 1 to 4 register through `RegisterImplementationSourceOutput`, so the editor does not run them while the user types. Diagnostics come from a separate analyzer in the same package, because a generator that reports diagnostics must keep locations, and locations defeat the cache.
 
-The `flow/` probe ran this on 3,000 files. An unrelated edit took 66 to 82 ms, and all 301 outputs came from the cache. The first run bound 300 calls in 0.26 to 0.44 s. A scan that binds every generic call bound 60,600 in 5.6 to 24 s. The machine was busy, so read these as orders of magnitude.
+The `flow/` probe ran this on 3,000 files. An unrelated edit took 66 to 82 ms, and all 301 outputs came from the cache. The first run bound 300 calls in 0.26 to 0.44 s. A scan that binds every generic call bound 60,600 in 5.6 to 24 s. The machine was busy, so read these as orders of magnitude. That probe did not have the rules for extension blocks and derived-property lambdas, so U4 measures again.
 
 **Best alternative: `CreateSyntaxProvider` with a predicate on method names.** It is the standard shape. It loses because the carrier names are not known until discovery runs, so the predicate would have to accept every generic call.
 
-### 3.5 Two assemblies that generate the same type
+### 3.5 Shapes from more than one assembly
 
-The content of a shape depends only on the type's public definition, which both assemblies read from the same metadata. The two shapes are equal, so the first registration wins and the second is a no-op. Registration stores a factory delegate and builds nothing.
+Two libraries can be built against different versions of one entity assembly. Their shapes then differ, and only one version of the entity runs. The members of a type are the union of all registered shapes:
 
-`[ModuleInitializer]` runs before any other code in the module. A call that names the closed type sits in the assembly that generated the shape, so the shape is always registered in time.
+- The shape with the most members gives the order. The others add the members that it lacks.
+- A member that the loaded version no longer has is left out. Its template throws `MissingMemberException` on first use, and the shape then treats the name as unknown. If the type of the member changed, the shape whose template works serves it.
+
+Each slot holds an immutable array of factories. `Register` swaps in a longer array with `Interlocked.CompareExchange`, and the merged shape belongs to that array. A registration in any order, on any thread, therefore never leaves a stale shape. Registration builds nothing.
+
+`[ModuleInitializer]` runs before any other code in the module. A call in the project's own source sits in the assembly that generated the shape, so the shape is always registered in time.
+
+A shape can also come from a referenced assembly, for example when a shared project holds the `QueryKitType` attributes. .NET runs that assembly's initializer only when some of its code runs. For this reason each generated assembly has a public class, `QueryKit.Generated.<AssemblyName>Shapes`, with one method, `Load()`. In the class name, `_` replaces each character that C# does not allow. The app's initializer passes the `Load` of each reference to `AddSource`. QueryKit calls them the first time that a lookup of a type, a member, or a `SoundsLike` method finds nothing, and then looks again. Native AOT runs every initializer at startup.
 
 If no shape exists, `ApplyQueryKitFilter<T>` throws:
 
@@ -322,22 +344,36 @@ The generator targets netstandard2.0 with Roslyn 5.0, the version in the .NET 10
 
 ### 3.7 Diagnostics
 
+The analyzer runs the same discovery as the generator, at the end of the compilation, when the output of every generator is there. Generated code carries `[assembly: QueryKitShape("Shop.Order", "Id,Total")]` for each shape. These are texts, so they keep nothing alive in a trimmed app. The analyzer reads them from the project and from each referenced assembly, so a shape that a reference registers gives no false report.
+
 | Id | Severity | Reported when |
 |---|---|---|
-| QK001 | Error | A root type, or a type it is nested in, is `private`, `protected`, or `file`. Generated code cannot name it |
+| QK001 | Error | A QueryKit call names a type that is, or is nested in, a `private`, `protected`, or `file` type. Generated code cannot name it |
 | QK002 | Warning | `HasConversion<string>` is used for a type with no public `T(string)` constructor and no built-in reader. Comparing it with a value throws. Comparing it with `null` works, so this is not an error |
-| QK003 | Warning | A generic type nests deeper than five levels. Deeper paths throw at run time |
-| QK004 | Info | A member is skipped: a pointer, a ref struct, or a type that generated code cannot name |
-| QK005 | Warning | `DbContextType` is assigned a value that is not `typeof(X)`, so `SoundsLike` cannot be found |
+| QK003 | Warning | A generic type nests more than five levels deeper than its root. Deeper paths throw at run time |
+| QK004 | Info | A member is skipped: a pointer, a ref struct, a private getter, or a type that generated code cannot name |
+| QK005 | Warning | A type with a public static `SoundsLike(string)` is private or generic, so generated code cannot name it. For a generic type, the fix is `QueryKitType` with the closed type |
 | QK006 | Error | The project's C# language version is below 11, which static abstract members need |
+| QK007 | Error | A QueryKit call names a type that has no shape, because the call is in the output of another generator. The message gives the line to add: `[assembly: QueryKit.QueryKitType(typeof(global::Shop.Order))]` |
+| QK008 | Warning | As QK007, but a carrier names the type, so the type may never be filtered. When a library's own carrier is in generated code (a component with `@typeparam`), the message gives the `QueryKitCarrier` line |
+| QK009 | Warning | A type has a member that its shape lacks, because another generator makes the member. The fix is to declare the member in the project's own code, as in `[ObservableProperty] public partial int Size { get; set; }`, or to move the type to a referenced project |
+| QK010 | Info | A carrier names a private type. This is not a warning, because the type may never reach a QueryKit call, and some builds turn warnings into errors |
+
+Two cases have no `QueryKitType` line that helps, so QK007 gives another fix. A call in a `.razor` file that filters an anonymous type must move to a `.cs` file. A type that another generator declares must move to a referenced project.
 
 An open type parameter that no caller closes gets no diagnostic. In a library it is normal, and the exported carrier covers it.
 
-A member marked `[Obsolete]` is served, and generated code turns off CS0612 and CS0618. For a member marked `[Obsolete(error: true)]`, no code can read it, so it gets QK004.
+Generated code cannot name an anonymous type, but v1 filters lists of them. C# gives two anonymous objects one type when they are in the same assembly and have the same property names, types, and order. The generator therefore registers the shape from an example, `Register(new { Age = default(int) }, ...)`, and reads its members through delegates.
 
-Generated code cannot name an anonymous type, but v1 filters lists of them. C# gives two anonymous objects one type when they are in the same assembly and have the same property names, types, and order. The generator therefore registers the shape from an example, `Register(new { Age = default(int) }, ...)`, and reads its members through delegates. No probe covers this. U4 tests it.
+### 3.8 F# and Visual Basic
 
-F# and Visual Basic do not run C# generators. A project in either language must keep its filterable types, or a list of `QueryKitType` attributes for them, in a C# project.
+C# generators do not run in these languages. The route that works has three parts:
+
+1. The filterable types are in a library project, not in the app project.
+2. A C# project references that library and holds one `QueryKitType` attribute for each type. The list also needs each type that has a `SoundsLike` method, and each enum or collection type that only a derived property returns.
+3. The app calls one method of the C# project before its first filter, for example the generated `QueryKit.Generated.ShopRegistrationShapes.Load()`.
+
+Any static method in the C# project is enough, even an empty one, because the first call into a module runs its initializer. With no call, .NET never runs the initializer, and the first filter throws `QueryKitMetadataException`.
 
 ## 4. Lexer, parser, and syntax nodes
 
@@ -408,7 +444,13 @@ A name, a value, and an error therefore mean the same thing in a database query 
 
 **Best alternative: one generic pass with no node array**, as in the first spike. It saves one pooled array. It loses for two reasons. The parser would exist once per output type, and a grammar test would need a `TypeShape`. With nodes, the grammar is testable with a string and nothing else.
 
-An opening parenthesis can start a group, an arithmetic expression, or a property list. v1 tries each and backtracks. v2 decides with one forward scan to the matching parenthesis: a top-level comma means a property list, and a comparison operator inside means a group. Otherwise it is arithmetic. One scan classifies every parenthesis nested inside, so the cost stays linear.
+An opening parenthesis can start a group, an arithmetic expression, or a property list. v1 tries each and backtracks. v2 decides with one forward scan to the matching parenthesis. The scan reads query names in the same way as the lexer, because a query name can contain commas, spaces, and parentheses. The first rule that fits decides:
+
+1. The parenthesis holds only names, one or more, and an operator follows it. It is a property list. `(Title) == "a"` is a list of one name.
+2. It holds a comparison operator. It is a group.
+3. Otherwise it is arithmetic, and it needs an arithmetic operator at its own level. `((Age) + 1) > 6` is valid. `((Age + 1)) > 6` and `(5) < Age` are errors, as in v1.
+
+One scan classifies every parenthesis nested inside, so the cost stays linear.
 
 ### 4.3 Grammar rules kept from v1
 
@@ -418,7 +460,7 @@ An opening parenthesis can start a group, an arithmetic expression, or a propert
 - `"..."` has no escapes. A raw string has three or more quotes and loses one space at each end when both ends have one.
 - `@` before a value stays part of the value.
 - Arithmetic needs parentheses. `*`, `/`, and `%` bind tighter than `+` and `-`.
-- A property list joins with "or" for a positive operator and with "and" for a negative one.
+- A property list joins with "or" for a positive operator and with "and" for a negative one. Its right side is always a value, never a property.
 - The in operators also read a quoted `"[a, b]"` as a list.
 
 Three grammar changes are planned: a bare word is an error (#111), a quoted list item keeps its spaces (#216), and the SoundsLike aliases work, which v1 left out of its alias table. The bare-word check runs in the binder, because an enum name is valid only for an enum property.
@@ -430,20 +472,24 @@ Three grammar changes are planned: a bare word is an error (#111), a quoted list
 - `InnerException` was a Sprache type. It is null in v2.
 - A grammar error anywhere in the text wins over an unknown property or a bad value, because reading finishes before binding starts.
 - A value error keeps v1's message, `Value`, `PropertyName`, and `TargetType`. `Line` and `Column` stay null for it, because v1 documents them as set only for a syntax failure.
-- v1 leaked `ArgumentException` for `Count == null` and similar filters. v2 throws `ParsingException`.
+- For any text, `ParseFilter` and `ParseSort` throw only types that derive from `QueryKitException`. v1 leaked `System.ArgumentException` when an operator, a type, and a value do not fit together: `Age > null` on a non-nullable `int`, `Rating @= 5` on an `int?`, `Name @= ["a"]`, and `Age ~~ 9`. v2 throws `ParsingException`, as v1 did for `Price @= 10` on a non-nullable `decimal`.
+- The binder runs the constructor of a `HasConversion<string>` type once. When the constructor throws, the filter throws `ParsingException`, with that exception as `InnerException`. v1 threw it when rows were read.
 
 ### 4.5 Limits
 
 `MaxInputLength` is checked before the first character is read. `MaxNestingDepth` counts every kind of parenthesis, as in v1, in a field of the reader. Both stay off by default.
 
-A deep filter with no limit set could overflow the stack, which ends the process. The reader calls `RuntimeHelpers.TryEnsureSufficientExecutionStack` at each group and throws `ParsingException` when it returns false.
+With no limit, a deep filter can overflow the stack, which ends the process. The reader, the binder, and both builders call `RuntimeHelpers.TryEnsureSufficientExecutionStack` at each group, and throw `ParsingException` when it returns false.
+
+That check protects QueryKit's own code only. EF Core walks the finished tree with its own recursion, and so does `Compile()` behind `AsQueryable()`. Both overflow at a depth that QueryKit can still build. `MaxNestingDepth` is the protection for a database query. The README must tell each app that accepts filters from users to set it.
 
 ### 4.6 Culture
 
-Numbers, dates, and names use the invariant culture. Three v1 rules look odd and are kept, because they decide results:
+Numbers, dates, and names use the invariant culture. Four v1 rules look odd and are kept, because they decide results:
 
 - `TimeSpan` parses with the current culture.
 - Case-insensitive text uses `ToLower()` or `ToUpper()` with the current culture.
+- The prefix and suffix operators (`_=`, `!_=`, `_-=`, `!_-=`, and their `*` forms) call `StartsWith(string)` and `EndsWith(string)`, which follow the current culture. In Czech, `ch` is one letter, so `chata` does not start with `c`. The operators `==` and `@=` compare ordinally.
 - A single `DateTime` ending in `Z` is UTC, and any other is local. In a list, a value with no offset keeps the kind `Unspecified`.
 
 Values convert from `ReadOnlySpan<char>` through `ISpanParsable<T>`. The library has one closed table of value types, so no `Type` lookup happens for them.
@@ -486,7 +532,7 @@ Templates alone were not enough: 11 of 87 still failed, all for `decimal`. One `
 
 The user's lambda is already a tree, so v2 puts it into the filter with its parameter replaced. Two things change:
 
-- `DerivedProperty` takes `Expression<Func<T, object>>`, so a number or date body arrives as `Convert(body, object)`. v1 compared the boxed value, and `doubled == 4` threw `ParsingException`. v2 removes the outer `Convert` and compares the real type.
+- `DerivedProperty` takes `Expression<Func<T, object>>`, so a number or date body arrives as `Convert(body, object)`. v1 compared the boxed value, and `doubled == 4` threw `ParsingException`. v2 removes the outer `Convert`, looks up the shape of the real type, and compares that type.
 - For a `bool` body, the SQL loses a cast. v1 wrote `CAST(r."Age" > 25 AND ... AS boolean)`. v2 writes `r."Age" > 25 AND ...`. The rows are the same, and PostgreSQL can use an index on the plain form.
 
 The replacer also stops at the user's own inner lambdas. v1 replaced the parameter of `x.Kids.Any(k => k.Count > x.Count)` twice and compared `x.Count` with itself.
@@ -544,14 +590,16 @@ A `Func<object, bool>` is a valid `Func<TEntity, bool>` for a class, and `ApplyQ
 ### 6.2 Null rules, the same as v1
 
 - A null on the path to a member throws `NullReferenceException`, as v1's compiled code did.
-- A null collection throws `ArgumentNullException` with the parameter name `source`.
+- A null collection throws `ArgumentNullException` with the parameter name `source`. For a collection inside a collection, such as `Kids.Tags` where a kid has null `Tags`, it is `NullReferenceException`.
 - `.Value` on an empty nullable throws `InvalidOperationException`.
 - A null nullable compares as C# does: false for `<` and `>`, true for `!=` with a value.
 - Text operators treat a null text as "does not contain".
 
+v2 also keeps the exceptions that v1 throws while rows are read: `OverflowException` and `DivideByZeroException` from arithmetic, `InvalidOperationException` from a sort on a type that has no order, and anything that a user's own lambda throws.
+
 `float` and `double` use the C# operators, so NaN behaves as it did. `DateTime`, `Guid`, and similar types do not implement the generic operator interfaces, so the `Ordered` kind uses `IComparable<V>` and `IEquatable<V>`.
 
-`Title @=* "x"` keeps `ToLower()`. When both texts are ASCII and the culture is not Turkish or Azerbaijani, the step compares without allocating. The result is the same.
+`Title @=* "x"` keeps `ToLower()`. The operators `==*`, `!=*`, `@=*`, and `!@=*` compare ordinally after the case change. When both texts are ASCII and the culture maps `I` and `i` to each other, these four compare without allocating. The result is the same: of 1,073 cultures, only Turkish and Azerbaijani change the case of an ASCII letter in another way. The prefix and suffix operators get no shortcut. They differ from an ordinal test on plain ASCII text in at least 20 languages.
 
 ### 6.3 Large lists
 
@@ -572,7 +620,7 @@ The table shows v2 time divided by v1 time for parse, filter, and `ToList`. Belo
 
 At 1 and 100 rows, every ratio is 0.02 or less. An earlier version of the same steps, run with `Count` in place of `ToList`, was up to 1.64 at 100,000 rows and 2.02 at 1,000,000.
 
-These are medians of 9 batches of thread CPU time on an Apple M1 Max, with v1 and v2 interleaved. The machine was heavily loaded, so the ranges are wide. Trust the pattern more than the second decimal.
+These numbers are provisional until U9. They are medians of 9 batches of thread CPU time on an Apple M1 Max, with v1 and v2 interleaved. The machine was heavily loaded, so the ranges are wide. Trust the pattern more than the second decimal.
 
 The gap is a near-constant 5 to 12 ns per row. The limit is the indirect calls: they stop the processor from working on several rows at once. On 1,000,000 rows and 5 clauses, v1 takes 16.6 ms and v2 takes 25.3 ms.
 
@@ -608,10 +656,12 @@ So the claim is exact this way: QueryKit never compiles a filter, and it compile
 ```csharp
 internal abstract class SortKey
 {
-    public abstract IOrderedEnumerable<T> First<T>(IEnumerable<T> rows, bool descending) where T : class;
-    public abstract IOrderedEnumerable<T> Then<T>(IOrderedEnumerable<T> rows, bool descending) where T : class;
+    public abstract IOrderedEnumerable<T> First<T>(IEnumerable<T> rows, bool descending);
+    public abstract IOrderedEnumerable<T> Then<T>(IOrderedEnumerable<T> rows, bool descending);
 }
 ```
+
+`T` has no constraint, because `ApplyQueryKitSort` also accepts structs. A `Func<object, V>` is a valid `Func<T, V>` for a class, so class rows use the getter itself: `(Func<object, V>)TGet.Get is Func<T, V> same ? same : row => TGet.Get(row!)`. Struct rows take the second branch and are boxed at each key read.
 
 Each subclass knows its key type, so numbers and dates are not boxed. A null on the path gives a null key, as in v1. The `sort/` probe compared 5 sorts at 3 sizes. The order was the same in all 15 cases:
 
@@ -621,7 +671,7 @@ Each subclass knows its key type, so numbers and dates are not boxed. A null on 
 | `Age, Name desc` | 1,000 | 213.6 us | 98.2 us | 71,040 B | 36,576 B |
 | `Age, Name desc` | 100,000 | 57.4 ms | 39.3 ms | 6.0 MB | 3.6 MB |
 
-The v2 times use keys that were already built, so they leave out the parse of a short text. `ApplyQueryKitSort` also accepts structs. Those rows are boxed once each.
+The v2 times use keys that were already built, so they leave out the parse of a short text. The bytes in the table do not depend on the load of the machine.
 
 ## 7. Files and modules
 
@@ -645,17 +695,17 @@ QueryKit/
   Memory/          StepBuilder.cs  ValueSteps.cs  TextSteps.cs  CollectionSteps.cs
                    PairSteps.cs  UserStep.cs  TextTests.cs  SortKeys.cs
   Generated/       QueryKitMetadata.cs  TypeShape.cs  MemberShape.cs  Members.cs  Getters.cs  ValueKinds.cs
-                   Step.cs  BuiltInShapes.cs  QueryKitCarrierAttribute.cs
+                   Step.cs  BuiltInShapes.cs  QueryKitCarrierAttribute.cs  QueryKitShapeAttribute.cs
 QueryKit.Generator/   netstandard2.0
   QueryKitGenerator.cs  NameIndex.cs  Discovery.cs  Carriers.cs  TypeDescriber.cs
-  TypeModel.cs  ShapeEmitter.cs  SoundsLikeEmitter.cs  Diagnostics.cs  DiagnosticAnalyzer.cs
+  SoundsLikeTypes.cs  TypeModel.cs  ShapeEmitter.cs  Diagnostics.cs  QueryKitAnalyzer.cs
 QueryKit.Generator.Tests/
 QueryKit.AotTests/        a console app that CI publishes and runs
 QueryKit.PackageTests/    builds the package and the consumer apps
 QueryKit.Benchmarks/
 ```
 
-`Syntax` depends on nothing in QueryKit except configuration and exceptions. `Binding` depends on `Syntax` and `Generated`. `Trees` and `Memory` depend on `Binding` and never on each other.
+`Syntax` depends on nothing in QueryKit except configuration and exceptions. `Binding` depends on `Syntax` and `Generated`. `Trees` and `Memory` depend on `Binding` and never on each other. The `GetExpression` methods in `Operators` call `Trees`.
 
 `MemberPath.cs` reads the path from a mapping lambda such as `x => x.Address.City`. It reads `MemberExpression.Member.Name`, which is a `System.Reflection` type. It is the only file with a suppression of the reflection ban.
 
@@ -667,70 +717,80 @@ Sprache and Ardalis.SmartEnum are no longer dependencies. The package then has n
 
 v1 stays in the tree until U7, so each unit merges with a green build. The new code is internal until then.
 
-The checks compare v2 with recorded v1 results. A small program references the published 1.18.0 package, runs a corpus of filters, and writes one JSON file with the tree text, the matching row ids, the SQL, or the exception type, message, and position. The corpus holds every filter in the existing tests plus the ones from the design probes. The two versions cannot load side by side, because both assemblies are named `QueryKit`.
+Three scripts in `tools/` compare the working tree with the published 1.18.0 package. `tools/README.md` describes them.
+
+- `tools/diff.sh` runs 47,512 filters and sorts through both sides. It compares the tree text, the typed tree, the rows, and each exception's type, message, and data. It fails on each difference that `Differential/allowed-differences.json` does not list, and on each entry whose `Count` is wrong. **Each entry's `Reason` names a number from section 9.** A difference that no break explains is a bug in v2.
+- `tools/bench.sh cpu` measures thread CPU time and bytes on both sides, and works on a loaded machine. `tools/bench.sh full` measures wall time and needs a quiet one. Bytes per operation are a gate from U3 on, next to time.
+- `tools/aot.sh` runs a smoke app on the JIT and then as a Native AOT binary.
+
+`diff.sh` records no SQL. The PostgreSQL tests and the query cache tests cover it.
 
 | Unit | Contents | It is done when |
 |---|---|---|
-| U3 | `Syntax/`, the corpus recorder, and the recorded results | The reader accepts and rejects the same texts as v1, except for the breaks in section 9. Each rejection has a test for its position. Reading a typical filter allocates 0 bytes. 10 minutes of random input gives no exception other than `QueryKitException` |
-| U4 | `Generated/`, `QueryKit.Generator/`, the package layout | The generator tests pass for each row of sections 3.2 and 3.7. An unrelated edit leaves every output cached. The package reaches the three consumer apps on both SDKs. An AOT publish has no warnings, and every operator template runs |
-| U5 | `Binding/`, `Trees/`, the new operator classes. `ParseFilter`, `ParseSort`, and the `IQueryable` methods switch to v2 | All unit tests pass with no edit to an expected tree text, except for section 9. The PostgreSQL tests pass. The SQL equals the recorded SQL. The query cache tests pass |
-| U6 | `Memory/`. The `IEnumerable` methods switch to v2 | The rows and exceptions equal v1's for the whole corpus over random rows, on JIT and in the AOT app. The benchmark reproduces section 6.3 on a quiet machine, and no cell up to 20,000 rows is above 1 |
-| U7 | Delete v1's parser and expression code and both dependencies. Targets, README, release notes | The public API equals section 2, checked by `Microsoft.CodeAnalysis.PublicApiAnalyzers`. No file passes 400 lines. The reflection ban is an error. `verify-querykit` passes against the packed 2.0 package |
+| U3 | `Syntax/` | The reader accepts and rejects each filter text of the `tools/` corpus as v1 does, except for the breaks in section 9. Each rejection has a test for its position. Reading a typical filter allocates 0 bytes. 10 minutes of random input gives no exception other than `QueryKitException` |
+| U4 | `Generated/`, `QueryKit.Generator/`, the package layout. The generator joins `tools/Directory.Build.targets` | The generator tests pass for each row of sections 3.2, 3.3, 3.5, and 3.7, with warnings as errors. A Razor app gives QK007, QK008, and QK009, and no report for a shape from a reference. An F# app filters by the route in section 3.8. An unrelated edit leaves every output cached. The package reaches the three consumer apps on both SDKs. An AOT publish has no warnings, and every operator template runs |
+| U5 | `Binding/`, `Trees/`, the new operator classes. `ParseFilter`, `ParseSort`, and the `IQueryable` methods switch to v2 | `tools/diff.sh` exits 0. All unit tests pass with no edit to an expected tree text, except for section 9. The PostgreSQL tests and the query cache tests pass |
+| U6 | `Memory/`. The `IEnumerable` methods switch to v2 | `tools/diff.sh` and `tools/aot.sh` exit 0. The AOT app has `size ^^ [Large]` and `bigkids #> 0`, whose types only a derived property names. `tools/bench.sh cpu` shows fewer bytes than v1 in every case, and no more CPU time up to 20,000 rows |
+| U7 | Delete v1's parser and expression code and both dependencies. Targets, README, release notes | The public API equals section 2, checked by `Microsoft.CodeAnalysis.PublicApiAnalyzers`. No file passes 400 lines. The reflection ban is an error. The README tells apps to set `MaxNestingDepth`. `verify-querykit` passes against the packed 2.0 package |
+| U9 | The final benchmark | `tools/bench.sh full` ran on a quiet machine, with the sides interleaved, at least 5 times. The result has a median, a range, and the limit that explains it. No text for users claims a speed before this |
 
 U3 and U4 touch no common file and can run at the same time. U5 needs both. U6 needs U5 for the binder.
 
-About 29 private nested types in the tests must become `internal` in U5, because of QK001.
+About 29 private nested types in the tests must become `internal` in U5, because of break 14.
 
-**Best alternative: build one operator end to end, then add the rest.** It shows a working filter sooner. It loses because the parser, the generator, and the binder each have a check that needs the whole of that part, and the recorded v1 results give an early signal without it.
+**Best alternative: build one operator end to end, then add the rest.** It shows a working filter sooner. It loses because the parser, the generator, and the binder each have a check that needs the whole of that part, and `tools/diff.sh` compares the whole at U5.
 
 ## 9. Breaking changes
 
 ### Planned before this design
 
 1. Only net10.0 and net11.0 are supported.
-2. A bare word on the right side throws `ParsingException`, unless it is one of the values listed at the top (#111).
-3. The operator classes do not inherit SmartEnum.
-4. `FilterParser.LogicalOperatorParser` is gone.
-5. Non-public members do not resolve. Public fields still do (#108).
+2. A bare word on the right side throws `ParsingException`, unless it is one of the values listed at the top (#111). On the right of a property list, a property name is a bare word too. v1 read it as text.
+3. The operator classes do not inherit SmartEnum. `When` and `Then` are gone, and a failed `FromName` or `FromValue` throws `QueryKitParsingException`. The package no longer brings in Ardalis.SmartEnum and Sprache.
+4. `FilterParser.LogicalOperatorParser` is gone. Its type comes from Sprache.
+5. Non-public members do not resolve, and neither does a public property with a private getter. Public fields still do (#108).
 6. `== null` on a collection property that is declared non-nullable throws `QueryKitParsingException` (#211).
 7. `^$*` and `!^$*` with `null` throw `QueryKitParsingException` with the reason `RefusesNull` (#212).
 8. A quoted list item keeps the spaces at its ends (#216).
-9. A value that does not convert on a `HasConversion<string>` property throws `ParsingException` (#219).
-10. The code that copies v1.14.2's exceptions is gone.
+9. A value that does not convert on a `HasConversion<string>` property throws `ParsingException`, and it throws before any row is read (#219). `null` for a struct that cannot be null does the same. v1 passed the text `null` to the constructor.
+10. v1 repeated the exceptions of v1.14.2 in two cases: a query name that hides an unknown name, and a number with `.` in a culture that writes `,`. A filter that fails in one of these cases can throw another `QueryKitException` type than in v1.
 
 ### Found necessary by this design
 
 API:
 
-11. `ComparisonOperator`, `LogicalOperator`, and `ArithmeticOperator` are sealed. `GetExpression`, the constructors, the ordering operators, `When`, and `Then` are gone. The `CaseSensitive...` fields are `readonly`. A failed `FromName` or `FromValue` throws `QueryKitParsingException`.
+11. `ComparisonOperator`, `LogicalOperator`, and `ArithmeticOperator` are sealed, and their protected constructors are gone. The `CaseSensitive...` fields are `readonly`.
 12. The five public `QueryKit.Expressions` types are gone.
 13. `QueryKitPropertyMappings.ReplaceAliasesWithPropertyPaths` is gone.
 
 Types that QueryKit can serve:
 
-14. A private, protected, or file-local type cannot be filtered or sorted. It is a compile error.
-15. A type that only run-time code names needs `[assembly: QueryKitType(typeof(X))]`. Without it, the call throws `QueryKitMetadataException`.
-16. F# and Visual Basic projects need their types registered from a C# project.
-17. A path that goes more than one member into a framework type needs the attribute too, unless the next type has a built-in shape.
-18. A consumer project needs C# 11 or later. That is the default for both targets.
+14. A `private`, `protected`, or `file` type cannot be filtered or sorted, and a `SoundsLike` method on such a type is not found. A QueryKit call that names one is a build error.
+15. A type that no QueryKit call and no carrier names in source needs `[assembly: QueryKitType(typeof(X))]`. Examples are a type that run-time code picks and a type that only a derived-property lambda built at run time returns. Without the line, the call throws `QueryKitMetadataException`. A closed generic type in `DbContextType` needs the line too, or `SoundsLike` throws `SoundsLikeNotImplementedException`.
+16. A type that is filtered only in the output of another generator, such as a `.razor` file, needs the same line. The build error gives it. An anonymous type cannot be filtered there, and a type that another generator declares must come from a referenced project.
+17. A member that another generator makes does not resolve in the project that declares it. An example is `[ObservableProperty]` on a field. A build warning gives the fix.
+18. F# and Visual Basic projects need their types registered from a C# project, and one call into it at startup.
+19. A path that goes more than one member into a framework type needs the attribute too, unless the next type has a built-in shape.
+20. A path does not resolve through a generic type that nests more than five levels deeper than the filtered type. v1 had no limit.
+21. A consumer project needs C# 11 or later. That is the default for both targets.
 
 Errors:
 
-19. A grammar error has a null `InnerException`, and its position is where the text goes wrong.
-20. A grammar error is reported before an unknown property or a bad value in the same text.
-21. `Count == null` and similar filters throw `ParsingException`, not `ArgumentException`.
-22. A filter nested deeply enough to overflow the stack throws `ParsingException`. In v1 it ended the process.
+22. A grammar error has a null `InnerException`, and its position is where the text goes wrong.
+23. A grammar error is reported before an unknown property or a bad value in the same text.
+24. An operator, a type, and a value that do not fit together throw `ParsingException`. v1 leaked `ArgumentException` for `null` with a type that cannot be null, for a text operator on a nullable number, for a list with a text operator, and for `~~` on a number.
+25. When a filter is so deep that QueryKit's own code runs out of stack, it throws `ParsingException`. In v1 it ended the process. A deep filter that QueryKit can build can still end the process inside EF Core or `Compile()`, as in v1. `MaxNestingDepth` prevents that.
 
 v1 faults that v2 fixes, so results change:
 
-23. A derived property with a number or date body can be compared. v1 threw.
-24. A derived property whose lambda contains an inner lambda compares the right parameters.
-25. A path through two collections to a collection of values, such as `Kids.Kids.Tags`, works. v1 built a tree that failed when it ran.
-26. The configured `SoundsLikeOperator` and `DoesNotSoundLikeOperator` texts work. v1 ignored them.
+26. A derived property with a number or date body can be compared. v1 threw.
+27. A derived property whose lambda contains an inner lambda compares the right parameters.
+28. A path through two collections to a collection of values, such as `Kids.Kids.Tags`, works. v1 built a tree that failed when it ran.
+29. The configured `SoundsLikeOperator` and `DoesNotSoundLikeOperator` texts work. v1 ignored them.
 
 SQL text:
 
-27. A derived `bool` property loses its `CAST(... AS boolean)`. The rows are the same.
+30. A derived `bool` property loses its `CAST(... AS boolean)`. The rows are the same.
 
 Two costs are not breaks, but users will see them. Under AOT, a member adds about 2.7 KB to the app (200 types with 10 members each added 5.3 MB). And hot reload does not pick up a new property until the app restarts.
 
@@ -745,7 +805,7 @@ Nothing before U6 depends on the answer.
 
 ## 11. Evidence
 
-The probes are throwaway programs in `/private/tmp/qkv2/design`. They are not part of the repository.
+The probes are throwaway programs in `/private/tmp/qkv2/design`, `late`, and `revise`. They are not part of the repository.
 
 | Probe | Question | Result |
 |---|---|---|
@@ -759,3 +819,10 @@ The probes are throwaway programs in `/private/tmp/qkv2/design`. They are not pa
 | `flow` | Is discovery fast and complete? | Every reachable type found. 82 ms at most after an edit in 3,000 files |
 | `pack`, `packanalyzers` | Does the generator reach transitive consumers? | Yes, by both routes, on both SDKs |
 | `sort` | Do typed keys keep v1's order? | 15 of 15, and the same order on AOT |
+| `late`, `revise/razor` | Does an analyzer find the calls and members that the generator cannot see? | Yes, on both SDKs. With the lines from the messages, the page renders. A shape from a reference gives no report |
+| `revise/fs` | What makes an F# app load the C# project? | One call to any method, also an empty one. No call: `QueryKitMetadataException` |
+| `revise/aot` | Do types that only a derived property names work under AOT? | `size ^^ [Large]`, `bigkids #> 0`, and `grades == A`, in rows and in trees. `SoundsLike` with `db.GetType()` works too |
+| `revise/t` | Shapes from two versions of an entity, extension blocks, private types, obsolete and experimental members, generic depth, `SoundsLike` lookup, anonymous types | All as sections 3.2 to 3.7 say. 200 types with concurrent registrations and readers: 0 wrong |
+| `revise/sort` | Do the signatures in section 6.5 serve struct rows? | Yes, on JIT and AOT |
+| `revise/v1` | Parentheses, collection members in sorts, null rules, `Operator()`, and ASCII text in each culture | The rules in sections 3.1, 4.2, 4.6, and 6.2 |
+| `tools/results/v1.jsonl` | Which exceptions does v1 leak? | 2,852 `ArgumentException` cases at parse, and 4 `FormatException` cases when rows are read |
