@@ -1,6 +1,9 @@
 namespace QueryKit;
 
+using Binding;
 using Configuration;
+using Generated;
+using Memory;
 
 public static class QueryKitExtensions
 {
@@ -83,9 +86,9 @@ public static class QueryKitExtensions
         if (string.IsNullOrWhiteSpace(filter))
             return source;
 
-        var expression = FilterParser.ParseFilter<TEntity>(filter, config);
-        var predicate  = expression.Compile();
-        return source.Where(predicate);
+        var row = QueryKitMetadata.Of<TEntity>();
+        var first = FilterBinder<StepRange, StepBuilder>.Bind(filter, row, config, new StepBuilder(row)).Close();
+        return source.Where<TEntity>(new Func<object, bool>(first.Test));
     }
 
     public static IOrderedEnumerable<T> ApplyQueryKitSort<T>(
@@ -93,26 +96,19 @@ public static class QueryKitExtensions
         string sortExpression,
         IQueryKitConfiguration? config = null)
     {
-        var sortInfos = SortParser.ParseSort<T>(sortExpression, config);
-
-        if (sortInfos.Count == 0 || sortInfos[0].Expression is null)
-            return source.OrderBy(_ => 0);
-
-        var first = sortInfos[0];
-        var ordered = first.IsAscending
-            ? source.OrderBy(first.Expression!.Compile())
-            : source.OrderByDescending(first.Expression!.Compile());
-        
-        for (var i = 1; i < sortInfos.Count; i++)
+        if (string.IsNullOrWhiteSpace(sortExpression))
         {
-            var info = sortInfos[i];
-            if (info.Expression is null) continue;
-
-            ordered = info.IsAscending
-                ? ordered.ThenBy(info.Expression.Compile())
-                : ordered.ThenByDescending(info.Expression.Compile());
+            return source.OrderBy(_ => 0);
         }
 
-        return ordered;
+        var row = QueryKitMetadata.Of<T>();
+        IOrderedEnumerable<T>? ordered = null;
+        foreach (var sort in SortBinder.Bind(sortExpression, row, config))
+        {
+            var key = SortKey.Create(row, sort);
+            ordered = ordered is null ? key.First(source, !sort.IsAscending) : key.Then(ordered, !sort.IsAscending);
+        }
+
+        return ordered ?? source.OrderBy(_ => 0);
     }
 }

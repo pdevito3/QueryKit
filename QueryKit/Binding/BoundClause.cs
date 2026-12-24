@@ -6,7 +6,17 @@ using Generated;
 using Operators;
 
 /// <summary>One comparison with its value converted to the type of the member.</summary>
-internal readonly record struct BoundClause(ComparisonOperator Operator, object? Value);
+/// <param name="Operator">The operator.</param>
+/// <param name="Value">A value of the type of the member, a <c>List&lt;T&gt;</c> of that type for the in operators, or null.</param>
+/// <param name="CaseMode">How an operator that ignores case changes the texts.</param>
+/// <param name="AsText">True when the member is a Guid and the value is a text.</param>
+/// <param name="IsOnItem">True when the member is one of the items of a collection, or a part of an item.</param>
+internal readonly record struct BoundClause(
+    ComparisonOperator Operator,
+    object? Value,
+    CaseInsensitiveMode CaseMode = CaseInsensitiveMode.Lower,
+    bool AsText = false,
+    bool IsOnItem = false);
 
 /// <summary>A comparison of a filter, with its names resolved and its value converted.</summary>
 internal readonly struct BoundComparison

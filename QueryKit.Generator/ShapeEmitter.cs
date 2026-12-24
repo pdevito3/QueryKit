@@ -150,8 +150,8 @@ internal static class ShapeEmitter
 
                         internal readonly struct Kind : IValueKind<{{type.Name}}>
                         {
-                            public static Step Step<TMaker>(TMaker maker, global::QueryKit.Operators.ComparisonOperator op, {{type.Name}} value)
-                                where TMaker : struct, IStepMaker<{{type.Name}}>
+                            public static Step Step<TMaker>(TMaker maker, global::QueryKit.Operators.ComparisonOperator op)
+                                where TMaker : struct, IComparisonMaker<{{type.Name}}>
                                 => op.Value switch
                                 {
 
@@ -159,7 +159,7 @@ internal static class ShapeEmitter
         foreach (var comparison in type.Comparisons)
         {
             var position = ValueKindFinder.ValueOf(comparison);
-            text.Append($"                        {position} => maker.Make(new Test{position}(value)),\n");
+            text.Append($"                        {position} => maker.Make<Compare{position}>(),\n");
         }
 
         text.Append("                        _ => null\n                    };\n            }\n");
@@ -168,13 +168,9 @@ internal static class ShapeEmitter
             var position = ValueKindFinder.ValueOf(comparison);
             text.Append($$"""
 
-                            private readonly struct Test{{position}} : ITest<{{type.Name}}>
+                            private readonly struct Compare{{position}} : IComparison<{{type.Name}}>
                             {
-                                private readonly {{type.Name}} _other;
-
-                                public Test{{position}}({{type.Name}} other) => _other = other;
-
-                                public bool Is({{type.Name}} value) => value {{comparison}} _other;
+                                public static bool Is({{type.Name}} left, {{type.Name}} right) => left {{comparison}} right;
                             }
 
                 """);

@@ -32,16 +32,16 @@ public abstract class Step
     }
 }
 
-/// <summary>A comparison of one value, for example "greater than 5".</summary>
+/// <summary>An operator that compares two values of one type, for example "greater than".</summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
-public interface ITest<V>
+public interface IComparison<V> where V : struct
 {
-    bool Is(V value);
+    static abstract bool Is(V left, V right);
 }
 
-/// <summary>Puts a comparison into the step that reads the value.</summary>
+/// <summary>Puts a comparison into the step that reads the values.</summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
-public interface IStepMaker<V> where V : struct
+public interface IComparisonMaker<V> where V : struct
 {
-    Step Make<TTest>(TTest test) where TTest : struct, ITest<V>;
+    Step Make<TComparison>() where TComparison : struct, IComparison<V>;
 }

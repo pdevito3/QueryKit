@@ -104,7 +104,10 @@ public static class Probe
             }
 
             var inTree = Expression.Lambda<Func<TResult>>(op.On(Expression.Constant(left, typeof(TLeft)), Expression.Constant(right, typeof(TRight)))).Compile()();
-            return Same(Text(op.Call(left, right)), Text(inTree));
+            var constant = QueryKitMetadata.Of<TLeft>().InMemory.Constant(left);
+            var result = op.Call.On(constant, QueryKitMetadata.Of<TRight>().InMemory.Constant(right));
+            var direct = QueryKitMetadata.Of<TResult>().InMemory is TypeSteps<TResult> steps ? steps.Read(result, null) : default;
+            return Same(Text(direct), Text(inTree));
         });
 
     public static void SoundsLike(Type context, string text)
@@ -152,13 +155,16 @@ public static class Probe
         var member = Find(shape, path[0]);
         if (path.Length > 1)
         {
-            return member.Through(Step(member.Shape.Item ?? member.Shape, path[1..], clause, all), all);
+            return Through(member, Step(member.Shape.Item ?? member.Shape, path[1..], clause, all), all);
         }
 
         var isOnItems = clause.Value is not null && member.Shape.Item is not null;
-        var step = isOnItems ? member.Shape.Item!.Test(clause) : member.Test(clause);
-        return step is null ? throw new InvalidOperationException("no operator") : isOnItems ? member.Through(step, all) : step;
+        var step = isOnItems ? member.Shape.Item!.InMemory.Test(clause) : member.Test(clause);
+        return step is null ? throw new InvalidOperationException("no operator") : isOnItems ? Through(member, step, all) : step;
     }
+
+    private static Step Through(MemberShape member, Step next, bool all)
+        => member.Through(member.Shape.Item is { } item ? item.InMemory.OverItems(next, all, isNested: false) : next);
 
     // Reads a path. A name after a collection reads a member of each item.
     private static (Expression Value, TypeShape Shape) Read(TypeShape shape, Expression value, string[] path)

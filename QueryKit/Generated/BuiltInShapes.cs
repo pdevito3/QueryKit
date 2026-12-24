@@ -2,12 +2,11 @@ namespace QueryKit.Generated;
 
 using System.Collections.Concurrent;
 using System.Numerics;
-using Binding;
 using Memory;
 
 internal sealed class TextShape() : TypeShape<string>(BuiltInMembers.OfString())
 {
-    internal override Step? Test(in BoundClause clause) => TextTests.Step(new TextStepMaker<Itself>(), clause.Operator, (string?)clause.Value);
+    internal override TypeSteps InMemory => StringSteps.Instance;
 }
 
 /// <summary>The types that every app can use without generated code.</summary>
