@@ -67,4 +67,5 @@ dotnet pack --configuration Release
 - Filter syntax supports complex expressions with parentheses, logical operators (&&, ||), and extensive comparison operators
 - Property mappings allow aliasing entity properties to different query names
 - Custom operators and derived properties can be configured via QueryKitConfiguration
+- When you change `QueryKit/Syntax/`, follow the `querykit-formal-checks` skill. `tools/formal.sh` checks the reader on every token sequence up to a bound, and CI is red until you confirm the change
 - Error handling provides specific exception types for different parsing failures
