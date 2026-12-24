@@ -11,9 +11,11 @@ internal static class ItemCalls<T>
     private static readonly MethodCallExpression CountCall = Body<IEnumerable<T>, int>(items => items.Count());
     private static readonly MethodCallExpression ContainsCall = Body<ICollection<T>, bool>(list => list.Contains(default!));
 
-    public static MethodCallExpression Any(Expression items, LambdaExpression test) => AnyCall.Update(null, [items, test]);
+    public static MethodCallExpression Any(Expression items, Expression test, ParameterExpression item)
+        => AnyCall.Update(null, [items, Expression.Lambda<Func<T, bool>>(test, item)]);
 
-    public static MethodCallExpression All(Expression items, LambdaExpression test) => AllCall.Update(null, [items, test]);
+    public static MethodCallExpression All(Expression items, Expression test, ParameterExpression item)
+        => AllCall.Update(null, [items, Expression.Lambda<Func<T, bool>>(test, item)]);
 
     public static MethodCallExpression Count(Expression items) => CountCall.Update(null, [items]);
 

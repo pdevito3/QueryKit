@@ -30,9 +30,9 @@ public abstract class TypeShape
     internal abstract Step? Test(in BoundClause clause);
 
     // The LINQ calls on a collection whose items have this type.
-    internal abstract MethodCallExpression Any(Expression items, LambdaExpression test);
+    internal abstract MethodCallExpression Any(Expression items, Expression test, ParameterExpression item);
 
-    internal abstract MethodCallExpression All(Expression items, LambdaExpression test);
+    internal abstract MethodCallExpression All(Expression items, Expression test, ParameterExpression item);
 
     internal abstract MethodCallExpression Count(Expression items);
 
@@ -94,9 +94,9 @@ public class TypeShape<T>(
     internal override Step? Test(in BoundClause clause)
         => clause.Value is null && !typeof(T).IsValueType ? NullTests.Step<Itself>(clause.Operator) : null;
 
-    internal override MethodCallExpression Any(Expression items, LambdaExpression test) => ItemCalls<T>.Any(items, test);
+    internal override MethodCallExpression Any(Expression items, Expression test, ParameterExpression item) => ItemCalls<T>.Any(items, test, item);
 
-    internal override MethodCallExpression All(Expression items, LambdaExpression test) => ItemCalls<T>.All(items, test);
+    internal override MethodCallExpression All(Expression items, Expression test, ParameterExpression item) => ItemCalls<T>.All(items, test, item);
 
     internal override MethodCallExpression Count(Expression items) => ItemCalls<T>.Count(items);
 
