@@ -22,7 +22,7 @@ internal readonly struct TreeBuilder(ParameterExpression row, bool useParameters
         }
         else if (op is { TakesList: true, CaseInsensitive: true } && type.Shape.Type == typeof(string))
         {
-            throw new InvalidOperationException($"The {op.Operator()} operator cannot change the case of the items of a property.");
+            throw OperatorErrors.CannotChangeCaseOfItems(op);
         }
         else
         {

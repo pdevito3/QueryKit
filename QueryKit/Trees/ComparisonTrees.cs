@@ -34,7 +34,7 @@ internal static class ComparisonTrees
             return SoundsLike(op, left, right, dbContextType);
         }
 
-        if (RefusesNull(op, right) && right is ConstantExpression { Value: null })
+        if (right is ConstantExpression { Value: null } && op.NeedsText(right.Type == typeof(string)))
         {
             throw OperatorErrors.RefusesNull(op);
         }
@@ -53,33 +53,27 @@ internal static class ComparisonTrees
         return op.IsStringComparisonOperator() ? CompareText(op, left, right, mode) : CompareValues(op, left, right, mode);
     }
 
-    private static bool RefusesNull(ComparisonOperator op, Expression right)
-        => op.IsStringComparisonOperator()
-            || op.CaseInsensitive && right.Type == typeof(string)
-            && op.Value is OperatorValue.Equal or OperatorValue.NotEqual or OperatorValue.Has or OperatorValue.DoesNotHave;
-
     private static Expression CompareValues(ComparisonOperator op, Expression left, Expression right, CaseInsensitiveMode mode)
     {
-        var isEquality = op.Value is OperatorValue.Equal or OperatorValue.NotEqual;
-        if (isEquality && op.CaseInsensitive && left.Type == typeof(string) && right.Type == typeof(string))
+        if (op.IsEquality && op.CaseInsensitive && left.Type == typeof(string) && right.Type == typeof(string))
         {
-            return WithNullCheck(op, left, BinaryTrees.Join(KindOf(op), TextTrees.WithCase(left, mode), TextTrees.WithCase(right, mode)));
+            return WithNullCheck(op, left, BinaryTrees.Join(op.Kind, TextTrees.WithCase(left, mode), TextTrees.WithCase(right, mode)));
         }
 
         // The selector of a derived property gives an object. Only a bool can compare after the conversion back.
-        if (isEquality && left.NodeType == ExpressionType.Convert && left.Type == typeof(object))
+        if (op.IsEquality && left.NodeType == ExpressionType.Convert && left.Type == typeof(object))
         {
             left = Expression.Convert(left, typeof(bool));
         }
 
-        return BinaryTrees.Compare(KindOf(op), left, right);
+        return BinaryTrees.Compare(op.Kind, left, right);
     }
 
     private static Expression CompareText(ComparisonOperator op, Expression left, Expression right, CaseInsensitiveMode mode)
     {
         if (left.Type != typeof(string) || right.Type != typeof(string))
         {
-            throw new InvalidOperationException($"The {op.Operator()} operator cannot compare '{left.Type}' with '{right.Type}'.");
+            throw OperatorErrors.NeedsTexts(op, left.Type, right.Type);
         }
 
         var match = op.CaseInsensitive
@@ -106,7 +100,7 @@ internal static class ComparisonTrees
 
         var test = op.IsStringComparisonOperator() ? TextTrees.Match(op, left, value)
             : op.Value == OperatorValue.NotEqual ? Expression.Not(BinaryTrees.Join(ExpressionType.Equal, left, value))
-            : BinaryTrees.Join(KindOf(op), left, value);
+            : BinaryTrees.Join(op.Kind, left, value);
         var matches = AnyOrAll(op, items, shape, test, item);
 
         // EF Core with Npgsql cannot translate Any(z => z != value) on a primitive collection, so != negates inside
@@ -145,7 +139,7 @@ internal static class ComparisonTrees
         }
 
         return right.Type == typeof(int)
-            ? Expression.MakeBinary(KindOf(op), type.Shape.Count(left), right)
+            ? Expression.MakeBinary(op.Kind, type.Shape.Count(left), right)
             : throw OperatorErrors.CountNeedsNumber();
     }
 
@@ -159,14 +153,4 @@ internal static class ComparisonTrees
         var function = QueryKitMetadata.SoundsLike(dbContextType) ?? throw new SoundsLikeNotImplementedException(dbContextType.FullName!);
         return BinaryTrees.Join(op.IsNegative ? ExpressionType.NotEqual : ExpressionType.Equal, function.On(left), function.On(right));
     }
-
-    private static ExpressionType KindOf(ComparisonOperator op) => op.Value switch
-    {
-        OperatorValue.NotEqual or OperatorValue.CountNotEqual => ExpressionType.NotEqual,
-        OperatorValue.GreaterThan or OperatorValue.CountGreaterThan => ExpressionType.GreaterThan,
-        OperatorValue.LessThan or OperatorValue.CountLessThan => ExpressionType.LessThan,
-        OperatorValue.GreaterThanOrEqual or OperatorValue.CountGreaterThanOrEqual => ExpressionType.GreaterThanOrEqual,
-        OperatorValue.LessThanOrEqual or OperatorValue.CountLessThanOrEqual => ExpressionType.LessThanOrEqual,
-        _ => ExpressionType.Equal
-    };
 }
