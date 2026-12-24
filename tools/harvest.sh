@@ -15,13 +15,15 @@ rm "$corpus"/QueryKit.UnitTests/{FilterParserAllocationTests,ExpressionDisplay}.
 
 # - The shims in namespace QueryKit.Harvest hide the QueryKit entry points, TestBase, and the database.
 # - Each test starts from one seed, so both sides see the same rows and the same filter text.
+# - Two tests take a random operator from ComparisonOperator.List, which v1 sorts by name and v2 by value (break 3).
 # - A source generator cannot see a private type, so each private test type becomes internal.
 find "$corpus" -name '*.cs' -print0 | xargs -0 perl -pi -e '
     s/^namespace QueryKit\.(UnitTests|IntegrationTests)/namespace QueryKit.Harvest.$1/;
     s/^public class (\w+Tests)\b/[QueryKit.Harvest.SameSeed] public class $1/;
     s/\bprivate ((?:sealed |readonly |abstract )*(?:class|record|struct|enum) )/internal $1/;
     s/\bGuid\.NewGuid\(\)/QueryKit.Harvest.Fixed.NewGuid()/g;
-    s/\bDateTime\.UtcNow\b/QueryKit.Harvest.Fixed.UtcNow/g;'
+    s/\bDateTime\.UtcNow\b/QueryKit.Harvest.Fixed.UtcNow/g;
+    s/\bComparisonOperator\.List\b/$&.OrderBy(x => x.Value)/g;'
 
 # v2 does not have ReplaceAliasesWithPropertyPaths (break 13). Its two tests parse no filter.
 perl -0pi -e 's/    \[Fact\]\r?\n    public void alias_replacement_does_not_\w+\(\)\r?\n    \{.*?\n    \}\r?\n//gs' \

@@ -33,7 +33,7 @@ About 60 harvested tests fail their own assertions, because they run on memory i
 
 ## Grammar: `./grammar.sh [folder]`
 
-`grammar.sh` runs each text of the same corpus through the v2 reader in `QueryKit/Syntax` and compares it with the recorded v1 results: what is a filter or a sort, and what is not. The folder holds `v1.jsonl` and `v1-harvest.jsonl` from `diff.sh`, and the default is `results`. The output is the number of cases for each group and result. The exit code is 1 when a case disagrees or is missing.
+`grammar.sh` runs each text of the same corpus through the v2 reader in `QueryKit/Syntax` and compares it with the recorded v1 results: what is a filter or a sort, and what is not. The folder holds `v1.jsonl` and `v1-harvest.jsonl` from `diff.sh`, and the default is `results`. v1 stops at its first error, so the script also asks the grammar of the published v1 package about each text that v1 refused. It then gives 20,000 generated texts to both sides, and `QK_SEEDS` changes that number. The output is the number of cases for each group and result. The exit code is 1 when a case disagrees or is missing.
 
 ## Speed and memory: `./bench.sh`
 

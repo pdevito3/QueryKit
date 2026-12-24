@@ -1,15 +1,19 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-    <!-- The corpus and the configurations of Differential, with another Recorder that runs only the v2 reader -->
+    <!-- The corpus and the configurations of Differential, with other Recorders: one asks the grammar of v1, and one runs the v2 reader -->
     <Import Project="../Differential/Corpus.props" />
 
     <PropertyGroup>
-        <AssemblyName>QueryKit.GrammarCheck</AssemblyName>
+        <!-- V1Grammar reads the query names of a configuration, and v1 shows them only to an assembly with this name -->
+        <AssemblyName Condition="'$(Side)' == 'v1'">QueryKit.UnitTests</AssemblyName>
+        <AssemblyName Condition="'$(Side)' != 'v1'">QueryKit.GrammarCheck</AssemblyName>
     </PropertyGroup>
 
     <ItemGroup>
         <Compile Include="../Differential/*.cs" Exclude="../Differential/Recorder.cs" />
-        <Compile Include="../../QueryKit.UnitTests/Syntax/V1Grammar.cs" />
+        <Compile Include="../../QueryKit.UnitTests/Syntax/FilterGenerator.cs;../../QueryKit.UnitTests/Syntax/GrammarConfigs.cs" />
+        <Compile Condition="'$(Side)' == 'v1'" Remove="Recorder.cs" />
+        <Compile Condition="'$(Side)' != 'v1'" Remove="V1*.cs" />
     </ItemGroup>
 
 </Project>
