@@ -62,6 +62,7 @@ for sdk in "$@"; do
         "$(run Razor/App -p:Repaired=true)"
 
     check "an F# app that loads the C# project" $'1\nTotal > 5 -> 1\nSize == Large -> 1' "$(run FSharp/App)"
-    check "an F# app that does not" "1" "$(args=no run FSharp/App | grep -v QueryKitMetadataException)"
+    check "an F# app that does not" "QueryKitMetadataException Domain.Invoice" \
+        "$(args=no run FSharp/App | sed -nE "s/^Unhandled exception\..*\.(QueryKitMetadataException): .*'(Domain\.Invoice)'.*/\1 \2/p")"
 done
 exit $failed

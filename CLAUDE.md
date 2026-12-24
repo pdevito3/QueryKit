@@ -21,7 +21,6 @@ QueryKit is a .NET library for parsing and applying filtering and sorting operat
 - **Test Projects**: 
   - `/QueryKit.UnitTests/` - Unit tests using xUnit
   - `/QueryKit.IntegrationTests/` - Integration tests with Entity Framework and PostgreSQL via Testcontainers
-  - `/QueryKit.Net6Tests/` - Tests for the net6.0 build on the .NET 6 runtime. It is not in QueryKit.sln, because it needs the .NET 6 runtime
   - `/QueryKit.WebApiTestProject/` - Test web API for integration scenarios
   - `/SharedTestingHelper/` - Shared test utilities and data builders
 
@@ -43,7 +42,6 @@ dotnet test
 # Run specific test project
 dotnet test QueryKit.UnitTests/
 dotnet test QueryKit.IntegrationTests/
-dotnet test QueryKit.Net6Tests/   # needs the .NET 6 runtime
 
 # Run tests with coverage
 dotnet test --collect:"XPlat Code Coverage"
@@ -51,7 +49,7 @@ dotnet test --collect:"XPlat Code Coverage"
 
 ### Packaging
 ```bash
-# Pack NuGet package (already configured for multi-targeting: net6.0, net7.0, net8.0, net9.0, net10.0, net11.0)
+# Pack NuGet package (already configured for multi-targeting: net10.0, net11.0)
 dotnet pack --configuration Release
 ```
 
@@ -62,7 +60,7 @@ dotnet pack --configuration Release
 
 ## Development Notes
 
-- The library supports multiple .NET versions (net6.0 through net11.0)
+- The library supports multiple .NET versions (net10.0 and net11.0)
 - Integration tests use PostgreSQL via Testcontainers for realistic database scenarios  
 - Filter syntax supports complex expressions with parentheses, logical operators (&&, ||), and extensive comparison operators
 - Property mappings allow aliasing entity properties to different query names

@@ -432,11 +432,12 @@ The reader is not generic and does not know the output. The binder walks the nod
 ```csharp
 internal interface IFilterBuilder<TClause>
 {
-    TClause Compare(in BoundClause clause);
-    TClause Arithmetic(in BoundArithmetic clause);
-    TClause CustomOperation(CustomOperation operation, ComparisonOperator op, object? value);
-    TClause Ignored();
-    TClause Join(bool and, ReadOnlySpan<TClause> clauses);
+    TClause Compare(in BoundComparison comparison);
+    TClause CompareArithmetic(ComparisonOperator op, List<BoundTerm> terms, Type? dbContextType);
+    TClause CustomOperation(QueryKitPropertyInfo operation, ComparisonOperator op, object? value);
+    TClause Ignored();                                  // a clause on a property that cannot be filtered
+    TClause True();                                     // a clause that matches every row
+    TClause Join(bool and, TClause left, TClause right);
 }
 
 internal readonly struct TreeBuilder : IFilterBuilder<Expression>;
@@ -519,6 +520,8 @@ EF Core keys its query cache on the tree. A different shape gives different SQL 
 | An ignored clause | `True == True` |
 
 Unit tests in v1 pin these texts, and U5 runs all of them without edits to the expected text.
+
+One node differs without an effect. `x.Id.ToString()` calls `object.ToString` in the tree, because a compiled lambda does so for a `Guid`. v1 looked up `Guid.ToString`. The text, the rows, and the SQL are the same.
 
 ### 5.2 Values and the query cache
 
@@ -690,12 +693,14 @@ QueryKit/
   Mappings/        QueryKitPropertyMappings.cs  QueryKitPropertyMapping.cs
                    QueryKitCustomOperationMapping.cs  QueryKitPropertyInfo.cs  MemberPath.cs
   Operators/       ComparisonOperator.cs  LogicalOperator.cs  ArithmeticOperator.cs
+                   OperatorValue.cs  OperatorErrors.cs
   Syntax/          NameTable.cs  FilterLexer.cs  FilterReader.cs  ParenthesisScan.cs
                    SyntaxNode.cs  SyntaxBuffer.cs  SortReader.cs  ParseError.cs
-  Binding/         FilterBinder.cs  PathBinder.cs  ValueBinder.cs  ValueReaders.cs
-                   ArithmeticBinder.cs  BoundClause.cs  IFilterBuilder.cs
-  Trees/           TreeBuilder.cs  TextTrees.cs  CollectionTrees.cs  ArithmeticTrees.cs
-                   OperatorTemplates.cs  CallTemplates.cs  FilterValue.cs  InListValues.cs  LambdaBody.cs
+  Binding/         FilterBinder.cs  PathBinder.cs  ValueBinder.cs  ValueReaders.cs  ArithmeticBinder.cs
+                   SortBinder.cs  BoundPath.cs  BoundClause.cs  OperandType.cs  IFilterBuilder.cs
+  Trees/           TreeBuilder.cs  ComparisonTrees.cs  BinaryTrees.cs  TextTrees.cs  ListTrees.cs
+                   ValueTrees.cs  PathTrees.cs  SortTrees.cs  OperatorTemplates.cs  CallTemplates.cs
+                   ConversionTemplates.cs  FilterValue.cs  InListValues.cs
   Memory/          StepBuilder.cs  ValueSteps.cs  TextSteps.cs  CollectionSteps.cs
                    PairSteps.cs  UserStep.cs  TextTests.cs  SortKeys.cs
   Generated/       QueryKitMetadata.cs  TypeShape.cs  MemberShape.cs  Members.cs  Getters.cs  ValueKinds.cs
@@ -711,7 +716,7 @@ QueryKit.Benchmarks/
 
 `Syntax` depends on nothing in QueryKit except configuration and exceptions. `Binding` depends on `Syntax` and `Generated`. `Trees` and `Memory` depend on `Binding` and never on each other. The `GetExpression` methods in `Operators` call `Trees`.
 
-`MemberPath.cs` reads the path from a mapping lambda such as `x => x.Address.City`. It reads `MemberExpression.Member.Name`, which is a `System.Reflection` type. It is the only file with a suppression of the reflection ban.
+`MemberPath.cs` reads the path from a mapping lambda such as `x => x.Address.City`. It reads `MemberExpression.Member.Name`, which is a `System.Reflection` type. `ParsingException.cs` reads `Type.Name` for its message. `QueryKit/.editorconfig` turns the reflection ban off for only these two files and for the files that the SDK writes in `obj`.
 
 `Microsoft.CodeAnalysis.BannedApiAnalyzers` enforces that ban at 4.14.0 or later. Version 3.3.4 accepts the namespace entry and reports nothing.
 
@@ -801,6 +806,8 @@ Types that generated code cannot serve:
 32. `HasConversion<string>` does not build a type with `required` members, unless its constructor has `[SetsRequiredMembers]`.
 33. A path does not go into a type of `System.Reflection`, such as `Handler.Name` on a `System.Type` property, or into a member whose type is an interface with an unimplemented static abstract member.
 34. A filter in a module initializer of the same project throws `QueryKitMetadataException`, unless the initializer first calls `QueryKit.Generated.<AssemblyName>Shapes.Load()`.
+
+35. An error about an indexer or a prevented nested property shows the name as the caller wrote it, such as `author.name`. v1 showed `Item` or `Author.Name`.
 
 Configuration:
 
