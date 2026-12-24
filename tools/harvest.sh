@@ -22,3 +22,7 @@ find "$corpus" -name '*.cs' -print0 | xargs -0 perl -pi -e '
     s/\bprivate ((?:sealed |readonly |abstract )*(?:class|record|struct|enum) )/internal $1/;
     s/\bGuid\.NewGuid\(\)/QueryKit.Harvest.Fixed.NewGuid()/g;
     s/\bDateTime\.UtcNow\b/QueryKit.Harvest.Fixed.UtcNow/g;'
+
+# v2 does not have ReplaceAliasesWithPropertyPaths (break 13). Its two tests parse no filter.
+perl -0pi -e 's/    \[Fact\]\r?\n    public void alias_replacement_does_not_\w+\(\)\r?\n    \{.*?\n    \}\r?\n//gs' \
+    "$corpus"/QueryKit.UnitTests/PropertyResolverTests.cs
