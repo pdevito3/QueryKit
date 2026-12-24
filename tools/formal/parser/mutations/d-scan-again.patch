@@ -1,0 +1,15 @@
+Breaks: each parenthesis of a run is scanned again, so the cost is quadratic
+Run: counted repeats
+Expect: FAIL d:
+
+--- a/QueryKit/Syntax/ParenthesisScan.cs
++++ b/QueryKit/Syntax/ParenthesisScan.cs
+@@ -19,7 +19,7 @@ internal struct ParenthesisScan()
+     public bool IsArithmetic(scoped ref FilterLexer lexer, ReadOnlySpan<char> text, int depth, int maxDepth)
+     {
+         var start = lexer.Position;
+-        if (start > _lastOfRun)
++        if (true)
+         {
+             _arithmetic = -1;
+             Scan(ref lexer, text, depth, maxDepth);
