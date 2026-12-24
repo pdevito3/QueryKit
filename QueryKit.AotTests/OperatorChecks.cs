@@ -116,7 +116,7 @@ internal static class OperatorChecks
         foreach (var kind in new[] { ExpressionType.Equal, ExpressionType.NotEqual })
         {
             Ran.Add((kind, typeof(string), typeof(string)));
-            Check($"text {kind}, the same", kind == ExpressionType.Equal, Result<string, string, bool>(kind, "a", "a"));
+            Check($"text {kind}, the same", kind == ExpressionType.Equal, Result<string, string, bool>(kind, "a", new string('a', 1)));
             Check($"text {kind}, another", kind == ExpressionType.NotEqual, Result<string, string, bool>(kind, "a", "b"));
         }
     }

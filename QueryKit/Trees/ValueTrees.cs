@@ -1,5 +1,6 @@
 namespace QueryKit.Trees;
 
+using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
 
 /// <summary>Writes a value of the type T into a tree.</summary>
@@ -36,8 +37,12 @@ internal static class ArrayTrees<T>
 {
     private static NewArrayExpression? _array;
 
+    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "The first statement makes a T[], so a native app has the array type")]
     public static Expression Create(List<T> items)
-        => (_array ??= Template(() => new[] { default(T)! })).Update(items.Select(item => Expression.Constant(item, typeof(T))));
+    {
+        T[] values = [.. items];
+        return (_array ??= Template(() => new[] { default(T)! })).Update(values.Select(value => Expression.Constant(value, typeof(T))));
+    }
 
     private static NewArrayExpression Template(Expression<Func<T[]>> template) => (NewArrayExpression)template.Body;
 }

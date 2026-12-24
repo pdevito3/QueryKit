@@ -55,6 +55,9 @@ internal static class OperatorTemplates
 
     private static LambdaExpression Of<TLeft, TRight, TResult>(Expression<Func<TLeft, TRight, TResult>> template) => template;
 
+    // The C# compiler names no method for these two. Expression.NotEqual then compares references when the trimmer has removed it.
+    [DynamicDependency("op_Equality", typeof(string))]
+    [DynamicDependency("op_Inequality", typeof(string))]
     private static LambdaExpression[] StringOperators() =>
     [
         Of<string, string, bool>((a, b) => a == b),
