@@ -150,7 +150,7 @@ internal readonly struct TextListTest : ITextTest
     }
 }
 
-/// <summary>Reads the text of a Guid with no new string. <typeparamref name="V"/> is always Guid, which its caller cannot prove.</summary>
+/// <summary>Reads the text of a Guid with no new string.</summary>
 internal readonly struct GuidTextTest<V, TTest>(TTest test) : ITest<V> where V : struct where TTest : struct, ITextTest
 {
     private const int Length = 36;
@@ -177,6 +177,14 @@ internal static class TextTests
             _ => op.NeedsText(isText: true) ? maker.Make(new TextTest(clause)) : null
         };
     }
+
+    /// <summary>Returns null when text does not have the operator.</summary>
+    /// <typeparam name="V">Guid, which the caller cannot prove.</typeparam>
+    /// <typeparam name="TMaker">The step that reads the Guid.</typeparam>
+    public static Step? OfGuid<V, TMaker>(TMaker maker, in BoundClause clause) where V : struct where TMaker : struct, IStepMaker<V>
+        => clause.Operator.TakesList ? maker.Make(new GuidTextTest<V, TextListTest>(new TextListTest(clause)))
+            : clause.Operator.IsEquality || clause.Operator.NeedsText(isText: true) ? maker.Make(new GuidTextTest<V, TextTest>(new TextTest(clause)))
+            : null;
 
     // The two operators that a filter uses most have no switch
     private readonly struct Equal(string? other) : ITest<string?> { public bool Is(string? value) => value == other; }

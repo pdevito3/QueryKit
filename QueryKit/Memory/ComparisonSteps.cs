@@ -83,6 +83,7 @@ internal readonly struct ComparisonSteps(ComparisonOperator op, LeftSide left, C
         }
 
         (a, b) = Arithmetic.Convert(a, b, NumberTypes.ForComparison(a.NotNullType, b.NotNullType));
+        (a, b) = Arithmetic.ToBigInteger(a, b);
         return Pairs.Compare(op, a, b, a.NotNullType == b.NotNullType);
     }
 

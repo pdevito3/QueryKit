@@ -39,6 +39,15 @@ internal static class Arithmetic
     public static (Operand Left, Operand Right) Convert(Operand left, Operand right, Type? type)
         => type is null ? (left, right) : (Convert(left, type), Convert(right, type));
 
+    /// <summary>BigInteger is the only .NET type that declares its comparisons with another number, a long and a ulong.</summary>
+    public static (Operand Left, Operand Right) ToBigInteger(Operand left, Operand right) => (left, right) switch
+    {
+        _ when left.IsNullable != right.IsNullable => (left, right),
+        (Operand<BigInteger>, Operand<long> or Operand<ulong>) => (left, To<BigInteger>(right)),
+        (Operand<long> or Operand<ulong>, Operand<BigInteger>) => (To<BigInteger>(left), right),
+        _ => (left, right)
+    };
+
     /// <summary>Finds an operator that one of the types declares.</summary>
     public static OperatorCall? UserOperator(ExpressionType kind, Operand left, Operand right)
     {

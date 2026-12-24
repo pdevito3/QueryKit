@@ -18,8 +18,7 @@ internal sealed class ItemsStep<T>(Step item, bool all, bool isNested) : Step
     {
         if (items is null)
         {
-            // v1 called Any() on the first collection, and read a nested one with a foreach
-            throw isNested ? new NullReferenceException() : new ArgumentNullException("source");
+            throw ItemPath.NoItems(isNested);
         }
 
         if (ItemSpans.TryGet<T>(items, out var span))
@@ -91,18 +90,28 @@ internal sealed class ItemPath(Operand<object> collection, TypeSteps steps, Item
     /// <summary>The value in an item that <see cref="Read"/> gives.</summary>
     public Operand Value { get; } = nested?.Value ?? value ?? steps.Row;
 
-    public bool ReadsItemsThemselves => nested is null && value is null;
+    public bool IsMemberOfItem => nested?.IsMemberOfItem ?? value is not null;
 
-    public int Count(object? row) => collection.TryRead(row, out var items) ? steps.Count(items) : throw new ArgumentNullException("source");
+    // LINQ asks the innermost collection for its count, and that call throws another exception for a null than a foreach does
+    public int Count(object? row, bool isNested = false)
+    {
+        if (nested is null)
+        {
+            return collection.TryRead(row, out var items) ? steps.Count(items) : throw NoItems(isNested: false);
+        }
+
+        var count = 0;
+        foreach (var item in Items(row, isNested))
+        {
+            count += nested.Count(item, isNested: true);
+        }
+
+        return count;
+    }
 
     public IEnumerable<object?> Read(object? row, bool isNested = false)
     {
-        if (!collection.TryRead(row, out var items))
-        {
-            throw isNested ? new NullReferenceException() : new ArgumentNullException("source");
-        }
-
-        foreach (var item in steps.Items(items))
+        foreach (var item in Items(row, isNested))
         {
             if (nested is null)
             {
@@ -116,6 +125,11 @@ internal sealed class ItemPath(Operand<object> collection, TypeSteps steps, Item
             }
         }
     }
+
+    private IEnumerable<object?> Items(object? row, bool isNested) => collection.TryRead(row, out var items) ? steps.Items(items) : throw NoItems(isNested);
+
+    /// <summary>The exception for a null collection. v1 called LINQ on the first collection, and read a nested one with a foreach.</summary>
+    public static Exception NoItems(bool isNested) => isNested ? new NullReferenceException() : new ArgumentNullException("source");
 }
 
 /// <summary>Compares each item of a collection with a value of the row.</summary>
@@ -139,7 +153,7 @@ internal sealed class CountOperand(ItemPath items) : Operand<int>(typeof(int))
 {
     public override bool TryRead(object? row, out int value)
     {
-        if (items.ReadsItemsThemselves)
+        if (!items.IsMemberOfItem)
         {
             value = items.Count(row);
             return true;

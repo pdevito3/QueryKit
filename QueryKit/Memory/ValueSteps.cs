@@ -78,9 +78,7 @@ internal static class ValueTests
     {
         if (typeof(V) == typeof(Guid) && clause.AsText)
         {
-            return clause.Operator.TakesList
-                ? maker.Make(new GuidTextTest<V, TextListTest>(new TextListTest(clause)))
-                : maker.Make(new GuidTextTest<V, TextTest>(new TextTest(clause)));
+            return TextTests.OfGuid<V, TMaker>(maker, clause);
         }
 
         return clause switch
