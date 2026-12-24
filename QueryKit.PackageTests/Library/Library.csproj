@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <PackageId>QueryKit.PackageTests.Library</PackageId>
+        <Version>$(QueryKitVersion)</Version>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="QueryKit" Version="$(QueryKitVersion)" />
+    </ItemGroup>
+
+</Project>

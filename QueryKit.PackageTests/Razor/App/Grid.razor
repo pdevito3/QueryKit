@@ -1,0 +1,9 @@
+<p>orders @_orders.ApplyQueryKitFilter("Id < 5").Count()</p>
+<p>invoices @CountInvoices()</p>
+<Pager TRow="Line" Rows="_lines" />
+@code {
+    private readonly Order[] _orders = [new()];
+    private readonly Line[] _lines = [new()];
+
+    private static int CountInvoices() => new[] { new Invoice() }.ApplyQueryKitFilter("Id < 5").Count();
+}
