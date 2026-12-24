@@ -383,7 +383,7 @@ Any static method in the C# project is enough, even an empty one, because the fi
 internal enum NodeKind : byte
 {
     And, Or,                                            // First and Next link the operands
-    Compare,                                            // First is the left side, Operator the operator, Next the right side
+    Compare,                                            // First is the left side, Operator the operator, and the Next of First is the right side
     PropertyList,                                       // First is the first name
     Name, List, Text, Bare, Number, Date, Time, Guid, Null,
     Add, Subtract, Multiply, Divide, Modulo
@@ -395,21 +395,22 @@ internal struct SyntaxNode                              // 20 bytes
 {
     public NodeKind Kind;
     public byte Operator;                               // ComparisonOperator.Value
-    public NodeFlags Flags;                             // CaseInsensitive, UsesAll, Quoted, Raw, AtPrefix
+    public NodeFlags Flags;                             // CaseInsensitive, UsesAll, AtPrefix, Descending
     public TextSpan Text;
     public int First;                                   // index of the first child, or -1
     public int Next;                                    // index of the next sibling, or -1
 }
 
-internal ref struct SyntaxBuffer                        // rents from ArrayPool, returned in Dispose
+internal struct SyntaxBuffer : IDisposable              // rents from ArrayPool, returned in Dispose
 {
     public int Add(SyntaxNode node);
     public readonly ref SyntaxNode this[int index] { get; }
 }
 
-internal ref struct FilterLexer(ReadOnlySpan<char> text, in NameTable names)
+internal ref struct FilterLexer(ReadOnlySpan<char> text, NameTable names)
 {
-    public Token Next();                                // one token of look-ahead, no token list
+    // One method for each kind of token: TryName, TryPath, TryComparisonOperator, TryValue, and more.
+    // The reader asks for the kind that it needs, because `-5` is a value in one place and a subtraction in another.
 }
 
 internal ref struct FilterReader
@@ -418,9 +419,9 @@ internal ref struct FilterReader
 }
 ```
 
-A chain `a && b && c` is one `And` node with three operands. The reader handles it in a loop, and so do both builders. A flat chain of any length uses constant stack.
+A chain `a && b && c` is one `And` node with three operands. The reader handles it in a loop, and so do both builders. A flat chain of any length uses constant stack. A long sum is a deep tree that leans to the left, so the binder must not recurse on the left operand.
 
-`NameTable` is a `ref struct` that reads the operator texts and query names from the configuration at each parse. The configuration is mutable, and consumers do change it, so nothing is kept between parses. When an operator text is the default one, a reference comparison skips the alias search.
+`NameTable` is a `readonly struct` that reads the operator texts and query names from the configuration at each parse. The configuration is mutable, and consumers do change it, so nothing is kept between parses. When an operator text is the default one, a reference comparison skips the alias search.
 
 ### 4.2 One read serves both outputs
 
@@ -450,7 +451,7 @@ An opening parenthesis can start a group, an arithmetic expression, or a propert
 2. It holds a comparison operator. It is a group.
 3. Otherwise it is arithmetic, and it needs an arithmetic operator at its own level. `((Age) + 1) > 6` is valid. `((Age + 1)) > 6` and `(5) < Age` are errors, as in v1.
 
-One scan classifies every parenthesis nested inside, so the cost stays linear.
+One scan classifies every parenthesis nested inside, so the cost stays linear. There is one exception: a configuration that uses arithmetic signs as the text of both a comparison and a logical operator, such as `-` and `+`. Its cost is quadratic, and `MaxInputLength` limits it.
 
 ### 4.3 Grammar rules kept from v1
 
@@ -485,8 +486,9 @@ That check protects QueryKit's own code only. EF Core walks the finished tree wi
 
 ### 4.6 Culture
 
-Numbers, dates, and names use the invariant culture. Four v1 rules look odd and are kept, because they decide results:
+Numbers, dates, and names use the invariant culture. Five v1 rules look odd and are kept, because they decide results:
 
+- An operator alias ignores case by the current culture.
 - `TimeSpan` parses with the current culture.
 - Case-insensitive text uses `ToLower()` or `ToUpper()` with the current culture.
 - The prefix and suffix operators (`_=`, `!_=`, `_-=`, `!_-=`, and their `*` forms) call `StartsWith(string)` and `EndsWith(string)`, which follow the current culture. In Czech, `ch` is one letter, so `chata` does not start with `c`. The operators `==` and `@=` compare ordinally.
@@ -791,6 +793,10 @@ v1 faults that v2 fixes, so results change:
 SQL text:
 
 30. A derived `bool` property loses its `CAST(... AS boolean)`. The rows are the same.
+
+Configuration:
+
+31. An operator that is configured as an empty text is ignored. v1 accepted it, and `a % 1` was then a comparison.
 
 Two costs are not breaks, but users will see them. Under AOT, a member adds about 2.7 KB to the app (200 types with 10 members each added 5.3 MB). And hot reload does not pick up a new property until the app restarts.
 
