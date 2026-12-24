@@ -37,7 +37,10 @@ About 60 harvested tests fail their own assertions, because they run on memory i
 
 ## Exhaustive checks: `./formal.sh`
 
-`formal.sh` runs the reader in `QueryKit/Syntax` on every token sequence up to a bound. The skill `.agents/skills/querykit-formal-checks` describes it.
+`formal.sh` runs two checks. The skill `.agents/skills/querykit-formal-checks` describes them.
+
+- `parser` runs the reader in `QueryKit/Syntax` on every token sequence up to a bound.
+- `registration` checks a TLA+ model of `QueryKit/Generated/QueryKitMetadata.cs` in every order of the threads. It needs Docker or Java.
 
 ## Speed and memory: `./bench.sh`
 

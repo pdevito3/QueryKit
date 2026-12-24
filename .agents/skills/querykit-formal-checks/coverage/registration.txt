@@ -1,0 +1,4 @@
+# The code that the check "registration" describes. Only `tools/formal.sh confirm registration` writes this file.
+covers QueryKit/Generated/QueryKitMetadata.cs
+covers QueryKit/Generated/TypeShape.cs
+covers QueryKit.Generator/RegistrationEmitter.cs
