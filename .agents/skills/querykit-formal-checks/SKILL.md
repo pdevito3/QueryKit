@@ -36,14 +36,14 @@ It covers `QueryKit/Syntax/*.cs`. The code of the check is in `tools/formal/pars
 
 The check has two builds:
 
-- `counted` compiles the same source files against a span that counts reads and a pool that tracks arrays (`Counted/`). It checks a, b, and d. It stops a parse that does not end, so it runs first.
+- `counted` compiles the same source files against a span that counts reads and a pool that tracks arrays (`Counted/`). It checks a, b, and d. It stops a parse that does not end, so it runs first. When it is red, the real build does not run.
 - `real` calls `QueryKit.dll`. It checks a, b without the pool, and c.
 
 ### Bounds
 
 `Scopes.cs` lists each scope: its tokens, the reason for them, its configuration, and its length. A `Sequences` scope holds every sequence of its tokens up to that length, in each frame. A `Repeats` scope holds long texts `u...u m v...v`, to show a cost that is not linear.
 
-`Expected` is the exact number of texts, and the number of texts that read. The check is red when either one differs, so a scope cannot shrink without a visible edit.
+`Expected` is the exact number of texts, and the number of texts that read. The real build is red when either one differs, and the counted build when the first one differs. So a scope cannot shrink without a visible edit.
 
 ### What the check does not cover
 

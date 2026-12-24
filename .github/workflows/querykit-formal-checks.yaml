@@ -24,7 +24,7 @@ jobs:
       - name: Check each text up to the bounds
         run: tools/formal.sh check
 
-  # On its own runner, because it needs as much time as the check
+  # On its own runner, so that it runs beside the check
   mutate:
     runs-on: ubuntu-latest
     steps:
