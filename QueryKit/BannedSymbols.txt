@@ -1,0 +1,26 @@
+N:System.Reflection;Use a generated shape or a template lambda.
+T:System.Activator;Use a delegate or generated code.
+M:System.Type.GetConstructor(System.Type[]);Use a generated shape or a template lambda.
+M:System.Type.GetConstructors;Use a generated shape or a template lambda.
+M:System.Type.GetField(System.String);Use a generated shape or a template lambda.
+M:System.Type.GetFields;Use a generated shape or a template lambda.
+M:System.Type.GetMember(System.String);Use a generated shape or a template lambda.
+M:System.Type.GetMembers;Use a generated shape or a template lambda.
+M:System.Type.GetMethod(System.String,System.Int32,System.Type[]);Use a generated shape or a template lambda.
+M:System.Type.GetMethod(System.String,System.Type[]);Use a generated shape or a template lambda.
+M:System.Type.GetMethod(System.String);Use a generated shape or a template lambda.
+M:System.Type.GetMethods;Use a generated shape or a template lambda.
+M:System.Type.GetProperties;Use a generated shape or a template lambda.
+M:System.Type.GetProperty(System.String,System.Type,System.Type[]);Use a generated shape or a template lambda.
+M:System.Type.GetProperty(System.String,System.Type);Use a generated shape or a template lambda.
+M:System.Type.GetProperty(System.String,System.Type[]);Use a generated shape or a template lambda.
+M:System.Type.GetProperty(System.String);Use a generated shape or a template lambda.
+M:System.Type.MakeGenericType(System.Type[]);Use a generated shape or a template lambda.
+M:System.Linq.Expressions.Expression.Call(System.Linq.Expressions.Expression,System.String,System.Type[],System.Linq.Expressions.Expression[]);It finds the member by its name. Update a template instead.
+M:System.Linq.Expressions.Expression.Call(System.Type,System.String,System.Type[],System.Linq.Expressions.Expression[]);It finds the member by its name. Update a template instead.
+M:System.Linq.Expressions.Expression.Field(System.Linq.Expressions.Expression,System.String);It finds the member by its name. Update a template instead.
+M:System.Linq.Expressions.Expression.Field(System.Linq.Expressions.Expression,System.Type,System.String);It finds the member by its name. Update a template instead.
+M:System.Linq.Expressions.Expression.Property(System.Linq.Expressions.Expression,System.String,System.Linq.Expressions.Expression[]);It finds the member by its name. Update a template instead.
+M:System.Linq.Expressions.Expression.Property(System.Linq.Expressions.Expression,System.String);It finds the member by its name. Update a template instead.
+M:System.Linq.Expressions.Expression.Property(System.Linq.Expressions.Expression,System.Type,System.String);It finds the member by its name. Update a template instead.
+M:System.Linq.Expressions.Expression.PropertyOrField(System.Linq.Expressions.Expression,System.String);It finds the member by its name. Update a template instead.

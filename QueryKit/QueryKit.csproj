@@ -18,19 +18,26 @@
         <WarningsAsErrors>true</WarningsAsErrors>
     </PropertyGroup>
 
+    <!-- The v2 code needs language features of .NET 10. The older targets keep only the v1 code until v2 drops them. -->
+    <ItemGroup Condition="!$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net10.0'))">
+        <Compile Remove="Binding\**;Generated\**;Memory\**;Syntax\**;Trees\**;QueryKitTypeAttribute.cs;Exceptions\QueryKitMetadataException.cs" />
+    </ItemGroup>
+
     <ItemGroup>
         <None Include="..\README.md" Pack="true" PackagePath="" Visible="False" />
     </ItemGroup>
 
-    <!-- The v2 reader needs language features of .NET 10. The older targets keep only the v1 parser until v2 drops them. -->
-    <ItemGroup Condition="!$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net10.0'))">
-        <Compile Remove="Syntax/**" />
+    <ItemGroup>
+        <ProjectReference Include="..\QueryKit.Generator\QueryKit.Generator.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+        <None Include="..\QueryKit.Generator\bin\$(Configuration)\netstandard2.0\QueryKit.Generator.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="False" />
     </ItemGroup>
 
     <ItemGroup>
         <PackageReference Include="Sprache" Version="2.3.1" />
         <PackageReference Include="Ardalis.SmartEnum" Version="8.2.0" />
         <PackageReference Include="MinVer" Version="6.0.0" PrivateAssets="all" />
+        <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.0.0" PrivateAssets="all" />
+        <AdditionalFiles Include="BannedSymbols.txt" />
     </ItemGroup>
 
 </Project>

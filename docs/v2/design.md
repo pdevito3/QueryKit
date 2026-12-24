@@ -242,7 +242,7 @@ For a struct row, the getter reads `Unsafe.Unbox<TOwner>(row).Total`. Both calls
 
 | Need | What the generator emits |
 |---|---|
-| `HasConversion<string>` | `TextConstructor<T>`: a public `T(string)` constructor as a tree template and as a delegate. A type with no such constructor gets none, and v2 throws v1's error |
+| `HasConversion<string>` | `TextConstructor<T>`: a public `T(string)` constructor as a tree template and as a delegate. A type with no such constructor gets none, and v2 throws v1's error. A type with `required` members gets none either, unless the constructor has `[SetsRequiredMembers]` |
 | `HasConversion<TTarget>` for another target | Nothing. The library holds the readers for built-in types. The generator reads `TTarget` from the call when it is an enum |
 | Enums | `ValueReader<T>`: `Enum.TryParse<T>`, which is AOT-safe. Matching is case-sensitive, and numbers are accepted |
 | `Nullable<T>` | `NullableMember`. `HasValue` and `Value` resolve as members |
@@ -254,7 +254,7 @@ For a struct row, the getter reads `Unsafe.Unbox<TOwner>(row).Total`. Both calls
 | Derived properties | A shape for the type that the lambda returns, before its conversion to `object`: `x => x.Kids.Count > 1 ? Size.Large : Size.Small` gives `Size`, and `x => x.Kids.Where(...)` gives a `CollectionShape<IEnumerable<Kid>, Kid>`. The lambda is the template (section 5.4) |
 | Custom operations | Nothing for the operation. `TModel` is discovered like any other type |
 
-Members follow v1's order: declared members first, then inherited ones, and properties before fields. Lookup ignores case, and the first match wins. Indexers, static members, non-public members, and properties with a private getter are skipped.
+Members follow v1's order: declared members first, then inherited ones, and properties before fields. Lookup ignores case, and the first match wins. Indexers, static members, non-public members, and properties with a private getter are skipped. So are members whose type is part of `System.Reflection`, and members whose type is an interface with a static abstract member that has no body, because C# refuses it as a type argument.
 
 The library has built-in shapes for `string`, `DateTime`, `DateTimeOffset`, `DateOnly`, `TimeOnly`, `TimeSpan`, `Guid`, and the numeric types.
 
@@ -308,6 +308,8 @@ The prototype reads `CompilationProvider` and scans everything on each edit. The
 
 Steps 3 and 4 run per type. Steps 1 to 4 register through `RegisterImplementationSourceOutput`, so the editor does not run them while the user types. Diagnostics come from a separate analyzer in the same package, because a generator that reports diagnostics must keep locations, and locations defeat the cache.
 
+The generator has three tracked steps in code: Plan (index and discover), Type, and Registration.
+
 The `flow/` probe ran this on 3,000 files. An unrelated edit took 66 to 82 ms, and all 301 outputs came from the cache. The first run bound 300 calls in 0.26 to 0.44 s. A scan that binds every generic call bound 60,600 in 5.6 to 24 s. The machine was busy, so read these as orders of magnitude. That probe did not have the rules for extension blocks and derived-property lambdas, so U4 measures again.
 
 **Best alternative: `CreateSyntaxProvider` with a predicate on method names.** It is the standard shape. It loses because the carrier names are not known until discovery runs, so the predicate would have to accept every generic call.
@@ -336,7 +338,7 @@ QueryKit call that names this type. Add [assembly: QueryKit.QueryKitType(typeof(
 
 The generator DLL ships in `analyzers/dotnet/cs/` of the `QueryKit` package. The probe built a package and three apps with SDK 10.0.405 and 11.0.101. The generator ran in all three: the app that references the package, the app that references a project that references it, and the app that references a package that depends on it.
 
-That third result needs care. NuGet writes `exclude="Build,Analyzers"` for a dependency by default, so a reader would expect the generator not to flow. It flowed in both SDKs we tried. U7 therefore keeps this test in CI for each supported SDK.
+That third result needs care. `ExcludeAssets="analyzers"` on the reference does not stop the generator either. NuGet writes `exclude="Build,Analyzers"` for a dependency by default, so a reader would expect the generator not to flow. It flowed in both SDKs we tried. U7 therefore keeps this test in CI for each supported SDK.
 
 **Best alternative: `buildTransitive/QueryKit.targets` with an explicit `<Analyzer Include>`.** It also reached all three apps, and it does not depend on NuGet's rules. It loses for now because it is a custom path that tools do not expect. It is the fallback if the CI test ever fails. Shipping both would run the generator twice.
 
@@ -793,6 +795,11 @@ v1 faults that v2 fixes, so results change:
 SQL text:
 
 30. A derived `bool` property loses its `CAST(... AS boolean)`. The rows are the same.
+
+Types that generated code cannot serve:
+
+32. `HasConversion<string>` does not build a type with `required` members, unless its constructor has `[SetsRequiredMembers]`.
+33. A path does not go into a type of `System.Reflection`, such as `Handler.Name` on a `System.Type` property, or into a member whose type is an interface with an unimplemented static abstract member.
 
 Configuration:
 

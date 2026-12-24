@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <!-- QueryKit shows its internals to an assembly with this name. -->
+        <AssemblyName>QueryKit.Generator.Tests</AssemblyName>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="QueryKit" Version="$(QueryKitVersion)" />
+    </ItemGroup>
+
+</Project>
