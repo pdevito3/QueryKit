@@ -112,7 +112,11 @@ internal readonly ref struct FilterBinder<TClause, TBuilder> where TBuilder : st
             return true;
         }
 
-        property = _paths.InsideConversion(property);
+        if (_config is not null)
+        {
+            property = _paths.InsideConversion(property);
+        }
+
         var path = property.Path;
         if (value.Kind == NodeKind.Bare && !IsGuid(path.Type) && IsPropertyName(value))
         {

@@ -158,7 +158,7 @@ internal static class OperatorChecks
     {
         var a = Expression.Parameter(typeof(TLeft), "a");
         var b = Expression.Parameter(typeof(TRight), "b");
-        return Expression.Lambda<Func<TLeft, TRight, TResult>>(OperatorTemplates.Binary(kind, a, b), a, b).Compile()(left, right);
+        return Expression.Lambda<Func<TLeft, TRight, TResult>>(BinaryTrees.Join(kind, a, b), a, b).Compile()(left, right);
     }
 
     // Without dynamic code, Expression.Add refuses a V? of these types, whatever method it gets. When a new .NET version accepts

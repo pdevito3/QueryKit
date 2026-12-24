@@ -24,7 +24,14 @@ internal static class BinaryTrees
 
     /// <summary>Joins two operands as they are.</summary>
     public static Expression Join(ExpressionType kind, Expression left, Expression right)
-        => UserOperator(kind, left.Type, right.Type)?.On(left, right) ?? OperatorTemplates.Binary(kind, left, right);
+    {
+        if (left.Type.IsPrimitive)
+        {
+            return Expression.MakeBinary(kind, left, right);
+        }
+
+        return OperatorTemplates.Binary(kind, left, right) ?? UserOperator(kind, left.Type, right.Type)?.On(left, right) ?? Expression.MakeBinary(kind, left, right);
+    }
 
     private static UserOperator? UserOperator(ExpressionType kind, Type left, Type right)
     {

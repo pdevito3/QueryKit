@@ -127,7 +127,7 @@ public static class QueryKitMetadata
     internal static bool IsMissingType(Exception e) => e is TypeLoadException or FileNotFoundException or FileLoadException;
 
     private static TypeShape<T>? Registered<T>()
-        => Volatile.Read(ref Slot<T>.Entry) is { } entry ? entry.Shape : (TypeShape<T>?)BuiltInShapes.Find(typeof(T));
+        => Volatile.Read(ref Slot<T>.Entry) is { } entry ? entry.Shape : BuiltIn<T>.Shape;
 
     private static TypeShape? Registered(Type type)
         => ByType.TryGetValue(type, out var shape) ? shape() : BuiltInShapes.Find(type);
@@ -135,6 +135,11 @@ public static class QueryKitMetadata
     private static class Slot<T>
     {
         public static Entry<T>? Entry;
+    }
+
+    private static class BuiltIn<T>
+    {
+        public static readonly TypeShape<T>? Shape = (TypeShape<T>?)BuiltInShapes.Find(typeof(T));
     }
 
     // The merged shape belongs to one array of factories, so a late registration cannot leave an old shape behind.

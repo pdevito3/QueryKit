@@ -124,33 +124,33 @@ internal readonly struct PathBinder(TypeShape row, IQueryKitConfiguration? confi
     {
         members = default;
         unknownSegment = null;
-        var parents = path.Count('.') is > 0 and var dots ? new MemberShape[dots] : null;
+        MemberShape[]? parents = null;
         var shape = row;
-        var depth = 0;
-        foreach (var range in path.Split('.'))
+        for (var depth = 0; ; depth++)
         {
             while (shape.Item is { } item)
             {
                 shape = item;
             }
 
-            var segment = path[range];
+            var end = path.IndexOf('.');
+            var segment = end < 0 ? path : path[..end];
             if (shape.Find(segment) is not { } member)
             {
                 unknownSegment = segment.ToString();
                 return false;
             }
 
-            if (parents is null || depth == parents.Length)
+            if (end < 0)
             {
                 members = new BoundPath(parents, member);
                 return true;
             }
 
-            parents[depth++] = member;
+            parents ??= new MemberShape[path.Count('.')];
+            parents[depth] = member;
             shape = member.Shape;
+            path = path[(end + 1)..];
         }
-
-        return false;
     }
 }

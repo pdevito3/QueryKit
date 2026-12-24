@@ -204,7 +204,7 @@ public static class Probe
         var right = Expression.Constant(clause.Value, left.Type);
         var type = Nullable.GetUnderlyingType(left.Type) ?? left.Type;
         var op = (type == left.Type ? shape : QueryKitMetadata.Of(type)).Operators.FirstOrDefault(op => op.Kind == kind && op.Left == type && op.Right == type);
-        return op?.On(left, right) ?? OperatorTemplates.Binary(kind, left, right);
+        return op?.On(left, right) ?? BinaryTrees.Join(kind, left, right);
     }
 
     private static string Same(string direct, string inTree) => direct == inTree ? direct : $"{direct} directly, {inTree} in the tree";
