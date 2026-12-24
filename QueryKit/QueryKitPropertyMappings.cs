@@ -10,9 +10,11 @@ public class QueryKitPropertyMappings
     private readonly Dictionary<string, QueryKitPropertyInfo> _propertyMappings = new();
     private readonly Dictionary<string, QueryKitPropertyInfo> _derivedPropertyMappings = new();
     private readonly Dictionary<string, QueryKitPropertyInfo> _customOperationMappings = new();
-    internal IReadOnlyDictionary<string, QueryKitPropertyInfo> PropertyMappings => _propertyMappings;
-    internal IReadOnlyDictionary<string, QueryKitPropertyInfo> DerivedPropertyMappings => _derivedPropertyMappings;
-    internal IReadOnlyDictionary<string, QueryKitPropertyInfo> CustomOperationMappings => _customOperationMappings;
+
+    // The concrete type, because a foreach over the interface allocates
+    internal Dictionary<string, QueryKitPropertyInfo> PropertyMappings => _propertyMappings;
+    internal Dictionary<string, QueryKitPropertyInfo> DerivedPropertyMappings => _derivedPropertyMappings;
+    internal Dictionary<string, QueryKitPropertyInfo> CustomOperationMappings => _customOperationMappings;
 
     // Every query name of a property
     internal IEnumerable<string> PropertyQueryNames => QueryNamesOf(_propertyMappings.Values);
