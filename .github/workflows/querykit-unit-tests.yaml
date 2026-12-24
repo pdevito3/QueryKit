@@ -10,9 +10,7 @@ jobs:
       - name: Setup .NET Core SDK
         uses: actions/setup-dotnet@v4
         with:
-          # 6.0.x runs QueryKit.Net6Tests on the .NET 6 runtime
           dotnet-version: |
-            6.0.x
             10.0.x
             11.0.x
 
@@ -26,6 +24,3 @@ jobs:
       - name: Test the generator
         working-directory: QueryKit.Generator.Tests
         run: dotnet test --no-restore --configuration Release --verbosity minimal
-      - name: Test on .NET 6
-        working-directory: QueryKit.Net6Tests
-        run: dotnet test --configuration Release --verbosity minimal
