@@ -132,12 +132,17 @@ public class AssemblyTests
     [Fact]
     public void two_referenced_assemblies_with_one_type_name()
     {
-        TestApp Library(string name) => new TestApp("namespace Shared { public class Order { public int Id { get; set; } = 1; } }") { Name = name, RunsGenerator = false };
-        var app = TestApp.Of("public class Local { public int Id { get; set; } = 1; }", """
-            _ = new List<Local>().ApplyQueryKitFilter("Id == 1");
-            Probe.Members<Local>();
-            """) with { References = [Library("LibA").Build(), Library("LibB").Build()] };
+        BuiltApp Library(string name) => (new TestApp("namespace Shared { public class Order { public int Id { get; set; } = 1; } }") { Name = name, RunsGenerator = false }).Build();
+        var (first, second) = (Library("LibA"), Library("LibB"));
+        var holder = new TestApp("public class Holder { public int Id { get; set; } = 1; public Shared.Order Order { get; set; } = new(); }")
+        {
+            Name = "LibC", RunsGenerator = false, References = [first]
+        };
+        var app = TestApp.Of("", """
+            _ = new List<Holder>().ApplyQueryKitFilter("Id == 1");
+            Probe.Members<Holder>();
+            """) with { References = [first, second, holder.Build()] };
 
-        app.Run().Should().Equal("members of Local -> Id");
+        app.Run().Should().Equal("members of Holder -> Id");
     }
 }
