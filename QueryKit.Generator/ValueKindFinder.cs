@@ -1,0 +1,95 @@
+namespace QueryKit.Generator;
+
+using Microsoft.CodeAnalysis;
+
+/// <summary>Picks the comparison operators of a value type, and finds the operators that a type declares.</summary>
+internal sealed class ValueKindFinder(TypeNames names)
+{
+    private static readonly Dictionary<string, (string Expression, string Symbol)> Binary = new(StringComparer.Ordinal)
+    {
+        ["op_Equality"] = ("Equal", "=="),
+        ["op_Inequality"] = ("NotEqual", "!="),
+        ["op_GreaterThan"] = ("GreaterThan", ">"),
+        ["op_LessThan"] = ("LessThan", "<"),
+        ["op_GreaterThanOrEqual"] = ("GreaterThanOrEqual", ">="),
+        ["op_LessThanOrEqual"] = ("LessThanOrEqual", "<="),
+        ["op_Addition"] = ("Add", "+"),
+        ["op_Subtraction"] = ("Subtract", "-"),
+        ["op_Multiply"] = ("Multiply", "*"),
+        ["op_Division"] = ("Divide", "/"),
+        ["op_Modulus"] = ("Modulo", "%")
+    };
+
+    // In the order of ComparisonOperator.Value.
+    private static readonly string[] Comparisons = ["==", "!=", ">", "<", ">=", "<="];
+
+    /// <summary>The types that the library has a shape for.</summary>
+    public static bool IsBuiltIn(ITypeSymbol type)
+        => type.SpecialType is SpecialType.System_Object or SpecialType.System_String || BuiltInKind(type) is not null;
+
+    // The reference assembly has these types in the System namespace, next to a few that no filter can read.
+    private static string? BuiltInKind(ITypeSymbol type)
+    {
+        switch (type.SpecialType)
+        {
+            case SpecialType.System_Boolean:
+                return "EqualOnly";
+            case SpecialType.System_DateTime:
+                return "Ordered";
+            case >= SpecialType.System_Char and <= SpecialType.System_Double:
+                return "Numbers";
+        }
+
+        return type.ContainingType is null && type.ContainingNamespace is { } space && (space.IsIn("System"), space.Name, type.Name) is (true, var spaceName, var name)
+            ? (spaceName, name) switch
+            {
+                ("System", "Half" or "Int128" or "UInt128") or ("Numerics", "BigInteger") => "Numbers",
+                ("System", "DateTimeOffset" or "DateOnly" or "TimeOnly" or "TimeSpan" or "Guid") => "Ordered",
+                ("System", "DayOfWeek" or "DateTimeKind") => "EqualOnly",
+                _ => null
+            }
+            : null;
+    }
+
+    /// <param name="type">A value type, without the question mark.</param>
+    /// <param name="isShaped">The project has a shape of the type, so generated code can use its own operators.</param>
+    public string Of(ITypeSymbol type, bool isShaped)
+    {
+        var name = names.Of(type, [.. type.AnonymousTypes()]);
+        return BuiltInKind(type) is { } kind ? $"{kind}<{name}>"
+            : type.TypeKind == TypeKind.Enum || type.SpecialType is SpecialType.System_IntPtr or SpecialType.System_UIntPtr ? $"EqualOnly<{name}>"
+            : isShaped && OwnComparisons(type).Any() ? names.Id(type) + ".Kind"
+            : $"NoOperators<{name}>";
+    }
+
+    /// <summary>The comparison operators that a struct declares for two of its own values.</summary>
+    public IEnumerable<string> OwnComparisons(ITypeSymbol type)
+        => type is INamedTypeSymbol { TypeKind: TypeKind.Struct } named && !IsBuiltIn(type) && !type.AnonymousTypes().Any()
+            ? Operators(named)
+                .Where(op => op.Left == names.Of(type) && op.Right == op.Left && op.Result == "bool" && Comparisons.Contains(op.Symbol))
+                .Select(op => op.Symbol)
+                .OrderBy(symbol => Array.IndexOf(Comparisons, symbol))
+            : [];
+
+    /// <summary>The operators that a type declares, as v1 found them: only its own, and none with an <c>in</c> parameter.</summary>
+    public IEnumerable<OperatorModel> Operators(INamedTypeSymbol type)
+        => type.GetMembers().OfType<IMethodSymbol>()
+            .Where(method => method is { MethodKind: MethodKind.UserDefinedOperator, IsAbstract: false, IsVirtual: false, DeclaredAccessibility: Accessibility.Public, Parameters.Length: 2 }
+                             && Binary.ContainsKey(method.Name)
+                             && method.Parameters.All(parameter => parameter.RefKind == RefKind.None && names.Problem(parameter.Type) is null)
+                             && names.Problem(method.ReturnType) is null
+                             && !IsAmbiguous(type, method))
+            .Select(method => new OperatorModel(
+                Binary[method.Name].Expression, Binary[method.Name].Symbol, names.Of(method.Parameters[0].Type), names.Of(method.Parameters[1].Type), names.Of(method.ReturnType)));
+
+    // C# refuses "a + b" when both types declare the same operator.
+    private static bool IsAmbiguous(INamedTypeSymbol type, IMethodSymbol method)
+    {
+        var other = method.Parameters.Select(parameter => parameter.Type).FirstOrDefault(parameter => !parameter.Is(type));
+        return other is not null && other.GetMembers(method.Name).OfType<IMethodSymbol>().Any(twin =>
+            twin.Parameters.Length == 2 && twin.Parameters[0].Type.Is(method.Parameters[0].Type) && twin.Parameters[1].Type.Is(method.Parameters[1].Type));
+    }
+
+    /// <summary>The positions of <see cref="Comparisons"/>.</summary>
+    public static int ValueOf(string comparison) => Array.IndexOf(Comparisons, comparison);
+}

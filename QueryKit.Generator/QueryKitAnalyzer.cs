@@ -1,0 +1,198 @@
+namespace QueryKit.Generator;
+
+using System.Collections.Immutable;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Diagnostics;
+
+/// <summary>
+/// Reports what the generator cannot serve. It runs the same search on the finished compilation, where the output of every
+/// generator is present, and compares the result with the shapes that the project and its references have.
+/// </summary>
+[DiagnosticAnalyzer(LanguageNames.CSharp)]
+public sealed class QueryKitAnalyzer : DiagnosticAnalyzer
+{
+    private const string ShapeAttribute = "QueryKit.Generated.QueryKitShapeAttribute";
+
+    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
+    [
+        Diagnostics.PrivateType, Diagnostics.NoTextConstructor, Diagnostics.TooDeep, Diagnostics.SkippedMember, Diagnostics.UnusableSoundsLike,
+        Diagnostics.OldLanguage, Diagnostics.NoShape, Diagnostics.MaybeNoShape, Diagnostics.MissingMember, Diagnostics.MaybePrivateType
+    ];
+
+    public override void Initialize(AnalysisContext context)
+    {
+        context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.Analyze | GeneratedCodeAnalysisFlags.ReportDiagnostics);
+        context.EnableConcurrentExecution();
+        context.RegisterCompilationAction(static context => new Check(context).Run());
+    }
+
+    private sealed class Check(CompilationAnalysisContext context)
+    {
+        private readonly Compilation _compilation = context.Compilation;
+        private readonly TypeNames _names = new(context.Compilation);
+
+        public void Run()
+        {
+            if (!QueryKitGenerator.TakesMetadata(_compilation))
+            {
+                return;
+            }
+
+            var discovery = Discovery.Run(_compilation, context.CancellationToken);
+            var roots = discovery.Roots.ToArray();
+            if (!QueryKitGenerator.IsActive(_compilation))
+            {
+                if (roots.Length > 0)
+                {
+                    Report(Diagnostics.OldLanguage, roots[0].Site);
+                }
+
+                return;
+            }
+
+            var walk = TypeDescriber.Run(_compilation, roots, context.CancellationToken);
+            ReportTypes(roots, walk);
+            ReportConversions(discovery);
+            ReportSoundsLike();
+
+            // An editor does not run the generator while the user types, and then every shape is absent.
+            var exported = Carriers.Ids(_compilation.Assembly).ToArray();
+            if (exported.Contains(""))
+            {
+                var shapes = Shapes();
+                ReportMissingShapes(roots, shapes);
+                ReportMissingMembers(walk, shapes);
+                ReportMissingCarriers(discovery, exported);
+            }
+        }
+
+        private void ReportTypes(Root[] roots, TypeDescriber walk)
+        {
+            foreach (var root in roots)
+            {
+                if (_names.Problem(root.Type) is { } problem)
+                {
+                    Report(root.Kind == RootKind.Call ? Diagnostics.PrivateType : Diagnostics.MaybePrivateType, root.Site, _names.Key(root.Type), problem);
+                }
+            }
+
+            foreach (var (type, root) in walk.TooDeep)
+            {
+                Report(Diagnostics.TooDeep, root.Site, _names.Key(root.Type), _names.Key(type));
+            }
+
+            foreach (var (member, reason) in walk.Skipped)
+            {
+                Report(Diagnostics.SkippedMember, member, $"{member.ContainingType.Name}.{member.Name}", reason);
+            }
+        }
+
+        private void ReportConversions(Discovery discovery)
+        {
+            foreach (var (type, site) in discovery.TextConversions)
+            {
+                if ((type.NullableValue() ?? type) is INamedTypeSymbol { TypeKind: not TypeKind.Enum } value
+                    && !ValueKindFinder.IsBuiltIn(value) && !TypeDescriber.HasTextConstructor(value))
+                {
+                    Report(Diagnostics.NoTextConstructor, site, _names.Key(value));
+                }
+            }
+        }
+
+        private void ReportSoundsLike()
+        {
+            var named = Discovery.NamedTypes(_compilation, context.CancellationToken).ToArray();
+            foreach (var method in SoundsLikeTypes.Of(_compilation, named, context.CancellationToken))
+            {
+                var type = method.ContainingType;
+                if (_names.Problem(type) is { } problem)
+                {
+                    Report(Diagnostics.UnusableSoundsLike, method, type.Name, problem, "Make it internal or public.");
+                }
+                else if (type.Variables().Any() && !named.Any(root => root.Type.OriginalDefinition.Is(type)))
+                {
+                    Report(Diagnostics.UnusableSoundsLike, method, type.Name, "generic",
+                        "Name the closed type that DbContextType has, for example [assembly: QueryKit.QueryKitType(typeof(" + type.Name + "<int>))].");
+                }
+            }
+        }
+
+        private void ReportMissingShapes(Root[] roots, Dictionary<string, HashSet<string>> shapes)
+        {
+            foreach (var root in roots)
+            {
+                if (TypeDescriber.NeedsShape(root.Type) && _names.Problem(root.Type) is null && !shapes.ContainsKey(_names.Key(root.Type)))
+                {
+                    var fix = root.Type.AnonymousTypes().Any() ? "The type is anonymous, so no attribute can name it. Move the call to a .cs file."
+                        : IsGenerated(root.Type) ? "Another generator also declares the type. Move the type to a project that this one references."
+                        : $"Add this line to a .cs file: [assembly: QueryKit.QueryKitType(typeof({_names.Of(root.Type)}))]";
+                    Report(root.Kind == RootKind.Call ? Diagnostics.NoShape : Diagnostics.MaybeNoShape, root.Site, _names.Key(root.Type), fix);
+                }
+            }
+        }
+
+        private void ReportMissingMembers(TypeDescriber walk, Dictionary<string, HashSet<string>> shapes)
+        {
+            foreach (var (type, _, model) in walk.Types)
+            {
+                if (shapes.TryGetValue(model.Key, out var known) && !type.IsAnonymousType
+                    && model.Members.Select(member => member.Name).Where(name => !known.Contains(name)).ToArray() is { Length: > 0 } missing)
+                {
+                    Report(Diagnostics.MissingMember, type, "'" + string.Join("', '", missing) + "'", model.Key);
+                }
+            }
+        }
+
+        // An app has no callers that need to know its carriers.
+        private void ReportMissingCarriers(Discovery discovery, string[] exported)
+        {
+            foreach (var (id, trigger) in _compilation.Options.OutputKind == OutputKind.DynamicallyLinkedLibrary ? discovery.Exports : [])
+            {
+                if (!exported.Contains(id))
+                {
+                    Report(Diagnostics.MaybeNoShape, trigger, trigger.Name,
+                        "A project that references this one gets no metadata for the types that it uses here. Add this line to a .cs file: "
+                        + $"[assembly: QueryKit.Generated.QueryKitCarrier({ShapeEmitter.Literal(id)})]");
+                }
+            }
+        }
+
+        private Dictionary<string, HashSet<string>> Shapes()
+        {
+            var shapes = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+            foreach (var attribute in _compilation.SourceModule.ReferencedAssemblySymbols.Append(_compilation.Assembly).SelectMany(assembly => assembly.GetAttributes()))
+            {
+                if (attribute.ConstructorArguments.Length == 2 && attribute.AttributeClass?.ToDisplayString() == ShapeAttribute
+                    && attribute.ConstructorArguments[0].Value is string type && attribute.ConstructorArguments[1].Value is string members)
+                {
+                    if (!shapes.TryGetValue(type, out var known))
+                    {
+                        shapes.Add(type, known = new HashSet<string>(StringComparer.Ordinal));
+                    }
+
+                    known.UnionWith(members.Split(','));
+                }
+            }
+
+            return shapes;
+        }
+
+        private static bool IsGenerated(ITypeSymbol type)
+            => type.DeclaringSyntaxReferences.Length > 0 && type.DeclaringSyntaxReferences.All(reference =>
+                reference.SyntaxTree.FilePath.EndsWith(".g.cs", StringComparison.OrdinalIgnoreCase)
+                || reference.SyntaxTree.FilePath.EndsWith(".generated.cs", StringComparison.OrdinalIgnoreCase)
+                || reference.SyntaxTree.GetText().ToString(new(0, Math.Min(500, reference.SyntaxTree.Length))).Contains("<auto-generated"));
+
+        // A symbol of a reference has no place in the source, and its author sees the report.
+        private void Report(DiagnosticDescriptor diagnostic, ISymbol symbol, params object[] arguments)
+        {
+            if (symbol.Locations.FirstOrDefault(location => location.IsInSource) is { } location)
+            {
+                context.ReportDiagnostic(Diagnostic.Create(diagnostic, location, arguments));
+            }
+        }
+
+        private void Report(DiagnosticDescriptor diagnostic, SyntaxNode? site, params object[] arguments)
+            => context.ReportDiagnostic(Diagnostic.Create(diagnostic, site?.GetLocation() ?? Location.None, arguments));
+    }
+}
