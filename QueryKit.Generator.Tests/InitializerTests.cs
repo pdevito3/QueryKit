@@ -93,4 +93,48 @@ public class InitializerTests
 
         app.Run().Should().Equal("members of Seed -> Id", "members of Order -> Id");
     }
+
+    [Fact]
+    public void two_threads_start_two_assemblies_that_wait_for_each_other()
+    {
+        var domain = new TestApp("""
+            [assembly: QueryKitType(typeof(Seed))]
+            public class Order { public int Id { get; set; } }
+            public class Seed { public int Id { get; set; } }
+            public static class Domain { public static void Start() { } }
+            static class Startup
+            {
+                [System.Runtime.CompilerServices.ModuleInitializer]
+                internal static void Run()
+                {
+                    Gate.Open();
+                    Probe.Members<Seed>();
+                    Probe.Members<Order>();
+                }
+            }
+            """) { Name = "Domain", References = [Gate] }.Build();
+        var shared = new TestApp("""
+            [assembly: QueryKitType(typeof(Order))]
+            public static class Shared { public static void Start() { } }
+            """) { Name = "Shared", References = [domain] }.Build();
+
+        // The static constructor in Shared registers Order, so it waits for Domain. The filter in Domain runs Shared as a source.
+        // The runtime breaks this cycle, so the initializer goes on without the shape of Order.
+        var app = TestApp.Of("", """
+            Gate.Read(static () => Shared.Start());
+            Load();
+            Gate.Finish();
+            Read();
+
+            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+            static void Load() => Domain.Start();
+
+            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+            static void Read() => Probe.Members<Order>();
+            """) with { References = [Gate, domain, shared] };
+
+        var lines = app.Run();
+        lines.Should().HaveCount(3).And.HaveElementAt(0, "members of Seed -> Id").And.HaveElementAt(2, "members of Order -> Id");
+        lines[1].Should().StartWith("members of Order -> QueryKitMetadataException");
+    }
 }
