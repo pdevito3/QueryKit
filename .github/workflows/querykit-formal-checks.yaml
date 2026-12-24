@@ -1,0 +1,42 @@
+name: Formal Checks
+
+on: [pull_request, workflow_dispatch]
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check that the records describe the covered code
+        run: tools/formal.sh guard
+
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup .NET Core SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          # Exact versions, because a check must give the same result each time
+          dotnet-version: 10.0.405
+          global-json-file: tools/formal/global.json
+
+      - name: Check each text up to the bounds
+        run: tools/formal.sh check
+
+  # On its own runner, so that it runs beside the check
+  mutate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup .NET Core SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.405
+          global-json-file: tools/formal/global.json
+
+      - name: Prove that the checks can fail
+        run: tools/formal.sh mutate
+      # Unit U7 of docs/v2/design.md deletes v1 and this step
+      - name: Compare the reference grammar with v1
+        run: tools/formal/parser/check.sh v1

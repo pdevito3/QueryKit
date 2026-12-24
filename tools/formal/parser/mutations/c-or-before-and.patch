@@ -1,0 +1,15 @@
+Breaks: "or" binds tighter than "and"
+Run: real clauses
+Expect: FAIL c: the reader gives Or(
+
+--- a/QueryKit/Syntax/FilterReader.cs
++++ b/QueryKit/Syntax/FilterReader.cs
+@@ -57,7 +57,7 @@ internal ref struct FilterReader
+                 return and.Close(ref _nodes);
+             }
+ 
+-            if (isLast || logical == NodeKind.Or)
++            if (isLast || logical == NodeKind.And)
+             {
+                 or.Append(and.Close(ref _nodes), ref _nodes);
+                 and = new Chain(NodeKind.And);

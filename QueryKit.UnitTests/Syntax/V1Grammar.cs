@@ -11,7 +11,7 @@ internal static class V1Grammar
 {
     internal enum Answer { Accepts, Rejects, TooDeep, TooLong, Unknown }
 
-    private sealed class Nothing;
+    internal sealed class Nothing;
 
     public static Answer Ask(string text, IQueryKitConfiguration? grammarConfig)
     {

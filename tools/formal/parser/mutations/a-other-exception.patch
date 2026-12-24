@@ -1,0 +1,15 @@
+Breaks: reading looks one character past the end of the text
+Run: real clauses
+Expect: FAIL a: reading throws System.IndexOutOfRangeException
+
+--- a/QueryKit/Syntax/FilterLexer.cs
++++ b/QueryKit/Syntax/FilterLexer.cs
+@@ -22,7 +22,7 @@ internal ref struct FilterLexer(ReadOnlySpan<char> text, NameTable names)
+ 
+     private readonly ReadOnlySpan<char> Rest => _text[Position..];
+ 
+-    public readonly bool IsAt(char c) => Position < _text.Length && _text[Position] == c;
++    public readonly bool IsAt(char c) => _text[Position] == c;
+ 
+     public bool SkipWhiteSpace()
+     {
