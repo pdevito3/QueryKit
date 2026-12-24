@@ -1,4 +1,8 @@
 # The code that the check "registration" describes. Only `tools/formal.sh confirm registration` writes this file.
+commit baf1b99b10bc52630b8e18a4604bfdc7765f1708
 covers QueryKit/Generated/QueryKitMetadata.cs
 covers QueryKit/Generated/TypeShape.cs
 covers QueryKit.Generator/RegistrationEmitter.cs
+87733f015cdf77ba507350170887ad88c4e12e65 QueryKit.Generator/RegistrationEmitter.cs
+4433ac84fe454c7d5f6bfe74731555df112eab5f QueryKit/Generated/QueryKitMetadata.cs
+575f40f2aa2547a9d2ac9f429c9b147dda527020 QueryKit/Generated/TypeShape.cs
