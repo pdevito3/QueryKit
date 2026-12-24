@@ -42,7 +42,7 @@ Preconditions:
 ## Gotchas
 
 - Without `--sort`, both targets return rows in seed order. The Postgres order comes from the `ORDER BY r."Id"` that EF Core adds, not from QueryKit.
-- An unquoted value such as `Title == salt` does not throw. QueryKit reads it as the literal `"salt"` and returns no rows.
+- An unquoted value such as `Title == salt` throws `ParsingException`. An unquoted word on the right side is a property (`Title == Sku`), an enum name (`Visibility == Public`), a number, a date, a Guid, `true`, `false`, or `null`.
 - `Title @= null` throws `QueryKitParsingException` on both targets. The message tells the client to use `==` or `!=` for null. `Title ==* null` and `Title !=* null` throw the same way.
 - `Rating > "abc"` throws `ParsingException` on both targets (see `error-handling.md`).
 - The case-insensitive operators use `lower()` in SQL by default. The `upper` preset changes this (see `configuration.md`).

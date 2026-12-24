@@ -10,7 +10,7 @@ A developer filters on a property of a related object with a dotted path, and on
 - `collection-count` compares the number of children (`Ingredients #== 0`).
 - `collection-primitive-has` matches a value in a primitive list (`Tags ^$`, `Tags ^$*`, `Tags !^$`).
 - `collection-primitive-compare` compares each value in a primitive list with a comparison operator (`Tags == "dinner"`, `Tags != "dinner"`, `Tags _= "br"`). The filter matches when any value matches.
-- `collection-primitive-null` checks the list itself for null (`Tags == null`, `Tags != null`).
+- `collection-primitive-null` refuses to compare a list with null when its type is not nullable (`Tags == null`, `Tags != null`).
 - `collection-array` gives the same results on an array property (`Labels`) as on a list property (`Tags`).
 - `collection-in` matches when any value of a list is in the given list (`Tags ^^ ["dinner", "sweet"]`). `%^^` needs all values in the list. `!^^` matches when no value is in the list.
 
@@ -32,7 +32,7 @@ Preconditions:
 - **Count.** Run `qk run collections-count --filter 'Ingredients #== 0'`. Both targets give `["Plain Water"]`.
 - **Primitive list, case-insensitive.** Run `qk run collections-has --filter 'Tags ^$* "winner"'`. Both targets give `["Salt Bread"]`. The stored tag is `Winner`.
 - **Primitive list, compare.** Run `qk run collections-compare --filter 'Tags == "dinner"'`. Both targets give `["Beef Stew"]`. The `expression` contains `.Any(`. Then run `qk run collections-compare-not --filter 'Tags != "dinner"'`. Both targets give `Pancakes` and `Salt Bread`.
-- **Primitive list, null.** Run `qk run collections-null --filter 'Tags != null'`. Both targets give all four recipes. The `expression` has no `.Any(`.
+- **Primitive list, null.** Run `qk run collections-null --filter 'Tags != null'`. Exit `2`. Both targets have `error.type` `QueryKit.Exceptions.QueryKitParsingException` with `error.data.Reason` `RefusesNull`. The message names `#== 0` for an empty collection.
 - **Array property.** Run each filter above again with `Labels` in place of `Tags`. Each filter gives the same `titles` as the `Tags` filter. The `sql` reads the `text[]` column `r."Labels"`.
 - **In operator on a collection.** Run `qk run collections-in --filter 'Tags ^^ ["dinner", "sweet"]'`. Both targets give `Pancakes` and `Beef Stew`. The `sql` has `IN ('dinner', 'sweet')` inside `unnest(r."Tags")`. Then run `qk run collections-in-nested --filter 'Ingredients.Name ^^ ["salt"]'`. Both targets give `Beef Stew` and `Salt Bread`.
 
