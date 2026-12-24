@@ -8,7 +8,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 public class GeneratedCodeTests
 {
     [Fact]
-    public void uses_nothing_of_System_Reflection()
+    public void uses_no_reflection()
     {
         var app = TestApp.Of("""
             public enum Size { Small }
@@ -25,8 +25,13 @@ public class GeneratedCodeTests
         var generated = app.Compilation.SyntaxTrees.Where(tree => !tree.FilePath.StartsWith("/app/", StringComparison.Ordinal)).ToArray();
         generated.Should().HaveCountGreaterThan(10);
         generated.SelectMany(tree => Symbols(app.Compilation.GetSemanticModel(tree)))
-            .Where(symbol => symbol.ContainingNamespace?.ToDisplayString().StartsWith("System.Reflection", StringComparison.Ordinal) == true)
+            .Where(IsReflection)
             .Should().BeEmpty();
+
+        // A row can have a Type, so its properties are allowed.
+        static bool IsReflection(ISymbol symbol)
+            => symbol.ContainingNamespace?.ToDisplayString().StartsWith("System.Reflection", StringComparison.Ordinal) == true
+               || symbol is IMethodSymbol && symbol.ContainingType.ToDisplayString() is "System.Type" or "System.Activator";
 
         static IEnumerable<ISymbol> Symbols(SemanticModel model)
             => model.SyntaxTree.GetRoot().DescendantNodes().OfType<SimpleNameSyntax>().Select(name => model.GetSymbolInfo(name).Symbol).OfType<ISymbol>();
