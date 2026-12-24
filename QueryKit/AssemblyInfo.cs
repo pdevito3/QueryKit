@@ -1,3 +1,5 @@
 using System.Runtime.CompilerServices;
 
 [assembly: InternalsVisibleTo("QueryKit.UnitTests")]
+[assembly: InternalsVisibleTo("QueryKit.Generator.Tests")]
+[assembly: InternalsVisibleTo("QueryKit.AotTests")]

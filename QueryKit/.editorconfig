@@ -1,0 +1,6 @@
+# The ban on reflection covers the v2 code. v1 still uses reflection, and it leaves the tree in U7.
+[*.cs]
+dotnet_diagnostic.RS0030.severity = none
+
+[{Binding,Generated,Memory,Trees}/**.cs]
+dotnet_diagnostic.RS0030.severity = error
