@@ -126,11 +126,14 @@ mutate() { # [target]
     return $red
 }
 
+# Here and not in the loops, because an exit in $(targets ...) does not end this script
+[ $# -lt 2 ] || targets "$2" > /dev/null
+
 case ${1:-} in
     '') red=0; guard || red=1; check || red=1; exit $red ;;
     guard) guard ;;
     check) check "${2:-}" ;;
     mutate) mutate "${2:-}" ;;
-    confirm) targets "${2:?Name the target, for example: formal.sh confirm parser}" > /dev/null; confirm "$2" ;;
+    confirm) confirm "${2:?Name the target, for example: formal.sh confirm parser}" ;;
     *) sed -n '2,10s/^# \{0,1\}//p' "$0" >&2; exit 1 ;;
 esac
