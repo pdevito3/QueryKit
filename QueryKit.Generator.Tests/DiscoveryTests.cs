@@ -157,8 +157,10 @@ public class DiscoveryTests
             """) { Name = "Lib", RunsGenerator = hasGenerator }.Build();
         library.Reports.Should().BeEmpty();
 
+        // Without the generator, the library exports only that Find has a type argument, so Row<Stat> needs a QueryKitType
+        var find = hasGenerator ? "_ = " : "Func<int> find = () => ";
         var lines = (TestApp.Of("using Lib;\n" + Rows, $"""
-            _ = new List<Order>().Search("Id == 1"); _ = new Repo<Item>(); _ = Rows.Find(new List<Row<Stat>>()); _ = new List<Unused>().Plain();
+            _ = new List<Order>().Search("Id == 1"); _ = new Repo<Item>(); {find}Rows.Find(new List<Row<Stat>>()); _ = new List<Unused>().Plain();
             {Members}
             """) with { References = [library] }).Run();
 
@@ -203,7 +205,7 @@ public class DiscoveryTests
             public class Link { public Uri Site { get; set; } = new("https://a.example/b"); public Dictionary<string, Order> Orders { get; set; } = []; public System.Globalization.CultureInfo Culture { get; set; } = null!; }
             """, """
             Link[] rows = [new()];
-            _ = rows.ApplyQueryKitFilter("Site.Host == a");
+            _ = rows.ApplyQueryKitFilter("Site.Host == \"a\"");
             Probe.Filter(rows, "Site.Host", "==", "a.example");
             Probe.Filter(rows, "Site.Host.Length", "==", 9);
             Probe.Members<Order>();

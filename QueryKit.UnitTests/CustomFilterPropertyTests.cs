@@ -262,7 +262,6 @@ public class CustomFilterPropertyTests
     public void can_throw_error_when_property_has_space()
     {
         var propertyName = "unknown property name";
-        var firstWord = propertyName.Split(' ').First();
         var input = $"""{propertyName} == 25""";
 
         var config = new QueryKitConfiguration(config =>
@@ -270,8 +269,7 @@ public class CustomFilterPropertyTests
             config.Property<TestingPerson>(x => x.Id).PreventFilter();
         });
         var act = () => FilterParser.ParseFilter<TestingPerson>(input, config);
-        act.Should().Throw<UnknownFilterPropertyException>()
-            .WithMessage($"The filter property '{firstWord}' was not recognized.");
+        act.Should().Throw<ParsingException>().Which.Column.Should().Be(9);
     }
     
     [Fact]

@@ -538,7 +538,7 @@ public class HasConversionTests
 
     [Theory]
     [InlineData("""Email == "[a]" """)]
-    [InlineData("""Email == [a]""")]
+    [InlineData("""Email == ["a"]""")]
     public void text_in_brackets_stays_one_value_for_equals_with_has_conversion(string input)
     {
         // Arrange

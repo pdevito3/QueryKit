@@ -33,6 +33,7 @@
 
     <ItemGroup>
       <ProjectReference Include="..\QueryKit.WebApiTestProject\QueryKit.WebApiTestProject.csproj" />
+      <ProjectReference Include="..\QueryKit.Generator\QueryKit.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
       <ProjectReference Include="..\SharedTestingHelper\SharedTestingHelper.csproj" />
     </ItemGroup>
 

@@ -624,7 +624,7 @@ public class PropertyResolverTests
     [Fact]
     public void query_name_on_the_right_side_is_a_value()
     {
-        var input = """Title == first""";
+        var input = """Title == "first" """;
         var config = new QueryKitConfiguration(config =>
         {
             config.Property<TestingPerson>(x => x.FirstName!).HasQueryName("first");
@@ -795,19 +795,6 @@ public class PropertyResolverTests
         filterExpression.ToDisplayString().Should().Be("""x => (x.Title == "name == x")""");
     }
 
-    [Fact]
-    public void alias_replacement_does_not_throw_for_a_property_prevented_for_filter_and_sort()
-    {
-        var config = new QueryKitConfiguration(config =>
-        {
-            config.Property<TestingPerson>(x => x.Title!).HasQueryName("name").PreventFilter().PreventSort();
-        });
-
-        var input = config.PropertyMappings.ReplaceAliasesWithPropertyPaths("""name == "x" """);
-
-        input.Should().Be("""Title == "x" """);
-    }
-
     [Theory]
     [InlineData("==")]
     [InlineData("_=")]
@@ -854,19 +841,6 @@ public class PropertyResolverTests
         var filterExpression = FilterParser.ParseFilter<TestingPerson>(input, config);
 
         filterExpression.ToDisplayString().Should().Be("x => (x.Age > 100)");
-    }
-
-    [Fact]
-    public void alias_replacement_does_not_replace_a_query_name_in_a_nested_path()
-    {
-        var config = new QueryKitConfiguration(config =>
-        {
-            config.Property<Recipe>(x => x.Title).HasQueryName("name");
-        });
-
-        var input = config.PropertyMappings.ReplaceAliasesWithPropertyPaths("""Author.Name == "x" && name == "y" """);
-
-        input.Should().Be("""Author.Name == "x" && Title == "y" """);
     }
 
     [Fact]
@@ -1021,35 +995,21 @@ public class PropertyResolverTests
     }
 
     [Theory]
-    [InlineData("InternalScore > 30", "x => (x.InternalScore > 30)")]
-    [InlineData("internalscore > 30", "x => (x.InternalScore > 30)")]
-    [InlineData("""ProtectedNote == "a" """, """x => (x.ProtectedNote == "a")""")]
-    [InlineData("secretRank == 7", "x => (x.secretRank == 7)")]
-    [InlineData("""Owner.InternalAlias == "Ann" """, """x => (x.Owner.InternalAlias == "Ann")""")]
-    [InlineData("(InternalScore, Rating) > 3", "x => ((x.InternalScore > 3) OrElse (x.Rating > 3))")]
-    public void non_public_member_filters_like_a_public_member(string input, string expected)
+    [InlineData("InternalScore > 30", "InternalScore")]
+    [InlineData("internalscore > 30", "internalscore")]
+    [InlineData("""ProtectedNote == "a" """, "ProtectedNote")]
+    [InlineData("secretRank == 7", "secretRank")]
+    [InlineData("""Owner.InternalAlias == "Ann" """, "InternalAlias")]
+    [InlineData("(InternalScore, Rating) > 3", "InternalScore")]
+    public void non_public_member_is_unknown(string input, string property)
     {
-        var filterExpression = FilterParser.ParseFilter<MemberLookupModel>(input);
+        var act = () => FilterParser.ParseFilter<MemberLookupModel>(input);
 
-        filterExpression.ToDisplayString().Should().Be(expected);
+        act.Should().Throw<UnknownFilterPropertyException>().Which.PropertyName.Should().Be(property);
     }
 
     [Fact]
-    public void non_public_member_filters_the_rows()
-    {
-        var models = new List<MemberLookupModel>
-        {
-            new(internalScore: 50, rank: 7),
-            new(internalScore: 20, rank: 3),
-        };
-
-        var result = models.ApplyQueryKitFilter("InternalScore > 30 && secretRank == 7").ToList();
-
-        result.Should().ContainSingle().Which.Should().BeSameAs(models[0]);
-    }
-
-    [Fact]
-    public void non_public_member_filters_when_unknown_properties_are_allowed()
+    public void non_public_member_is_ignored_when_unknown_properties_are_allowed()
     {
         var input = """secretRank > 100 || Rating == 1""";
         var config = new QueryKitConfiguration(config =>
@@ -1059,11 +1019,11 @@ public class PropertyResolverTests
 
         var filterExpression = FilterParser.ParseFilter<MemberLookupModel>(input, config);
 
-        filterExpression.ToDisplayString().Should().Be("x => ((x.secretRank > 100) OrElse (x.Rating == 1))");
+        filterExpression.ToDisplayString().Should().Be("x => ((True == True) OrElse (x.Rating == 1))");
     }
 
     [Fact]
-    public void query_name_on_a_non_public_member_filters_by_that_member()
+    public void query_name_on_a_non_public_member_is_unknown()
     {
         var input = """score > 30""";
         var config = new QueryKitConfiguration(config =>
@@ -1071,9 +1031,9 @@ public class PropertyResolverTests
             config.Property<MemberLookupModel>(x => x.InternalScore).HasQueryName("score");
         });
 
-        var filterExpression = FilterParser.ParseFilter<MemberLookupModel>(input, config);
+        var act = () => FilterParser.ParseFilter<MemberLookupModel>(input, config);
 
-        filterExpression.ToDisplayString().Should().Be("x => (x.InternalScore > 30)");
+        act.Should().Throw<UnknownFilterPropertyException>().Which.PropertyName.Should().Be("InternalScore");
     }
 
     [Fact]

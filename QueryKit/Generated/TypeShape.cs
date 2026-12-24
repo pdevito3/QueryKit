@@ -1,5 +1,6 @@
 namespace QueryKit.Generated;
 
+using System.Collections;
 using System.ComponentModel;
 using System.Linq.Expressions;
 using Binding;
@@ -38,6 +39,31 @@ public abstract class TypeShape
 
     /// <summary>Calls <c>ICollection&lt;T&gt;.Contains</c>, for the in operators.</summary>
     internal abstract MethodCallExpression Contains(Expression list, Expression item);
+
+    /// <summary>The shape of the <c>V</c> of a <c>V?</c>, and the shape itself for every other type.</summary>
+    internal virtual TypeShape NotNull => this;
+
+    /// <summary>The type that can also hold null: <c>V?</c> for a value type.</summary>
+    internal virtual Type OrNull => Type;
+
+    /// <summary>Reads a value from a filter. Throws the exception of the parse method of the type.</summary>
+    internal abstract object Parse(ReadOnlySpan<char> text, bool inList);
+
+    /// <summary>True for a type that <c>HasConversion&lt;string&gt;</c> can build from a text.</summary>
+    internal abstract bool HasTextConstructor { get; }
+
+    internal abstract object Construct(string text);
+
+    internal abstract Expression Construct(Expression text);
+
+    internal abstract Expression ToExpression(object? value, bool asParameter);
+
+    /// <summary>An empty list for the items of an in operator.</summary>
+    internal abstract IList NewList();
+
+    internal abstract Expression ToListExpression(IList items, bool asParameter);
+
+    internal abstract Expression ToArrayExpression(IList items);
 
     /// <summary>The shape that serves the type now. It differs from this one after another assembly registers the same type.</summary>
     private protected abstract TypeShape Current { get; }
@@ -102,6 +128,25 @@ public class TypeShape<T>(
 
     internal override MethodCallExpression Contains(Expression list, Expression item) => ItemCalls<T>.Contains(list, item);
 
+    internal override object Parse(ReadOnlySpan<char> text, bool inList)
+        => Read is { } read && read(text, out var value) ? value! : ValueReaders.Read(typeof(T), text, inList);
+
+    internal override bool HasTextConstructor => FromText is not null;
+
+    internal override object Construct(string text) => FromText!.Create(text)!;
+
+    internal override Expression Construct(Expression text) => FromText!.On(text);
+
+    internal override Expression ToExpression(object? value, bool asParameter)
+        => asParameter ? ValueTrees<T>.Parameter((T)value!) : ValueTrees<T>.Literal(value);
+
+    internal override IList NewList() => new List<T>();
+
+    internal override Expression ToListExpression(IList items, bool asParameter)
+        => asParameter ? ValueTrees<List<T>>.Parameter((List<T>)items) : Expression.Constant(new InListValues<T>((List<T>)items));
+
+    internal override Expression ToArrayExpression(IList items) => ArrayTrees<T>.Create((List<T>)items);
+
     // Two libraries can be built against different versions of the assembly that declares T. The shape with the most members
     // gives the order. A member that two shapes have stays twice, because only one of them can fit the loaded version.
     internal static TypeShape<T> Merge(Func<TypeShape<T>>[] factories)
@@ -130,6 +175,8 @@ public sealed class ValueShape<V, TKind>(
     UserOperator[]? operators = null) : TypeShape<V>(members, fromText, read, operators)
     where V : struct where TKind : struct, IValueKind<V>
 {
+    internal override Type OrNull => typeof(V?);
+
     internal override Step? Test(in BoundClause clause) => TKind.Step(new InnerStepMaker<V, V, Same<V>>(), clause.Operator, (V)clause.Value!);
 }
 
@@ -143,6 +190,11 @@ public sealed class NullableShape<V, TKind>() : TypeShape<V?>(
     where V : struct where TKind : struct, IValueKind<V>
 {
     private protected override TypeShape Current => this;
+
+    internal override TypeShape NotNull => QueryKitMetadata.Of<V>();
+
+    internal override Expression ToExpression(object? value, bool asParameter)
+        => asParameter ? base.ToExpression(value, asParameter) : NullableTrees<V>.Literal(value);
 
     internal override Step? Test(in BoundClause clause)
         => clause.Value is null

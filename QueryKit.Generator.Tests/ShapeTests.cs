@@ -276,7 +276,7 @@ public class ShapeTests
             public class LocalDb { public static string SoundsLike(string text) => text + "!"; }
             public class Order { public string Name { get; set; } = ""; }
             """, """
-            _ = Array.Empty<Order>().ApplyQueryKitFilter("Name ~~ a", new QueryKitConfiguration(config => config.DbContextType = new AppDb().GetType()));
+            _ = Array.Empty<Order>().ApplyQueryKitFilter("Name ~~ \"a\"", new QueryKitConfiguration(config => config.DbContextType = new AppDb().GetType()));
             foreach (var context in (Type[])[typeof(LocalDb), typeof(AppDb), typeof(BaseDb), typeof(ChildDb), typeof(Functions), typeof(Tenant<int>), typeof(Tenant<long>), typeof(Instance)])
             {
                 Probe.SoundsLike(context, "Ab");
@@ -364,7 +364,7 @@ public class ShapeTests
             public class Holder { public IOrder Item { get; set; } = new Order(); }
             """, """
             Holder[] rows = [new()];
-            _ = rows.ApplyQueryKitFilter("Item.Name == a");
+            _ = rows.ApplyQueryKitFilter("Item.Name == \"a\"");
             Probe.Filter(rows, "Item.Name", "==", "a");
             Probe.Filter(rows, "Item.Id", "==", 1);
             """).Run();

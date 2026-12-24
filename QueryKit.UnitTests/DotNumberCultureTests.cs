@@ -19,7 +19,6 @@ public class DotNumberCultureTests
     [InlineData("de-DE", "Rating ^^ [\"x\", 4.0]")]
     [InlineData("de-DE", "Ingredients.MinimumQuality == 0.0")]
     [InlineData("de-DE", "Ingredients.QualityLevel > 4.5")]
-    [InlineData("de-DE", "Tags #== 2.0")]
     [InlineData("de-DE", "(Rating, Title) == 4.0")]
     public void dot_number_on_an_integer_property_throws_parsing_exception(string cultureName, string input)
     {

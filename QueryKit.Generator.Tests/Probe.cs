@@ -139,7 +139,7 @@ public static class Probe
     private static string Count<T>(IEnumerable<T> rows, string path, string op, object? value, bool all)
     {
         var names = path.Split('.');
-        var clause = new BoundClause(Operator(op), value);
+        var clause = new BoundClause(ComparisonOperator.GetByOperatorString(op), value);
         var shape = QueryKitMetadata.Of<T>();
         var step = Step(shape, names, clause, all);
         var tree = Tree<T>(shape, names, clause, all).Compile();
@@ -206,18 +206,6 @@ public static class Probe
         var op = (type == left.Type ? shape : QueryKitMetadata.Of(type)).Operators.FirstOrDefault(op => op.Kind == kind && op.Left == type && op.Right == type);
         return op?.On(left, right) ?? OperatorTemplates.Binary(kind, left, right);
     }
-
-    // GetByOperatorString of v1 finds the operators by reflection, which a native app does not have.
-    private static ComparisonOperator Operator(string op) => op switch
-    {
-        "==" => ComparisonOperator.EqualsOperator(),
-        "!=" => ComparisonOperator.NotEqualsOperator(),
-        ">" => ComparisonOperator.GreaterThanOperator(),
-        "<" => ComparisonOperator.LessThanOperator(),
-        ">=" => ComparisonOperator.GreaterThanOrEqualOperator(),
-        "<=" => ComparisonOperator.LessThanOrEqualOperator(),
-        _ => throw new ArgumentOutOfRangeException(nameof(op), op, null)
-    };
 
     private static string Same(string direct, string inTree) => direct == inTree ? direct : $"{direct} directly, {inTree} in the tree";
 

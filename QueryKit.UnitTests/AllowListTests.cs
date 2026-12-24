@@ -41,13 +41,11 @@ public class AllowListTests
     }
 
     [Fact]
-    public void one_word_outside_the_allow_list_on_the_right_side_is_text()
+    public void one_word_outside_the_allow_list_on_the_right_side_is_not_a_property()
     {
-        var rows = new[] { new Row { Title = "Secret", Secret = "abc" }, new Row { Title = "abc", Secret = "abc" } }.AsQueryable();
+        var act = () => FilterParser.ParseFilter<Row>("Title == Secret", AllowListConfig());
 
-        var result = rows.ApplyQueryKitFilter("Title == Secret", AllowListConfig()).ToList();
-
-        result.Select(x => x.Title).Should().Equal("Secret");
+        act.Should().ThrowExactly<ParsingException>().Which.Column.Should().Be(10);
     }
 
     [Fact]

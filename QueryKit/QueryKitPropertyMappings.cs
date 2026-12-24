@@ -1,7 +1,6 @@
 namespace QueryKit;
 
 using System.Linq.Expressions;
-using System.Text.RegularExpressions;
 using Configuration;
 using Operators;
 
@@ -15,20 +14,6 @@ public class QueryKitPropertyMappings
     internal Dictionary<string, QueryKitPropertyInfo> PropertyMappings => _propertyMappings;
     internal Dictionary<string, QueryKitPropertyInfo> DerivedPropertyMappings => _derivedPropertyMappings;
     internal Dictionary<string, QueryKitPropertyInfo> CustomOperationMappings => _customOperationMappings;
-
-    // Every query name of a property
-    internal IEnumerable<string> PropertyQueryNames => QueryNamesOf(_propertyMappings.Values);
-
-    // Every query name of a derived property or a custom operation
-    internal IEnumerable<string> DerivedOrCustomOperationQueryNames
-        => QueryNamesOf(_derivedPropertyMappings.Values.Concat(_customOperationMappings.Values));
-
-    private static IEnumerable<string> QueryNamesOf(IEnumerable<QueryKitPropertyInfo> infos)
-        => infos
-            .Select(info => info.QueryName)
-            .Where(queryName => !string.IsNullOrEmpty(queryName))
-            .Select(queryName => queryName!)
-            .Distinct(StringComparer.InvariantCultureIgnoreCase);
 
     public QueryKitPropertyMapping<TModel> Property<TModel>(Expression<Func<TModel, object>>? propertySelector)
     {
@@ -63,7 +48,9 @@ public class QueryKitPropertyMappings
             CanFilter = true,
             CanSort = true,
             QueryName = fullPath,
-            DerivedExpression = body
+            // The selector gives an object, so a number, a date, or a bool arrives inside a conversion
+            DerivedExpression = body is UnaryExpression { NodeType: ExpressionType.Convert } boxed && boxed.Type == typeof(object) ? boxed.Operand : body,
+            DerivedParameter = propertySelector.Parameters[0]
         };
 
         _derivedPropertyMappings[fullPath] = propertyInfo;
@@ -137,31 +124,6 @@ public class QueryKitPropertyMappings
         {
             return node == _oldParameter ? _newExpression : base.VisitParameter(node);
         }
-    }
-
-    public string ReplaceAliasesWithPropertyPaths(string input)
-    {
-        var operators = ComparisonOperator.List.Select(x => x.Operator()).ToList();
-        
-        foreach (QueryKitPropertyInfo queryKitPropertyInfo in _propertyMappings.Values)
-        {
-            var propertyPath = GetPropertyPathByQueryName(queryKitPropertyInfo.QueryName);
-            if (!string.IsNullOrEmpty(propertyPath))
-            {
-                foreach (var op in operators)
-                {
-                    // Use regular expression to isolate left side of the expression. Query names and
-                    // operators are matched literally, so escape any regex metacharacters they contain
-                    // (e.g. the `^` in `^^` would otherwise be read as a start-of-line anchor). A query name
-                    // after a dot is a segment of a nested path, so it stays.
-                    var regex = AliasRegexCache.Get($@"(?<!\.)\b{Regex.Escape(queryKitPropertyInfo.QueryName!)}\b(?=\s*{Regex.Escape(op)})");
-
-                    input = regex.Replace(input, propertyPath);
-                }
-            }
-        }
-        
-        return input;
     }
 
     private static string GetFullPropertyPath(Expression? expression)
@@ -408,13 +370,26 @@ public class QueryKitPropertyMappings
         => propertyName != null && _propertyMappings.TryGetValue(propertyName, out var info) ? info : null;
 
     public QueryKitPropertyInfo? GetPropertyInfoByQueryName(string? queryName)
-        => _propertyMappings.Values.FirstOrDefault(info => info.QueryName != null && info.QueryName.Equals(queryName, StringComparison.InvariantCultureIgnoreCase));
+        => queryName is null ? null : FindByQueryName(_propertyMappings, queryName);
 
     public QueryKitPropertyInfo? GetDerivedPropertyInfoByQueryName(string? queryName)
-        => _derivedPropertyMappings.Values.FirstOrDefault(info => info.QueryName != null && info.QueryName.Equals(queryName, StringComparison.InvariantCultureIgnoreCase));
+        => queryName is null ? null : FindByQueryName(_derivedPropertyMappings, queryName);
 
     public QueryKitPropertyInfo? GetCustomOperationInfoByQueryName(string? queryName)
-        => _customOperationMappings.Values.FirstOrDefault(info => info.QueryName != null && info.QueryName.Equals(queryName, StringComparison.InvariantCultureIgnoreCase));
+        => queryName is null ? null : FindByQueryName(_customOperationMappings, queryName);
+
+    internal static QueryKitPropertyInfo? FindByQueryName(Dictionary<string, QueryKitPropertyInfo> mappings, ReadOnlySpan<char> queryName)
+    {
+        foreach (var info in mappings.Values)
+        {
+            if (info.QueryName is not null && queryName.Equals(info.QueryName, StringComparison.InvariantCultureIgnoreCase))
+            {
+                return info;
+            }
+        }
+
+        return null;
+    }
 
     public string? GetPropertyPathByQueryName(string? queryName)
         => GetPropertyInfoByQueryName(queryName)?.Name ?? null;
@@ -516,6 +491,7 @@ public class QueryKitPropertyInfo
     public bool CanSort { get; set; }
     public string? QueryName { get; set; }
     internal Expression? DerivedExpression { get; set; }
+    internal ParameterExpression? DerivedParameter { get; set; }
     internal Expression<Func<object, ComparisonOperator, object, bool>>? CustomOperation { get; set; }
     internal Type? CustomOperationEntityType { get; set; }
     internal bool UsesConversion { get; set; }

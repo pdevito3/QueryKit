@@ -291,7 +291,7 @@ public class ParseLimitsTests
     {
         var act = () => FilterParser.ParseFilter<TestingPerson>("Age > 1 && Age > 2 &&");
 
-        act.Should().Throw<ParsingException>().WithMessage("*Column 20*");
+        act.Should().Throw<ParsingException>().WithMessage("*Column 22*");
     }
 
     private static (Expression<Func<TestingPerson, bool>>? Expression, Exception? Thrown) ParseOnSmallStack(

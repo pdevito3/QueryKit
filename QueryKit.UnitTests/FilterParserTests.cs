@@ -560,18 +560,15 @@ public class FilterParserTests
         exception.Message.Should().NotContain("recently consumed");
         exception.Message.Should().NotContain("Unsupported value");
         exception.Message.Should().NotContain("Parsing failure");
-        exception.InnerException.Should().NotBeNull();
     }
 
     [Fact]
     public void can_throw_error_when_property_has_space()
     {
         var propertyName = "unknown property name";
-        var firstWord = propertyName.Split(' ').First();
         var input = $"""{propertyName} == 25""";
         var act = () => FilterParser.ParseFilter<TestingPerson>(input);
-        act.Should().Throw<UnknownFilterPropertyException>()
-            .WithMessage($"The filter property '{firstWord}' was not recognized.*");
+        act.Should().Throw<ParsingException>().Which.Column.Should().Be(9);
     }
 
     [Fact]

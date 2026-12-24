@@ -36,6 +36,9 @@ public abstract class MemberShape
     /// <summary>Reads the member of each item: a <c>Select</c>, or a <c>SelectMany</c> when the member is a collection.</summary>
     internal abstract MethodCallExpression OnItems(Expression items);
 
+    /// <summary>Reads the member of each item that an earlier <c>Select</c> or <c>SelectMany</c> gives.</summary>
+    internal virtual MethodCallExpression OnSelectedItems(Expression items) => OnItems(items);
+
     /// <summary>Compares the member of a row. Returns null when the type of the member does not have the operator.</summary>
     internal abstract Step? Test(in BoundClause clause);
 

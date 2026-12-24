@@ -1,6 +1,10 @@
-# The ban on reflection covers the v2 code. v1 still uses reflection, and it leaves the tree in U7.
+# The ban on reflection covers the code that runs for each filter. Only the property mappings and the exceptions are outside of it: they read
+# the name of a type, or of a member in the lambda of the caller.
 [*.cs]
 dotnet_diagnostic.RS0030.severity = none
 
-[{Binding,Generated,Memory,Syntax,Trees}/**.cs]
+[{Binding,Configuration,Generated,Memory,Operators,Syntax,Trees}/**.cs]
+dotnet_diagnostic.RS0030.severity = error
+
+[{SortParser,FilterParser,QueryKitExtensions}.cs]
 dotnet_diagnostic.RS0030.severity = error

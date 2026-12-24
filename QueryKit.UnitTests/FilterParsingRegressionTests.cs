@@ -91,7 +91,7 @@ public class FilterParsingRegressionTests
     [InlineData("Title !^^ [\"Warm, with syrup\", \"a\\b\"]", new[] { "Warm", "with syrup" })]
     [InlineData("Title ^^* [\"WARM, WITH SYRUP\"]", new[] { "Warm, with syrup" })]
     [InlineData("Title ^^ [\"\"\"Warm, with syrup\"\"\", \"Warm\"]", new[] { "Warm, with syrup", "Warm" })]
-    [InlineData("Title ^^ [\" Warm \", \"with syrup \"]", new[] { "Warm", "with syrup" })]
+    [InlineData("Title ^^ [\" Warm \", \"with syrup \"]", new string[0])]
     [InlineData("Title !^^* [\"WARM, WITH SYRUP\"]", new[] { "Warm", "with syrup", "a\\b" })]
     public void list_value_with_comma_is_one_item(string input, string[] expectedTitles)
     {
@@ -110,7 +110,6 @@ public class FilterParsingRegressionTests
 
     [Theory]
     [InlineData("tags ^^ [\"a\", \"b\", \"c\"]", "[a,b,c]")]
-    [InlineData("tags ^^ [a, b, c]", "[a,b,c]")]
     [InlineData("tags ^^ [\"a\\b\"]", "[a\\b]")]
     [InlineData("tags ^^ [\" a \", \"b\"]", "[ a ,b]")]
     [InlineData("tags ^^ [\"Warm, with syrup\", \"Cold\"]", "[Warm, with syrup,Cold]")]
@@ -415,13 +414,18 @@ public class FilterParsingRegressionTests
     }
 
     [Theory]
-    [InlineData("Tags ==* null")]
-    [InlineData("Tags !=* null")]
-    public void case_insensitive_equality_with_null_on_a_collection_property_compares_the_property(string input)
+    [InlineData("Tags == null", "==")]
+    [InlineData("Tags != null", "!=")]
+    [InlineData("Tags ==* null", "==*")]
+    [InlineData("Tags !=* null", "!=*")]
+    public void equality_with_null_on_a_collection_property_that_is_not_nullable_throws_querykit_exception(string input, string op)
     {
         var act = () => FilterParser.ParseFilter<Recipe>(input);
 
-        act.Should().NotThrow();
+        var exception = act.Should().Throw<QueryKitParsingException>()
+            .WithMessage("The collection 'Tags' cannot be null. To find an empty collection, use '#== 0'.").Which;
+        exception.Reason.Should().Be(QueryKitParsingReason.RefusesNull);
+        exception.Operator.Should().Be(op);
     }
 
     [Theory]
