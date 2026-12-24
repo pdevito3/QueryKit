@@ -27,6 +27,11 @@
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\QueryKit.Generator\QueryKit.Generator.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+        <None Include="..\QueryKit.Generator\bin\$(Configuration)\netstandard2.0\QueryKit.Generator.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="False" />
+    </ItemGroup>
+
+    <ItemGroup>
         <PackageReference Include="Sprache" Version="2.3.1" />
         <PackageReference Include="Ardalis.SmartEnum" Version="8.2.0" />
         <PackageReference Include="MinVer" Version="6.0.0" PrivateAssets="all" />

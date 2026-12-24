@@ -2,5 +2,6 @@
     <ItemGroup Condition="'$(UsesQueryKit)' == 'true'">
         <PackageReference Condition="'$(Side)' == 'v1'" Include="QueryKit" Version="1.18.0" />
         <ProjectReference Condition="'$(Side)' != 'v1'" Include="$(MSBuildThisFileDirectory)../QueryKit/QueryKit.csproj" />
+        <ProjectReference Condition="'$(Side)' != 'v1'" Include="$(MSBuildThisFileDirectory)../QueryKit.Generator/QueryKit.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     </ItemGroup>
 </Project>
