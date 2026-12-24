@@ -23,6 +23,9 @@ jobs:
       - name: Test
         working-directory: QueryKit.UnitTests
         run: dotnet test --no-restore --configuration Release --verbosity minimal
+      - name: Test the generator
+        working-directory: QueryKit.Generator.Tests
+        run: dotnet test --no-restore --configuration Release --verbosity minimal
       - name: Test on .NET 6
         working-directory: QueryKit.Net6Tests
         run: dotnet test --configuration Release --verbosity minimal
