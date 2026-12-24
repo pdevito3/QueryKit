@@ -2,6 +2,13 @@ namespace QueryKit.Generated;
 
 using System.Collections.Concurrent;
 using System.Numerics;
+using Binding;
+using Memory;
+
+internal sealed class TextShape() : TypeShape<string>(BuiltInMembers.OfString())
+{
+    internal override Step? Test(in BoundClause clause) => TextTests.Step(new TextStepMaker<Itself>(), clause.Operator, (string?)clause.Value);
+}
 
 /// <summary>The types that every app can use without generated code.</summary>
 internal static class BuiltInShapes
@@ -12,7 +19,7 @@ internal static class BuiltInShapes
     static BuiltInShapes()
     {
         Makers.Add(typeof(object), static () => new TypeShape<object>([]));
-        Makers.Add(typeof(string), static () => new TypeShape<string>(BuiltInMembers.OfString()));
+        Makers.Add(typeof(string), static () => new TextShape());
         Add<bool, EqualOnly<bool>>();
         Add<DayOfWeek, EqualOnly<DayOfWeek>>(read: Enum.TryParse);
         Add<DateTimeKind, EqualOnly<DateTimeKind>>(read: Enum.TryParse);

@@ -35,6 +35,12 @@ internal readonly struct Itself : IObjectGet
     public static object? Get(object row) => row;
 }
 
+/// <summary>The struct is the value.</summary>
+internal readonly struct Same<V> : IInnerGet<V, V>
+{
+    public static V Get(in V owner) => owner;
+}
+
 internal sealed class ObjectItemsStep<TGet>(Step item, bool all) : Step where TGet : struct, IObjectGet
 {
     public override bool Test(object? row)

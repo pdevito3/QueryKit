@@ -2,6 +2,8 @@ namespace QueryKit.Generated;
 
 using System.ComponentModel;
 using System.Linq.Expressions;
+using Binding;
+using Memory;
 using Trees;
 
 /// <summary>What QueryKit knows about one type.</summary>
@@ -23,6 +25,9 @@ public abstract class TypeShape
 
     /// <summary>The operators that the type declares.</summary>
     internal abstract UserOperator[] Operators { get; }
+
+    /// <summary>Compares a value of the type itself, for a clause on the items of a collection. Null when the type does not have the operator.</summary>
+    internal abstract Step? Test(in BoundClause clause);
 
     // The LINQ calls on a collection whose items have this type.
     internal abstract MethodCallExpression Any(Expression items, LambdaExpression test);
@@ -86,6 +91,9 @@ public class TypeShape<T>(
 
     private protected override TypeShape Current => QueryKitMetadata.Of<T>();
 
+    internal override Step? Test(in BoundClause clause)
+        => clause.Value is null && !typeof(T).IsValueType ? NullTests.Step<Itself>(clause.Operator) : null;
+
     internal override MethodCallExpression Any(Expression items, LambdaExpression test) => ItemCalls<T>.Any(items, test);
 
     internal override MethodCallExpression All(Expression items, LambdaExpression test) => ItemCalls<T>.All(items, test);
@@ -120,7 +128,10 @@ public sealed class ValueShape<V, TKind>(
     TextConstructor<V>? fromText = null,
     ValueReader<V>? read = null,
     UserOperator[]? operators = null) : TypeShape<V>(members, fromText, read, operators)
-    where V : struct where TKind : struct, IValueKind<V>;
+    where V : struct where TKind : struct, IValueKind<V>
+{
+    internal override Step? Test(in BoundClause clause) => TKind.Step(new InnerStepMaker<V, V, Same<V>>(), clause.Operator, (V)clause.Value!);
+}
 
 /// <summary>A <c>V?</c>. Its members are <c>HasValue</c> and <c>Value</c>.</summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
@@ -132,6 +143,11 @@ public sealed class NullableShape<V, TKind>() : TypeShape<V?>(
     where V : struct where TKind : struct, IValueKind<V>
 {
     private protected override TypeShape Current => this;
+
+    internal override Step? Test(in BoundClause clause)
+        => clause.Value is null
+            ? new InnerNullableStep<V?, V, Same<V?>, Never<V>>(default, NullTests.OfNull(clause.Operator), NullTests.OfValue(clause.Operator))
+            : TKind.Step(new InnerNullableStepMaker<V?, V, Same<V?>>(NullTests.OfValue(clause.Operator)), clause.Operator, (V)clause.Value);
 
     private readonly struct HasValue : IInnerGet<V?, bool> { public static bool Get(in V? owner) => owner.HasValue; }
     private readonly struct Value : IInnerGet<V?, V> { public static V Get(in V? owner) => owner!.Value; }
