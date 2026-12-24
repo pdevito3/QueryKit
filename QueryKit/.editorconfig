@@ -1,10 +1,7 @@
-# The ban on reflection covers the code that runs for each filter. Only the property mappings and the exceptions are outside of it: they read
-# the name of a type, or of a member in the lambda of the caller.
 [*.cs]
+dotnet_diagnostic.RS0030.severity = error
+
+# MemberPath reads the names of the members in the lambda of a mapping, before any filter runs.
+# ParsingException puts the short name of a type in its message. The SDK writes the files in obj.
+[{Mappings/MemberPath.cs,Exceptions/ParsingException.cs,obj/**.cs}]
 dotnet_diagnostic.RS0030.severity = none
-
-[{Binding,Configuration,Generated,Memory,Operators,Syntax,Trees}/**.cs]
-dotnet_diagnostic.RS0030.severity = error
-
-[{SortParser,FilterParser,QueryKitExtensions}.cs]
-dotnet_diagnostic.RS0030.severity = error
