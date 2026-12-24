@@ -1112,12 +1112,12 @@ public class PropertyResolverTests
         filterExpression.ToDisplayString().Should().Be("x => (True == True)");
     }
 
-    private class MemberLookupOwner
+    internal class MemberLookupOwner
     {
         internal string InternalAlias { get; set; } = "";
     }
 
-    private class MemberLookupModel
+    internal class MemberLookupModel
     {
         public MemberLookupModel() { }
 
