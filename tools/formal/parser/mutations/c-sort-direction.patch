@@ -1,0 +1,15 @@
+Breaks: a sort loses the direction of "-Title"
+Run: real sorts
+Expect: FAIL c: the reference gives (, True)
+
+--- a/QueryKit/Syntax/SortReader.cs
++++ b/QueryKit/Syntax/SortReader.cs
+@@ -45,7 +45,7 @@ internal static class SortReader
+         {
+             // The '-' decides, so v1 does not look at a direction after the name
+             var property = new TextSpan(name.Start + 1, name.Length - 1);
+-            return new SyntaxNode(NodeKind.Name, property) { Flags = NodeFlags.Descending };
++            return new SyntaxNode(NodeKind.Name, property);
+         }
+ 
+         var direction = Word(text, name.Start + name.Length, end).In(text);

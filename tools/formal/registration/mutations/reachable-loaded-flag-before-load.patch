@@ -1,0 +1,24 @@
+Breaks: LoadSources skips a source that it started before, with a field _loadedSources that moves before the source runs
+Run: pairs
+Expect: FAIL ReachableIsFound
+
+--- a/tools/formal/registration/Registration.tla
++++ b/tools/formal/registration/Registration.tla
+@@ -37,6 +37,7 @@
+ 
+     \* QueryKitMetadata. An entry is its array of factories, and a shape is the list of its members.
+     sources = start.sources;
++    loadedSources = 0;
+     entry = [t \in Types |-> Null];
+     shape = <<>>;
+     byType = {};
+@@ -172,7 +173,8 @@
+     if (i > Len(sources)) { return; }
+     \* Nothing changes a finished initializer, so its two checks are no steps of their own.
+     else if (owner[<<"module", sources[i]>>] = Finished /\ owner[<<"class", sources[i]>>] = Finished) { i := i + 1; goto LoadSources_Read; }
+-    else { call Initialize(<<"module", sources[i]>>); };
++    else if (i <= loadedSources) { i := i + 1; goto LoadSources_Read; }
++    else { loadedSources := i; call Initialize(<<"module", sources[i]>>); };
+ LoadSources_Class:
+     i := i + 1;
+     call Initialize(<<"class", sources[i - 1]>>);

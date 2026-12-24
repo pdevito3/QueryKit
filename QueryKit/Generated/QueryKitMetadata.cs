@@ -12,7 +12,6 @@ public static class QueryKitMetadata
     private static readonly ConcurrentDictionary<Type, Func<TypeShape?>> ByType = new();
     private static readonly ConcurrentDictionary<Type, SoundsLikeFunction> SoundsLikeByContext = new();
     private static Action[] _sources = [];
-    private static int _loadedSources;
 
     /// <summary>Adds a shape of <typeparamref name="T"/> to the earlier ones. The shape is built when a filter needs it.</summary>
     public static void Register<T>(Func<TypeShape<T>> create)
@@ -106,21 +105,15 @@ public static class QueryKitMetadata
         return SoundsLikeByContext.GetValueOrDefault(context);
     }
 
-    // No lock is held while a source runs, because it can wait for a module initializer that waits for this class.
-    // A second run of a source does nothing.
+    // Runs every source each time. A finished source does nothing, and one that another thread still runs makes this thread wait.
+    // A flag for "loaded" would skip that wait. No lock is held, because a source can wait for a module initializer that waits
+    // for this class.
     internal static void LoadSources()
     {
-        while (true)
+        // A source can add sources, so each step reads the array again.
+        for (var i = 0; Volatile.Read(ref _sources) is var sources && i < sources.Length; i++)
         {
-            var loaded = Volatile.Read(ref _loadedSources);
-            var sources = Volatile.Read(ref _sources);
-            if (loaded >= sources.Length)
-            {
-                return;
-            }
-
-            Load(sources[loaded..]);
-            Interlocked.CompareExchange(ref _loadedSources, sources.Length, loaded);
+            Load(sources[i]);
         }
     }
 

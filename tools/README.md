@@ -39,6 +39,13 @@ About 60 harvested tests fail their own assertions, because they run on memory i
 
 `sql.sh` starts a PostgreSQL container and runs each case of the same corpus on it through EF Core, one time for each side. It compares the SQL, the parameters, and the rows. It also runs two filters that differ only in values for each operator, and compares how many queries EF Core compiles for the second one. The folder holds `v1-harvest.jsonl` from `diff.sh`, and the default is `results`. `SqlCheck/allowed-differences.json` and `SqlCheck/expected-counts.json` have the same rules as the files of `diff.sh`.
 
+## Exhaustive checks: `./formal.sh`
+
+`formal.sh` runs two checks. The skill `.agents/skills/querykit-formal-checks` describes them.
+
+- `parser` runs the reader in `QueryKit/Syntax` on every token sequence up to a bound.
+- `registration` checks a TLA+ model of `QueryKit/Generated/QueryKitMetadata.cs` in every order of the threads. It needs Docker or Java.
+
 ## Speed and memory: `./bench.sh`
 
 - `./bench.sh cpu [rounds]` measures the CPU time and the allocated bytes of the calling thread. Use it on a loaded machine. The rounds alternate between the sides, and the default is 5 rounds.
