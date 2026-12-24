@@ -31,6 +31,10 @@ An allowed difference looks like this. `Id` and `Field` are regular expressions.
 
 About 60 harvested tests fail their own assertions, because they run on memory instead of PostgreSQL. `diff.sh` reads only the recorded calls, so this is not a failure.
 
+## Grammar: `./grammar.sh [folder]`
+
+`grammar.sh` runs each text of the same corpus through the v2 reader in `QueryKit/Syntax` and compares it with the recorded v1 results: what is a filter or a sort, and what is not. The folder holds `v1.jsonl` and `v1-harvest.jsonl` from `diff.sh`, and the default is `results`. The output is the number of cases for each group and result. The exit code is 1 when a case disagrees or is missing.
+
 ## Speed and memory: `./bench.sh`
 
 - `./bench.sh cpu [rounds]` measures the CPU time and the allocated bytes of the calling thread. Use it on a loaded machine. The rounds alternate between the sides, and the default is 5 rounds.

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- The corpus and the configurations of Differential, with another Recorder that runs only the v2 reader -->
+    <Import Project="../Differential/Corpus.props" />
+
+    <PropertyGroup>
+        <AssemblyName>QueryKit.GrammarCheck</AssemblyName>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <Compile Include="../Differential/*.cs" Exclude="../Differential/Recorder.cs" />
+        <Compile Include="../../QueryKit.UnitTests/Syntax/V1Grammar.cs" />
+    </ItemGroup>
+
+</Project>
