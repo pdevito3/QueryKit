@@ -20,7 +20,6 @@ No mature verifier runs on C#. No check uses random input or a time limit.
 | `tools/formal.sh mutate <target>` | Breaks the code or the model in a temporary copy, one patch at a time. Each patch must turn the check red |
 | `tools/formal.sh confirm <target>` | Runs the full check, then moves the record |
 | `tools/formal/parser/check.sh real clauses` | One scope in one build, for a fast loop. The builds are `counted` and `real` |
-| `tools/formal/parser/check.sh v1` | Compares the reference grammar with the parser of v1. Each scope is one token shorter. v1 gives no answer for 249,392 of the 5,543,403 texts, most of them sorts with an unknown name. Unit U7 deletes v1, `tools/formal/parser/V1/`, this mode, and its CI step |
 | `tools/formal/registration/check.sh triples` | One scope of the model: `pairs`, `triples`, or `ends` |
 
 Each command exits with 1 on a failure, and uses 4 threads.
@@ -129,10 +128,10 @@ FAIL c: the reader Reads, and the reference Rejects
 Decide who is right before you change anything:
 
 1. Read the text with the rules in `docs/v2/design.md` section 4. Write down the tree that they give.
-2. Compare with v1 while it is in the repository: `V1Grammar.Ask` tells if v1 reads the text. A break that section 9 of the design lists is not a bug.
+2. Compare with v1: `V1Grammar.Ask` in `tools/GrammarCheck` asks the published package if v1 reads the text. A break that section 9 of the design lists is not a bug. Before v1 left the source tree, `Reference.cs` agreed with it on 5,543,403 texts.
 3. Decide:
    - **The reader is wrong.** It is a real bug. Report the text and the harm. Do not weaken the reference, the scope, or the limit to make the check green.
-   - **The reference is wrong.** Correct the rule in `Reference.cs`, and run `check.sh v1` while v1 exists.
+   - **The reference is wrong.** Correct the rule in `Reference.cs`.
    - **The grammar changed on purpose.** Name the section of the design that says so. Then change the reference and the numbers in `Expected`.
 
 A red a, b, or d does not depend on the reference, so it is almost always a real bug. For d, look first for a loop that reads the same text again. Raise a limit only when you can say why the cost is still linear.

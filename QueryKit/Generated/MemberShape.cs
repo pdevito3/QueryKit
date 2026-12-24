@@ -21,6 +21,9 @@ public abstract class MemberShape
     /// <summary>False when the member is declared as a type that cannot be null.</summary>
     public bool AllowsNull { get; }
 
+    /// <summary>True for a public field. A sort, an arithmetic expression, and one word on the right side read only properties.</summary>
+    public bool IsField { get; init; }
+
     /// <summary>The shape of the member's own type.</summary>
     public abstract TypeShape Shape { get; }
 
@@ -32,6 +35,9 @@ public abstract class MemberShape
 
     /// <summary>Reads the member of each item: a <c>Select</c>, or a <c>SelectMany</c> when the member is a collection.</summary>
     internal abstract MethodCallExpression OnItems(Expression items);
+
+    /// <summary>Reads the member of each item that an earlier <c>Select</c> or <c>SelectMany</c> gives.</summary>
+    internal virtual MethodCallExpression OnSelectedItems(Expression items) => OnItems(items);
 
     /// <summary>Compares the member of a row. Returns null when the type of the member does not have the operator.</summary>
     internal abstract Step? Test(in BoundClause clause);

@@ -1,0 +1,12 @@
+[
+    { "Id": " filter: ((adult_johns|is_complete|hasLowercaseTitle|isPublicLower) |is adult == true && Title ==)", "Field": "^sql$", "Working": "^(?!refused$)", "Count": 8, "Reason": "break 30: a derived bool property loses its CAST" },
+    { "Id": " filter: isActive [!=]= true$", "Field": "^rows$", "V1": "^System\\.InvalidOperationException", "Working": "^System\\.InvalidOperationException", "Count": 2, "Reason": "break 3: EF Core cannot translate a comparison of two operators, and its message names the operator class" },
+    { "Id": "[Nn]ickname ==", "Field": "^(sql|rows)$", "Count": 28, "Reason": "break 5: a non-public member does not resolve" },
+    { "Id": " filter: (Tags|Labels|Numbers|Levels|Keys|Parts) %?[!=]=\\*? null", "Field": "^(sql|rows)$", "Working": "^(refused)?$", "Count": 152, "Reason": "break 6: a collection that is declared non-nullable cannot be compared with null" },
+    { "Id": " %?!?\\^\\$\\* null$", "Field": "^(sql|rows)$", "Working": "^(refused)?$", "Count": 32, "Reason": "break 7: ^$* and !^$* refuse null" },
+    { "Id": " !?\\^\\^ \\[(\"[^\"]*\\s\"|\"\\s|\"\"\"\\s)", "Field": "^(sql|rows)$", "V1": "^(?!refused$)", "Working": "^(?!refused$)", "Count": 42, "Reason": "break 8: a quoted list item keeps the spaces at its ends" },
+    { "Id": " filter: Code ", "Field": "^(sql|rows)$", "Working": "^(refused)?$", "Count": 8, "Reason": "break 9: a value that a HasConversion<string> type refuses throws ParsingException before the query runs" },
+    { "Id": " filter: (?i:double age) > 6$", "Field": "^(sql|rows)$", "V1": "^(refused)?$", "Count": 4, "Reason": "break 10: a query name with a space can filter" },
+    { "Id": " filter: profit > 50$", "Field": "^(sql|rows)$", "V1": "^(refused)?$", "Count": 2, "Reason": "break 26: a derived property with a number body can be compared" },
+    { "Id": "", "Field": "^(sql|rows)$", "V1": "^(?!refused$)", "Working": "^(refused)?$", "Count": 376, "Reason": "break 2: a bare word on the right side is a grammar error" }
+]

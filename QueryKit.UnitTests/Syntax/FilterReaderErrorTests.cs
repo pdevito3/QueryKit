@@ -107,10 +107,10 @@ public class FilterReaderErrorTests
     public void the_exception_has_the_message_of_v1_and_no_inner_exception()
     {
         var read = () => Read.Filter("Age = 1");
-        var parse = () => FilterParser.ParseFilter<object>("= 1");
 
         var error = read.Should().Throw<ParsingException>().Which;
-        error.Message.Should().Be(parse.Should().Throw<ParsingException>().Which.Message.Replace("Column 1.", "Column 6."));
+        error.Message.Should().Be("There was a parsing failure, likely due to an invalid comparison or logical operator. "
+            + "You may also be missing double quotes surrounding a string or guid. Failed at Line 1, Column 6.");
         error.InnerException.Should().BeNull();
         error.Value.Should().BeNull();
         error.PropertyName.Should().BeNull();
@@ -124,10 +124,6 @@ public class FilterReaderErrorTests
     [InlineData("a == [ 1]", "a == [1]")]
     public void a_text_that_v1_refuses_without_need_stays_an_error(string refused, string accepted)
     {
-        var config = V1Grammar.ConfigFor(null);
-
-        V1Grammar.Ask(refused, config).Should().Be(V1Grammar.Answer.Rejects);
-        V1Grammar.Ask(accepted, config).Should().Be(V1Grammar.Answer.Accepts);
         Read.ErrorIn(refused).Should().NotBeNull();
         Read.ErrorIn(accepted).Should().BeNull();
     }

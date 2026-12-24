@@ -1,77 +1,91 @@
 namespace QueryKit.Operators;
 
+using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
-using Ardalis.SmartEnum;
-using Configuration;
 using Exceptions;
 
-public abstract class LogicalOperator : SmartEnum<LogicalOperator>
+public sealed class LogicalOperator : IEquatable<LogicalOperator>, IComparable<LogicalOperator>
 {
-    public static readonly LogicalOperator AndOperator = new AndType();
-    public static readonly LogicalOperator OrOperator = new OrType();
+    public static readonly LogicalOperator AndOperator = new("&&", 0);
+    public static readonly LogicalOperator OrOperator = new("||", 1);
 
-    
-    public static LogicalOperator GetByOperatorString(string op)
+    private LogicalOperator(string name, int value)
     {
-        var logicalOperator = List.FirstOrDefault(x => x.Operator() == op);
-        if (logicalOperator == null)
+        Name = name;
+        Value = value;
+    }
+
+    public static IReadOnlyCollection<LogicalOperator> List { get; } = Array.AsReadOnly([AndOperator, OrOperator]);
+
+    public string Name { get; }
+
+    public int Value { get; }
+
+    public static LogicalOperator GetByOperatorString(string op) => FromName(op);
+
+    public static LogicalOperator FromName(string name, bool ignoreCase = false)
+        => TryFromName(name, ignoreCase, out var found) ? found : throw NotSupported(name);
+
+    public static bool TryFromName(string? name, [NotNullWhen(true)] out LogicalOperator? result) => TryFromName(name, false, out result);
+
+    public static bool TryFromName(string? name, bool ignoreCase, [NotNullWhen(true)] out LogicalOperator? result)
+    {
+        // The names hold no letters, so the case makes no difference
+        result = name switch
         {
-            throw new QueryKitParsingException($"Operator {op} is not supported", QueryKitParsingReason.UnsupportedOperator, op);
-        }
-        return logicalOperator;
+            "&&" => AndOperator,
+            "||" => OrOperator,
+            _ => null
+        };
+        return result is not null;
     }
-    
-    public abstract string Operator();
-    public abstract Expression GetExpression<T>(Expression left, Expression right);
-    protected LogicalOperator(string name, int value) : base(name, value)
+
+    public static LogicalOperator FromValue(int value) => TryFromValue(value, out var found) ? found : throw NotSupported($"{value}");
+
+    public static LogicalOperator FromValue(int value, LogicalOperator defaultValue) => TryFromValue(value, out var found) ? found : defaultValue;
+
+    public static bool TryFromValue(int value, [NotNullWhen(true)] out LogicalOperator? result)
     {
-    }
-    
-    private class AndType : LogicalOperator
-    {
-        public AndType() : base("&&", 0)
+        result = value switch
         {
-        }
-        
-        public override string Operator() => "&&";
-        public override Expression GetExpression<T>(Expression left, Expression right)
-            => Expression.AndAlso(left, right);
+            0 => AndOperator,
+            1 => OrOperator,
+            _ => null
+        };
+        return result is not null;
     }
 
-    private class OrType : LogicalOperator
-    {
-        public OrType() : base("||", 1)
-        {
-        }
-        
-        public override string Operator() => "||";
-        public override Expression GetExpression<T>(Expression left, Expression right)
-            => Expression.OrElse(left, right);
-    }
-    
-    
-    internal class LogicalAliasMatch
-    {
-        public LogicalAliasMatch(string alias, string op)
-        {
-            Alias = alias;
-            Operator = op;
-        }
+    public string Operator() => Name;
 
-        public string Alias { get; }
-        public string Operator { get; }
-    }
+    public Expression GetExpression<T>(Expression left, Expression right)
+        => this == AndOperator ? Expression.AndAlso(left, right) : Expression.OrElse(left, right);
 
-    internal static List<LogicalAliasMatch> GetAliasMatches(IQueryKitConfiguration aliases)
-    {
-        var matches = new List<LogicalAliasMatch>();
+    public int CompareTo(LogicalOperator? other) => other is null ? 1 : Value.CompareTo(other.Value);
 
-        if(aliases.OrOperator != OrOperator.Operator())
-            matches.Add(new LogicalAliasMatch(aliases.OrOperator, OrOperator.Operator()));
+    public bool Equals(LogicalOperator? other) => other is not null && Value == other.Value;
 
-        if(aliases.AndOperator != AndOperator.Operator())
-            matches.Add(new LogicalAliasMatch(aliases.AndOperator, AndOperator.Operator()));
+    public override bool Equals(object? obj) => Equals(obj as LogicalOperator);
 
-        return matches;
-    }
+    public override int GetHashCode() => Value.GetHashCode();
+
+    public override string ToString() => Name;
+
+    public static bool operator ==(LogicalOperator? left, LogicalOperator? right) => left?.Value == right?.Value;
+
+    public static bool operator !=(LogicalOperator? left, LogicalOperator? right) => !(left == right);
+
+    public static bool operator <(LogicalOperator left, LogicalOperator right) => left.CompareTo(right) < 0;
+
+    public static bool operator <=(LogicalOperator left, LogicalOperator right) => left.CompareTo(right) <= 0;
+
+    public static bool operator >(LogicalOperator left, LogicalOperator right) => left.CompareTo(right) > 0;
+
+    public static bool operator >=(LogicalOperator left, LogicalOperator right) => left.CompareTo(right) >= 0;
+
+    public static implicit operator int(LogicalOperator? op) => op?.Value ?? 0;
+
+    public static explicit operator LogicalOperator(int value) => FromValue(value);
+
+    private static QueryKitParsingException NotSupported(string op)
+        => new($"Operator {op} is not supported", QueryKitParsingReason.UnsupportedOperator, op);
 }

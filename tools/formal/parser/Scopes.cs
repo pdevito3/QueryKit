@@ -184,7 +184,7 @@ internal static class Scopes
     ];
 }
 
-/// <summary>The query names need properties, and v1 needs a type to build an expression.</summary>
+/// <summary>The query names need properties.</summary>
 internal sealed class Row
 {
     public int a { get; set; }

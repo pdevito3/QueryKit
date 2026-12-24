@@ -5,11 +5,6 @@ using QueryKit.ParserCheck;
 #if COUNTED
 Console.WriteLine("Counted build: properties a, b (with the pooled arrays), and d");
 #else
-if (args is ["v1", ..])
-{
-    return V1Proof.Run(args.ElementAtOrDefault(1)) ? 0 : 1;
-}
-
 Console.WriteLine("Real build: properties a, b, and c");
 #endif
 

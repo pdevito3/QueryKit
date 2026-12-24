@@ -38,6 +38,3 @@ jobs:
 
       - name: Prove that the checks can fail
         run: tools/formal.sh mutate
-      # Unit U7 of docs/v2/design.md deletes v1 and this step
-      - name: Compare the reference grammar with v1
-        run: tools/formal/parser/check.sh v1

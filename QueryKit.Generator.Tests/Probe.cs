@@ -69,6 +69,10 @@ public static class Probe
 
     private static IEnumerable<string> Names(TypeShape shape) => shape.Members.Where(member => member.Exists).Select(member => member.Name).Distinct();
 
+    /// <summary>Prints the names that a sort and arithmetic refuse.</summary>
+    public static void Fields<T>()
+        => Print("fields of " + typeof(T).Name, () => string.Join(" ", QueryKitMetadata.Of<T>().Members.Where(member => member.IsField).Select(member => member.Name)));
+
     /// <summary>Prints whether the type of a member can be null.</summary>
     public static void AllowsNull<T>(string name) => Print($"{name} allows null", () => Find(QueryKitMetadata.Of<T>(), name).AllowsNull.ToString());
 
@@ -135,7 +139,7 @@ public static class Probe
     private static string Count<T>(IEnumerable<T> rows, string path, string op, object? value, bool all)
     {
         var names = path.Split('.');
-        var clause = new BoundClause(Operator(op), value);
+        var clause = new BoundClause(ComparisonOperator.GetByOperatorString(op), value);
         var shape = QueryKitMetadata.Of<T>();
         var step = Step(shape, names, clause, all);
         var tree = Tree<T>(shape, names, clause, all).Compile();
@@ -200,20 +204,8 @@ public static class Probe
         var right = Expression.Constant(clause.Value, left.Type);
         var type = Nullable.GetUnderlyingType(left.Type) ?? left.Type;
         var op = (type == left.Type ? shape : QueryKitMetadata.Of(type)).Operators.FirstOrDefault(op => op.Kind == kind && op.Left == type && op.Right == type);
-        return op?.On(left, right) ?? OperatorTemplates.Binary(kind, left, right);
+        return op?.On(left, right) ?? BinaryTrees.Join(kind, left, right);
     }
-
-    // GetByOperatorString of v1 finds the operators by reflection, which a native app does not have.
-    private static ComparisonOperator Operator(string op) => op switch
-    {
-        "==" => ComparisonOperator.EqualsOperator(),
-        "!=" => ComparisonOperator.NotEqualsOperator(),
-        ">" => ComparisonOperator.GreaterThanOperator(),
-        "<" => ComparisonOperator.LessThanOperator(),
-        ">=" => ComparisonOperator.GreaterThanOrEqualOperator(),
-        "<=" => ComparisonOperator.LessThanOrEqualOperator(),
-        _ => throw new ArgumentOutOfRangeException(nameof(op), op, null)
-    };
 
     private static string Same(string direct, string inTree) => direct == inTree ? direct : $"{direct} directly, {inTree} in the tree";
 

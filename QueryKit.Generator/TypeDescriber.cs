@@ -208,6 +208,7 @@ internal sealed class TypeDescriber
             kind is MemberKind.Value or MemberKind.Nullable ? _kinds.Of(value ?? type, isShaped) : null,
             item is null ? null : _names.Of(item, anonymous),
             type.IsReferenceType && type.NullableAnnotation != NullableAnnotation.NotAnnotated,
+            member is IFieldSymbol,
             !ofFramework && !owner.ContainingAssembly.Is(_compilation.Assembly) && NeedsShape(type));
     }
 

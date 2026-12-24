@@ -28,6 +28,7 @@ Preconditions:
 - The seed data matches `features/README.md`.
 
 - **Compare and case-insensitive contains.** Filter on two conditions. Run `qk run filtering-contains --filter 'Title @=* "salt" && Rating > 3'`. Exit `0`. Both targets give `["Salt Bread"]`. The `sql` contains `WHERE lower(r."Title") LIKE '%salt%' AND r."Rating" > 3`.
+- **Bounds.** Run `qk run filtering-bounds --filter 'Rating >= 3 && Rating <= 4'`. Both targets give `["Beef Stew", "Salt Bread"]`. Each row is on a bound, so a wrong operator loses a row.
 - **Starts with.** Run `qk run filtering-starts-with --filter 'Title _= "P"'`. Both targets give `["Pancakes", "Plain Water"]`.
 - **Logic and parentheses.** Run `qk run filtering-logic --filter '(IsVegetarian == true && Rating < 2) || Title == "Beef Stew"'`. Both targets give `["Beef Stew", "Plain Water"]`.
 - **In operator.** Run `qk run filtering-in --filter 'Rating ^^ [3, 5]'`. Both targets give `["Pancakes", "Beef Stew"]`.
@@ -42,7 +43,7 @@ Preconditions:
 ## Gotchas
 
 - Without `--sort`, both targets return rows in seed order. The Postgres order comes from the `ORDER BY r."Id"` that EF Core adds, not from QueryKit.
-- An unquoted value such as `Title == salt` does not throw. QueryKit reads it as the literal `"salt"` and returns no rows.
+- An unquoted value such as `Title == salt` throws `ParsingException`. An unquoted word on the right side is a property (`Title == Sku`), an enum name (`Visibility == Public`), a number, a date, a Guid, `true`, `false`, or `null`.
 - `Title @= null` throws `QueryKitParsingException` on both targets. The message tells the client to use `==` or `!=` for null. `Title ==* null` and `Title !=* null` throw the same way.
 - `Rating > "abc"` throws `ParsingException` on both targets (see `error-handling.md`).
 - The case-insensitive operators use `lower()` in SQL by default. The `upper` preset changes this (see `configuration.md`).

@@ -116,7 +116,7 @@ internal static class OperatorChecks
         foreach (var kind in new[] { ExpressionType.Equal, ExpressionType.NotEqual })
         {
             Ran.Add((kind, typeof(string), typeof(string)));
-            Check($"text {kind}, the same", kind == ExpressionType.Equal, Result<string, string, bool>(kind, "a", "a"));
+            Check($"text {kind}, the same", kind == ExpressionType.Equal, Result<string, string, bool>(kind, "a", new string('a', 1)));
             Check($"text {kind}, another", kind == ExpressionType.NotEqual, Result<string, string, bool>(kind, "a", "b"));
         }
     }
@@ -158,7 +158,7 @@ internal static class OperatorChecks
     {
         var a = Expression.Parameter(typeof(TLeft), "a");
         var b = Expression.Parameter(typeof(TRight), "b");
-        return Expression.Lambda<Func<TLeft, TRight, TResult>>(OperatorTemplates.Binary(kind, a, b), a, b).Compile()(left, right);
+        return Expression.Lambda<Func<TLeft, TRight, TResult>>(BinaryTrees.Join(kind, a, b), a, b).Compile()(left, right);
     }
 
     // Without dynamic code, Expression.Add refuses a V? of these types, whatever method it gets. When a new .NET version accepts

@@ -18,12 +18,10 @@
 
     <ItemGroup Condition="'$(Side)' == 'counted'">
         <Compile Include="../../../QueryKit/Syntax/*.cs" LinkBase="Syntax" />
-        <Compile Remove="V1/**" />
     </ItemGroup>
 
     <ItemGroup Condition="'$(Side)' != 'counted'">
         <Compile Remove="Counted/**" />
-        <Compile Include="../../../QueryKit.UnitTests/Syntax/V1Grammar.cs" LinkBase="V1" />
     </ItemGroup>
 
 </Project>

@@ -1,4 +1,4 @@
-namespace QueryKit.UnitTests.Syntax;
+namespace QueryKit.Harvest;
 
 using Configuration;
 using Exceptions;
@@ -9,33 +9,31 @@ using Exceptions;
 /// </summary>
 internal static class V1Grammar
 {
-    internal enum Answer { Accepts, Rejects, TooDeep, TooLong, Unknown }
+    private sealed class Nothing;
 
-    internal sealed class Nothing;
-
-    public static Answer Ask(string text, IQueryKitConfiguration? grammarConfig)
+    public static GrammarAnswer Ask(string text, IQueryKitConfiguration? grammarConfig)
     {
         try
         {
-            FilterParser.ParseFilter<Nothing>(text, grammarConfig);
-            return Answer.Accepts;
+            QueryKit.FilterParser.ParseFilter<Nothing>(text, grammarConfig);
+            return GrammarAnswer.Accepts;
         }
         catch (ParsingException e) when (e.Line is not null)
         {
-            return Answer.Rejects;
+            return GrammarAnswer.Rejects;
         }
         catch (QueryKitNestingDepthExceededException)
         {
-            return Answer.TooDeep;
+            return GrammarAnswer.TooDeep;
         }
         catch (QueryKitInputLengthExceededException)
         {
-            return Answer.TooLong;
+            return GrammarAnswer.TooLong;
         }
         catch (Exception)
         {
             // v1 builds arithmetic while it reads, so (a + 1) > "x" and (1 + 1) @= 2 stop it before the rest of the text
-            return Answer.Unknown;
+            return GrammarAnswer.Unknown;
         }
     }
 

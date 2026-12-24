@@ -82,14 +82,3 @@ public readonly struct NoOperators<V> : IValueKind<V> where V : struct
 {
     public static Step? Step<TMaker>(TMaker maker, ComparisonOperator op, V value) where TMaker : struct, IStepMaker<V> => null;
 }
-
-// The values of ComparisonOperator for the comparisons that a value kind can have. Generated kinds use the same numbers.
-internal static class OperatorValue
-{
-    public const int Equal = 0;
-    public const int NotEqual = 1;
-    public const int GreaterThan = 2;
-    public const int LessThan = 3;
-    public const int GreaterThanOrEqual = 4;
-    public const int LessThanOrEqual = 5;
-}

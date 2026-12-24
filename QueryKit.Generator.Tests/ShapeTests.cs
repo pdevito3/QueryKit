@@ -276,7 +276,7 @@ public class ShapeTests
             public class LocalDb { public static string SoundsLike(string text) => text + "!"; }
             public class Order { public string Name { get; set; } = ""; }
             """, """
-            _ = Array.Empty<Order>().ApplyQueryKitFilter("Name ~~ a", new QueryKitConfiguration(config => config.DbContextType = new AppDb().GetType()));
+            _ = Array.Empty<Order>().ApplyQueryKitFilter("Name ~~ \"a\"", new QueryKitConfiguration(config => config.DbContextType = new AppDb().GetType()));
             foreach (var context in (Type[])[typeof(LocalDb), typeof(AppDb), typeof(BaseDb), typeof(ChildDb), typeof(Functions), typeof(Tenant<int>), typeof(Tenant<long>), typeof(Instance)])
             {
                 Probe.SoundsLike(context, "Ab");
@@ -316,12 +316,13 @@ public class ShapeTests
             Row[] rows = [new() { A = 1, Twice = "own" }];
             _ = rows.ApplyQueryKitFilter("A > 1");
             Probe.Members<Row>();
+            Probe.Fields<Row>();
             Probe.Filter(rows, "twice", "==", "own");
             Probe.Filter(rows, "class", "==", 0);
             """).Build();
 
         lines.Places.Should().Equal("QK004 App.cs(9): PrivateGet");
-        lines.Run().Should().Equal("members of Row -> B A Twice class InBase Field BaseField", "twice == own -> 1", "class == 0 -> 1");
+        lines.Run().Should().Equal("members of Row -> B A Twice class InBase Field BaseField", "fields of Row -> Field BaseField", "twice == own -> 1", "class == 0 -> 1");
     }
 
     [Fact]
@@ -363,7 +364,7 @@ public class ShapeTests
             public class Holder { public IOrder Item { get; set; } = new Order(); }
             """, """
             Holder[] rows = [new()];
-            _ = rows.ApplyQueryKitFilter("Item.Name == a");
+            _ = rows.ApplyQueryKitFilter("Item.Name == \"a\"");
             Probe.Filter(rows, "Item.Name", "==", "a");
             Probe.Filter(rows, "Item.Id", "==", 1);
             """).Run();

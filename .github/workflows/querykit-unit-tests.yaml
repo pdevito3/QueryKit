@@ -10,12 +10,13 @@ jobs:
       - name: Setup .NET Core SDK
         uses: actions/setup-dotnet@v4
         with:
-          # 6.0.x runs QueryKit.Net6Tests on the .NET 6 runtime
           dotnet-version: |
-            6.0.x
             10.0.x
             11.0.x
 
+      - name: Refuse a source file of more than 400 lines
+        run: |
+          find QueryKit QueryKit.Generator -name '*.cs' -not -path '*/obj/*' -exec wc -l {} + | awk '$2 != "total" && $1 > 400 { print; long = 1 } END { exit long }'
       - name: Install dependencies
         run: dotnet restore
       - name: Build
@@ -26,6 +27,3 @@ jobs:
       - name: Test the generator
         working-directory: QueryKit.Generator.Tests
         run: dotnet test --no-restore --configuration Release --verbosity minimal
-      - name: Test on .NET 6
-        working-directory: QueryKit.Net6Tests
-        run: dotnet test --configuration Release --verbosity minimal
