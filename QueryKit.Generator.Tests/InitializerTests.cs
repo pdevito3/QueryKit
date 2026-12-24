@@ -100,6 +100,7 @@ public class InitializerTests
     public void an_app_that_filters_in_its_own_initializer_loads_its_shapes_first(string first, string expected)
     {
         var app = TestApp.Of($$"""
+            [assembly: QueryKitType(typeof(Seed))]
             public class Seed { public int Id { get; set; } }
             static class Startup
             {
