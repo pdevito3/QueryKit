@@ -69,6 +69,10 @@ public static class Probe
 
     private static IEnumerable<string> Names(TypeShape shape) => shape.Members.Where(member => member.Exists).Select(member => member.Name).Distinct();
 
+    /// <summary>Prints the names that a sort and arithmetic refuse.</summary>
+    public static void Fields<T>()
+        => Print("fields of " + typeof(T).Name, () => string.Join(" ", QueryKitMetadata.Of<T>().Members.Where(member => member.IsField).Select(member => member.Name)));
+
     /// <summary>Prints whether the type of a member can be null.</summary>
     public static void AllowsNull<T>(string name) => Print($"{name} allows null", () => Find(QueryKitMetadata.Of<T>(), name).AllowsNull.ToString());
 

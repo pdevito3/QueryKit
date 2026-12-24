@@ -110,7 +110,7 @@ internal static class ShapeEmitter
         var inner = type.IsStruct ? "Inner" : "";
         var name = Literal(member.Name);
         var allowsNull = member.AllowsNull ? "true" : "false";
-        return member.Member switch
+        var create = member.Member switch
         {
             MemberKind.Value => $"new {(type.IsStruct ? "InnerMember" : "ValueMember")}<{type.Name}, {member.Type}, {member.Kind}, {getter}>({name}, {template})",
             MemberKind.Nullable => $"new {inner}NullableMember<{type.Name}, {member.Value}, {member.Kind}, {getter}>({name}, {template})",
@@ -118,6 +118,7 @@ internal static class ShapeEmitter
             MemberKind.Collection => $"new {inner}CollectionMember<{type.Name}, {member.Type}, {member.Item}, {getter}>({name}, {allowsNull}, {template})",
             _ => $"new {inner}ObjectMember<{type.Name}, {member.Type}, {getter}>({name}, {allowsNull}, {template})"
         };
+        return member.IsField ? create + " { IsField = true }" : create;
     }
 
     public static string Getter(MemberModel member) => "Get_" + member.Name;

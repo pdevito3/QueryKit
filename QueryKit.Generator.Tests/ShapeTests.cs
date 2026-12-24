@@ -316,12 +316,13 @@ public class ShapeTests
             Row[] rows = [new() { A = 1, Twice = "own" }];
             _ = rows.ApplyQueryKitFilter("A > 1");
             Probe.Members<Row>();
+            Probe.Fields<Row>();
             Probe.Filter(rows, "twice", "==", "own");
             Probe.Filter(rows, "class", "==", 0);
             """).Build();
 
         lines.Places.Should().Equal("QK004 App.cs(9): PrivateGet");
-        lines.Run().Should().Equal("members of Row -> B A Twice class InBase Field BaseField", "twice == own -> 1", "class == 0 -> 1");
+        lines.Run().Should().Equal("members of Row -> B A Twice class InBase Field BaseField", "fields of Row -> Field BaseField", "twice == own -> 1", "class == 0 -> 1");
     }
 
     [Fact]

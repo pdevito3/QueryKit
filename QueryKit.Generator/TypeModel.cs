@@ -65,6 +65,7 @@ namespace QueryKit.Generator
         string? Kind,
         string? Item,
         bool AllowsNull,
+        bool IsField,
         bool IsOptional);
 
     internal sealed record OperatorModel(string Expression, string Symbol, string Left, string Right, string Result);

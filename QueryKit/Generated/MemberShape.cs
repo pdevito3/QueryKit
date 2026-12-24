@@ -21,6 +21,9 @@ public abstract class MemberShape
     /// <summary>False when the member is declared as a type that cannot be null.</summary>
     public bool AllowsNull { get; }
 
+    /// <summary>True for a public field. A sort, an arithmetic expression, and one word on the right side read only properties.</summary>
+    public bool IsField { get; init; }
+
     /// <summary>The shape of the member's own type.</summary>
     public abstract TypeShape Shape { get; }
 
