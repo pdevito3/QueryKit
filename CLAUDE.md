@@ -14,7 +14,7 @@ QueryKit is a .NET library for parsing and applying filtering and sorting operat
   - `/Syntax/` - Turns the text into nodes (e.g., `Name == "John" && Age > 25`). It knows nothing about the filtered type
   - `/Binding/` - Resolves names, converts values, and applies the rules of the configuration
   - `/Trees/` - Builds the expression tree for an `IQueryable`
-  - `/Memory/` - Builds the steps that test rows of an `IEnumerable`
+  - `/Memory/` - Builds the steps that test rows of an `IEnumerable`, and compiles the filter of a large list
   - `/Generated/` - The public types that generated code calls. Consumers do not use them directly
   - `/Mappings/` - Property aliases, derived properties, and custom operations
   - `/Configuration/` - Configuration classes for customizing parsing behavior
