@@ -345,6 +345,28 @@ public class DiscoveryTests
     }
 
     [Fact]
+    public void a_package_that_was_built_with_an_older_version_of_the_interface()
+    {
+        BuiltApp Contracts(string version) => new TestApp("public interface IRepository<T> where T : class { int Count(); }")
+            { Name = "Contracts", Version = version, RunsGenerator = false }.Build();
+        var current = Contracts("2.0.0.0");
+        var package = new TestApp("""
+            public class Order { public int Id { get; set; } = 1; }
+            public class Orders(IRepository<Order> orders) { public int Count() => orders.Count(); }
+            """) { Name = "Package", RunsGenerator = false, References = [Contracts("1.0.0.0")] }.Build();
+        var infrastructure = new TestApp("""
+            public class Repository<T> : IRepository<T> where T : class, new() { public int Count() => new[] { new T() }.ApplyQueryKitFilter("Id == 1").Count(); }
+            """) { Name = "Infrastructure", References = [current] }.Build();
+        var app = (TestApp.Of("", """
+            var type = typeof(Orders).GetConstructors()[0].GetParameters()[0].ParameterType.GetGenericArguments();
+            Console.WriteLine(((Orders)Activator.CreateInstance(typeof(Orders), Activator.CreateInstance(typeof(Repository<>).MakeGenericType(type)))!).Count());
+            """) with { References = [current, infrastructure, package] }).Build();
+
+        app.Reports.Should().BeEmpty();
+        app.Run(current).Should().Equal("1");
+    }
+
+    [Fact]
     public void an_open_type_parameter_that_no_caller_closes_has_no_report()
     {
         var library = new TestApp("""public static class Ext { public static int Search<T>(IEnumerable<T> rows) where T : class => rows.ApplyQueryKitFilter("Id == 1").Count(); }""") { Name = "Lib" }.Build();
