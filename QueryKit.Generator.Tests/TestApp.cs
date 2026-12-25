@@ -59,7 +59,9 @@ internal sealed record TestApp(string Source)
                 Parse(usings + $"[assembly: System.Reflection.AssemblyVersion(\"{Version}\")]", "/app/Usings.cs"),
                 Parse(Source, File)
             ],
-            [.. Framework, .. References.Select(reference => reference.Reference.WithAliases(reference.Aliases))],
+            [.. Framework, .. References.SelectMany(reference => reference.Aliases.IsEmpty ? [reference.Reference]
+                // As MSBuild does it, each alias is a reference of its own, and "global" is a reference with no alias.
+                : reference.Aliases.Select(alias => reference.Reference.WithAliases(alias == "global" ? [] : [alias])))],
             new CSharpCompilationOptions(
                 isExecutable ? OutputKind.ConsoleApplication : OutputKind.DynamicallyLinkedLibrary,
                 nullableContextOptions: NullableContextOptions.Enable,

@@ -136,10 +136,10 @@ internal sealed class TypeNames(Compilation compilation)
             : compilation.GetTypesByMetadataName(MetadataName(type)).FirstOrDefault(other => !other.Is(type) && HidesName(other));
 
         // Generated code starts each name with global::
-        if (Aliases(type) is { IsEmpty: false } aliases && !aliases.Contains("global"))
+        if (!IsInGlobal(type))
         {
             return twin is null
-                ? new TypeProblem("in an assembly that has only an extern alias", $"Add the alias 'global' to the reference: Aliases=\"global,{string.Join(",", aliases)}\".")
+                ? new TypeProblem("in an assembly that has only an extern alias", $"Add the alias 'global' to the reference: Aliases=\"global,{string.Join(",", Aliases(type.ContainingAssembly))}\".")
                 : new TypeProblem("in an assembly that has only an extern alias, and another assembly has a type with this name", "Give one of the two another name.");
         }
 
@@ -148,10 +148,26 @@ internal sealed class TypeNames(Compilation compilation)
             : new TypeProblem("in more than one referenced assembly", "Give the reference to the other assembly an extern alias.");
     }
 
-    private ImmutableArray<string>? Aliases(INamedTypeSymbol type) => compilation.GetMetadataReference(type.ContainingAssembly)?.Properties.Aliases;
+    // MSBuild gives each alias a reference of its own, and the compiler gives back only one of them for an assembly.
+    private bool IsInGlobal(INamedTypeSymbol type)
+    {
+        var outer = type;
+        while (outer.ContainingType is { } container)
+        {
+            outer = container;
+        }
+
+        return compilation.GetCompilationNamespace(outer.ContainingNamespace)?.GetTypeMembers(outer.Name, outer.Arity).Any(other => other.Is(outer.OriginalDefinition)) == true;
+    }
+
+    private IEnumerable<string> Aliases(IAssemblySymbol assembly)
+        => compilation.GetMetadataReference(assembly) is not PortableExecutableReference known ? []
+            : compilation.References.OfType<PortableExecutableReference>()
+                .Where(reference => reference.GetMetadataId() == known.GetMetadataId() || (known.FilePath is { } path && reference.FilePath == path))
+                .SelectMany(reference => reference.Properties.Aliases).Distinct();
 
     private bool HidesName(INamedTypeSymbol other)
-        => compilation.IsSymbolAccessibleWithin(other, compilation.Assembly) && (Aliases(other) is not { IsEmpty: false } aliases || aliases.Contains("global"));
+        => compilation.IsSymbolAccessibleWithin(other, compilation.Assembly) && IsInGlobal(other);
 
     private static bool HasStaticAbstractMember(INamedTypeSymbol type)
     {
