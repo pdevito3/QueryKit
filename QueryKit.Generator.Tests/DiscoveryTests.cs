@@ -367,6 +367,27 @@ public class DiscoveryTests
     }
 
     [Fact]
+    public void two_libraries_with_one_method_name_behind_extern_aliases()
+    {
+        BuiltApp Library(string name) => new TestApp($$"""
+            [assembly: QueryKitType(typeof(Lib.{{name}}Own))]
+            namespace Lib;
+            public class {{name}}Own { public int Id { get; set; } = 1; }
+            public static class Ext { public static int Search<T>(IEnumerable<T> rows) where T : class => rows.ApplyQueryKitFilter("Id == 1").Count(); }
+            """) { Name = name }.Build() with { Aliases = [name] };
+        var app = TestApp.Of("""
+            extern alias One; extern alias Two;
+            public class Order { public int Id { get; set; } = 1; }
+            public class Item { public int Id { get; set; } = 1; }
+            """, """
+            Console.WriteLine(One::Lib.Ext.Search([new Order()]) + Two::Lib.Ext.Search([new Item()]));
+            Probe.Members(typeof(One::Lib.OneOwn));
+            """) with { References = [Library("One"), Library("Two")] };
+
+        app.Run().Should().Equal("2", "members of OneOwn -> Id");
+    }
+
+    [Fact]
     public void an_open_type_parameter_that_no_caller_closes_has_no_report()
     {
         var library = new TestApp("""public static class Ext { public static int Search<T>(IEnumerable<T> rows) where T : class => rows.ApplyQueryKitFilter("Id == 1").Count(); }""") { Name = "Lib" }.Build();

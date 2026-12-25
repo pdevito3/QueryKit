@@ -168,9 +168,12 @@ internal sealed class Carriers(Compilation compilation)
     /// <summary>The types that referenced assemblies filter for their callers, each with the assembly that filters it.</summary>
     public IEnumerable<(ITypeSymbol Pattern, IAssemblySymbol Filter)> Imported()
     {
+        // An id has no extern alias, so a search in the project itself does not find a library that has only aliases.
+        var named = !compilation.References.Any(HasOnlyAliases) ? compilation
+            : compilation.WithReferences(compilation.References.Select(reference => HasOnlyAliases(reference) ? reference.WithAliases([]) : reference));
         foreach (var assembly in compilation.SourceModule.ReferencedAssemblySymbols.Where(UsesQueryKit))
         {
-            foreach (var pattern in LacksGenerator(assembly) ? VisibleTypeParameters(assembly) : Ids(assembly).Select(Read).OfType<ITypeSymbol>())
+            foreach (var pattern in LacksGenerator(assembly) ? VisibleTypeParameters(assembly) : Ids(assembly).Select(id => Read(id, assembly, named)).OfType<ITypeSymbol>())
             {
                 yield return (pattern, assembly);
             }
@@ -198,16 +201,19 @@ internal sealed class Carriers(Compilation compilation)
                 .Where(method => method.MethodKind == MethodKind.Ordinary && method.IsVisibleOutside(hasFriends)).SelectMany(method => method.TypeParameters)));
     }
 
+    private static bool HasOnlyAliases(MetadataReference reference) => reference.Properties.Aliases is { IsEmpty: false } aliases && !aliases.Contains("global");
+
     // "M:Lib.Ext.Search``1(...)#0" is a type parameter. Without the "#0", the id names a type that can contain type parameters.
-    private ITypeSymbol? Read(string id)
+    private static ITypeSymbol? Read(string id, IAssemblySymbol assembly, Compilation named)
     {
         var end = id.LastIndexOf('#');
         if (end < 0 || !int.TryParse(id.Substring(end + 1), NumberStyles.None, CultureInfo.InvariantCulture, out var position))
         {
-            return id.Length == 0 ? null : DocumentationCommentId.GetFirstSymbolForReferenceId(id, compilation) as ITypeSymbol;
+            return id.Length == 0 ? null : DocumentationCommentId.GetSymbolsForReferenceId(id, named).OfType<ITypeSymbol>()
+                .FirstOrDefault(type => type.Variables().All(variable => variable.ContainingAssembly.Is(assembly)));
         }
 
-        var parameters = DocumentationCommentId.GetFirstSymbolForDeclarationId(id.Substring(0, end), compilation) switch
+        var parameters = DocumentationCommentId.GetSymbolsForDeclarationId(id.Substring(0, end), named).FirstOrDefault(symbol => symbol.ContainingAssembly.Is(assembly)) switch
         {
             IMethodSymbol method => method.TypeParameters,
             INamedTypeSymbol type => type.TypeParameters,
