@@ -153,15 +153,19 @@ internal ref struct FilterReader
 
     private bool IsAtPathOrParenthesis()
     {
-        var start = _lexer.Position;
         if (_lexer.IsAt('('))
         {
-            _lexer.RejectAt(start);
+            _lexer.RejectAt(_lexer.Position);
             return true;
         }
 
-        _lexer.TryTake('@');
-        _lexer.SkipWhiteSpace();
+        return IsAtPath();
+    }
+
+    // A path has a '.' here. One word can also be a value.
+    private bool IsAtPath()
+    {
+        var start = _lexer.Position;
         var isPath = _lexer.TryPath(out var path, out var isDotted) && isDotted;
         if (isPath)
         {
@@ -243,14 +247,14 @@ internal ref struct FilterReader
     // The value on the right of a comparison, with the whitespace around it
     private int ReadValue()
     {
-        var flags = _lexer.TryTake('@') ? NodeFlags.AtPrefix : NodeFlags.None;
+        var hasAt = _lexer.TryTake('@');
         _lexer.SkipWhiteSpace();
         int value;
-        if (_lexer.IsAt('['))
+        if (_lexer.IsAt('[') && !hasAt)
         {
             value = ReadList();
         }
-        else if (_lexer.TryValue(out var node))
+        else if (!(hasAt && IsAtPath()) && _lexer.TryValue(out var node))
         {
             value = _nodes.Add(node);
         }
@@ -259,7 +263,7 @@ internal ref struct FilterReader
             throw Error();
         }
 
-        _nodes[value].Flags = flags;
+        _nodes[value].Flags = hasAt ? NodeFlags.AtPrefix : NodeFlags.None;
         _lexer.SkipWhiteSpace();
         return value;
     }

@@ -13,8 +13,8 @@ public class CollectionItemRulesTests : TestBase
     private static readonly Shelf[] Rows =
     [
         new() { Id = 1, Other = "x", Ref = One, Key = One, Tags = ["x", null], Keys = [One, null], Books = [new() { Id = One, Title = null }, new() { Id = new("aaaaaaaa-0000-0000-0000-000000000003"), Title = "x", Key = Two, Pages = [new() { Id = Two, Notes = [new() { Text = "n" }] }] }] },
-        new() { Id = 2, Other = "Y", Ref = Two, Tags = ["Y"], Keys = [Two], Books = [new() { Id = Two, Title = "Y" }] },
-        new() { Id = 3, Other = "x", Tags = [null], Keys = [null], Books = [new() { Id = new("cccccccc-0000-0000-0000-000000000004"), Title = null }] },
+        new() { Id = 2, Other = "Y", Nick = "y", Flags = [true], Ref = Two, Tags = ["Y"], Keys = [Two], Books = [new() { Id = Two, Title = "Y" }] },
+        new() { Id = 3, Other = "x", Flags = [false, true], Tags = [null], Keys = [null], Books = [new() { Id = new("cccccccc-0000-0000-0000-000000000004"), Title = null }] },
         new() { Id = 4, Other = "x" },
     ];
 
@@ -45,6 +45,55 @@ public class CollectionItemRulesTests : TestBase
         (await shelves.Matches($"Tags {clause}")).Should().Equal(expected);
         (await shelves.Matches($"Books.Title {clause}")).Should().Equal(expected);
     }
+
+    [Theory]
+    [InlineData("==* Nick", 2)]
+    [InlineData("!=* Nick", 1, 3)]
+    [InlineData("%==* Nick", 2, 4)]
+    [InlineData("%!=* Nick", 1, 3, 4)]
+    [InlineData("^$* Nick", 2)]
+    [InlineData("!^$* Nick", 1, 3, 4)]
+    [InlineData("%^$* Nick", 2, 4)]
+    [InlineData("@=* Nick", 2)]
+    [InlineData("== Nick", 1, 3)]
+    public async Task a_null_text_does_not_equal_a_null_property_when_case_does_not_matter(string clause, params int[] expected)
+    {
+        await using var shelves = await ShelfContext.Create();
+
+        (await shelves.Matches($"Tags {clause}")).Should().Equal(expected);
+        (await shelves.Matches($"Books.Title {clause}")).Should().Equal(expected);
+    }
+
+    [Theory]
+    [InlineData("same ^^ [true, false]", 1, 2, 3, 4)]
+    [InlineData("same !^^ [true, false]")]
+    [InlineData("same ^^ [true]", 3, 4)]
+    [InlineData("same !^^ [true]", 1, 2)]
+    [InlineData("late ^^ [true, false]", 1, 2, 3, 4)]
+    [InlineData("late !^^ [false]", 2, 3, 4)]
+    [InlineData("late ^^ Flags", 2, 3)]
+    [InlineData("late !^^ Flags", 1, 4)]
+    [InlineData("maybe ^^ [true, null]", 2, 3, 4)]
+    [InlineData("maybe !^^ [true]", 1, 2)]
+    [InlineData("checks ^^ [true, false]", 1, 2, 3)]
+    [InlineData("checks !^^ [true, false]", 4)]
+    [InlineData("checks %^^ [false]", 3, 4)]
+    public async Task a_computed_bool_is_in_a_list(string filter, params int[] expected)
+    {
+        await using var shelves = await ShelfContext.Create();
+
+        (await shelves.Matches(filter, WithComputedBools(asParameters: false))).Should().Equal(expected);
+        (await shelves.Matches(filter, WithComputedBools(asParameters: true))).Should().Equal(expected);
+    }
+
+    private static QueryKitConfiguration WithComputedBools(bool asParameters) => new(settings =>
+    {
+        settings.ParameterizeFilterValues = asParameters;
+        settings.DerivedProperty<Shelf>(x => (x.Other == "x") == (x.Id > 1)).HasQueryName("same");
+        settings.DerivedProperty<Shelf>(x => x.Id > 1).HasQueryName("late");
+        settings.DerivedProperty<Shelf>(x => (x.Nick != null ? (bool?)null : x.Id > 1)!).HasQueryName("maybe");
+        settings.DerivedProperty<Shelf>(x => x.Books.Select(b => (b.Title == null) == (b.Id == One))).HasQueryName("checks");
+    });
 
     [Theory]
     [InlineData("""Books.Id == "AAAAAAAA-0000-0000-0000-000000000001" """, 1)]
@@ -180,10 +229,12 @@ public class CollectionItemRulesTests : TestBase
     {
         public int Id { get; set; }
         public string? Other { get; set; }
+        public string? Nick { get; set; }
         public Guid Ref { get; set; }
         public Guid? Key { get; set; }
         public List<string?> Tags { get; set; } = [];
         public List<Guid?> Keys { get; set; } = [];
+        public List<bool> Flags { get; set; } = [];
         public List<Book> Books { get; set; } = [];
     }
 

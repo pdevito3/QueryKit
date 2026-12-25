@@ -9,6 +9,55 @@ internal static class NumberTypes
     /// <summary>For arithmetic, and for a comparison of two properties. An int and a uint give the left type. Null when a type is not a number.</summary>
     public static Type? ForArithmetic(Type left, Type right) => Wider(left, right, ArithmeticRank);
 
+    /// <summary>
+    /// For arithmetic in memory. A negative number does not fit in an unsigned type, so the type is the one of the column in a database.
+    /// The tree for a database keeps <see cref="ForArithmetic"/>, because another type adds a cast to its SQL.
+    /// </summary>
+    public static Type? ForArithmeticInMemory(Type left, Type right)
+    {
+        var type = ForArithmetic(left, right);
+        var other = type == left ? right : left;
+        return type is null or { IsEnum: true } ? type : Type.GetTypeCode(type) switch
+        {
+            TypeCode.UInt16 => typeof(int),
+            TypeCode.Int16 when other == typeof(ushort) => typeof(int),
+            TypeCode.UInt32 => typeof(long),
+            TypeCode.Int32 when other == typeof(uint) => typeof(long),
+            TypeCode.UInt64 => typeof(decimal),
+            _ => type
+        };
+    }
+
+    /// <summary>For a comparison of two properties in memory. The type holds each value of both sides.</summary>
+    public static Type? ForComparisonInMemory(Type left, Type right) => (Type.GetTypeCode(left), Type.GetTypeCode(right)) switch
+    {
+        _ when left == right => left,
+        _ when left.IsEnum || right.IsEnum => null,
+        (TypeCode.SByte, TypeCode.Byte) or (TypeCode.Byte, TypeCode.SByte) => typeof(short),
+        (TypeCode.Int64, TypeCode.UInt64) => typeof(decimal),
+        _ => ForArithmeticInMemory(left, right)
+    };
+
+    /// <summary>
+    /// The type of a negative number in the tree of <paramref name="terms"/>. A tree converts an int to the type of an unsigned member,
+    /// and -1 is then 4294967295. Null when no member is unsigned, so the number stays an int.
+    /// </summary>
+    public static Type? ForNegative(List<BoundTerm> terms)
+    {
+        Type? type = null;
+        foreach (var term in terms)
+        {
+            type = term.Path is not { } path ? type : Type.GetTypeCode(path.Type.Shape.NotNull.Type) switch
+            {
+                TypeCode.UInt64 => typeof(decimal),
+                TypeCode.UInt16 or TypeCode.UInt32 => type ?? typeof(long),
+                _ => type
+            };
+        }
+
+        return type;
+    }
+
     private static Type? Wider(Type left, Type right, Func<Type, int> order)
     {
         if (left == right)

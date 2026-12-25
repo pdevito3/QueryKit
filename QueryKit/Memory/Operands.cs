@@ -101,6 +101,19 @@ internal sealed class ObjectOperand<T>(Operand<T> inner) : Operand<object>(typeo
     }
 }
 
+/// <summary>Reads a collection that is a struct, because the operand of each collection gives an object.</summary>
+internal sealed class UnboxedOperand<TStruct>(Operand<object> inner) : Operand<TStruct>(typeof(TStruct))
+{
+    public static Operand<TStruct> Of(Operand owner) => owner as Operand<TStruct> ?? new UnboxedOperand<TStruct>((Operand<object>)owner);
+
+    public override bool TryRead(object? row, [MaybeNullWhen(false)] out TStruct value)
+    {
+        var hasValue = inner.TryRead(row, out var boxed);
+        value = hasValue ? (TStruct)boxed! : default;
+        return hasValue;
+    }
+}
+
 // The member of a null owner is null, so the operand can be null when the type of the member does not allow it.
 
 internal sealed class ValueMemberOperand<V, TGet>(Operand<object> owner) : Operand<V>(typeof(V))

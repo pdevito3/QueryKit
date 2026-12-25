@@ -1,6 +1,7 @@
 namespace QueryKit.Trees;
 
 using System.Collections;
+using System.Globalization;
 using System.Linq.Expressions;
 using Binding;
 using Configuration;
@@ -35,6 +36,7 @@ internal readonly struct TreeBuilder(ParameterExpression row, bool useParameters
     public Expression CompareArithmetic(ComparisonOperator op, List<BoundTerm> terms, Type? dbContextType)
     {
         var results = new Stack<Expression>();
+        var negative = NumberTypes.ForNegative(terms);
         foreach (var term in terms)
         {
             if (term.Path is { } path)
@@ -43,7 +45,8 @@ internal readonly struct TreeBuilder(ParameterExpression row, bool useParameters
             }
             else if (term.Number is { } number)
             {
-                results.Push(QueryKitMetadata.Of(number.GetType()).ToExpression(number, useParameters));
+                var value = number is int and < 0 && negative is not null ? Convert.ChangeType(number, negative, CultureInfo.InvariantCulture) : number;
+                results.Push(QueryKitMetadata.Of(value.GetType()).ToExpression(value, useParameters));
             }
             else
             {

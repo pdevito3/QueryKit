@@ -390,7 +390,7 @@ The analyzer cannot see everything. These cases have no report. The filter throw
 
 - A type that only `MakeGenericMethod` or `MakeGenericType` picks (break 15).
 - A path that goes two members into a .NET type (break 19), or into a member that `System.Type` gets from a reflection type, such as `Handler.Name` (break 33).
-- A type that only a method body of a project without QueryKit gives to `IRepository<T>`, when another use of `IRepository<T>` is in sight (break 60).
+- A type that only a method body of a project without QueryKit gives to `IRepository<T>`, when another use of `IRepository<T>` is in sight (break 52).
 - A derived property whose lambda run-time code builds, or comes from a loop over a list of another assembly, when the project has another lambda with the same row type.
 - A lambda that a generic method of the project passes on to `DerivedProperty`, when the analyzer cannot find the lambda.
 
@@ -497,9 +497,10 @@ One scan classifies every parenthesis nested inside, so the cost stays linear. T
 - An operator alias needs whitespace or the end of the text after it. The default operator texts stay valid beside aliases. When two operators have the same alias, the operator with the lower `Value` wins.
 - `*` after an operator ignores case, and `%` before it means "all".
 - `"..."` has no escapes. A raw string has three or more quotes and loses one space at each end when both ends have one.
-- `@` before a value stays part of the value.
+- `@` before a value stays part of the value. `@` before a list or before a path with a `.` is an error, as in v1.
 - Only the exact word `null` is null, also as an item of a list. `nullable` and `new` are bare words, as any other word.
 - Whitespace can stand at each side of a list item, also after `[` and before `]`.
+- Arithmetic has no path through a collection. `(Age + 1) == Kids.Age` throws `ParsingException`, also with `AllowUnknownProperties`, because `Kids.Age` is known.
 - Arithmetic needs parentheses. `*`, `/`, and `%` bind tighter than `+` and `-`.
 - A property list joins with "or" for a positive operator and with "and" for a negative one. Its right side is always a value, never a property.
 - Quotes mean a value. Beside arithmetic, `"Rating"` is a text and never the property `Rating`. A quoted number is still a number.
@@ -564,7 +565,9 @@ EF Core keys its query cache on the tree. A different shape gives different SQL 
 | `Tags @= "a"` | `x.Tags.Any(z => (z != null) AndAlso z.Contains("a"))`, and `Not(...)` around `Any` for `!@=` |
 | Guid with a text operator | `x.Id.ToString().Contains("a")` |
 | Guids in a collection | `x.Kids.Select(y => y.Id).Any(z => z == ...)`. Only a text operator adds `ToString()` |
+| `Tags !^^ Author.Tags` | `(x.Tags == null) OrElse ((x.Author.Tags == null) OrElse Not(x.Tags.Any(z => x.Author.Tags.Contains(z))))` |
 | `Age ^^ [1, 2]` | `Constant(InListValues<int>).Contains(x.Age)` |
+| `adult ^^ [true, false]`, with the derived property `x.Age > 17` | `((x.Age > 17) == True) OrElse ((x.Age > 17) == False)` |
 | `HasConversion<string>` | `x.Email == new Email("a")` |
 | `^^` and SoundsLike, custom operations, property lists | As v1, checked by the recorded corpus (section 8) |
 | An ignored clause | `True == True` |
@@ -668,7 +671,11 @@ v1 threw for a null on the path and for a null collection (break 51), and for a 
 
 **The tree still throws.** A database needs the short tree, so `ParseFilter` and an `IQueryable` have no check for a null on the path. A list with `AsQueryable()` runs that tree, so a null on the path throws there.
 
-**Where memory and PostgreSQL differ.** EF Core reads the text of a `Guid` as `COALESCE(key::text, '')`. A null `Guid` on a path is then an empty text, so `Author.Key @= ""` matches a row with no author, and `Author.Key @= Editor.Key` matches when `Editor` is null. In memory, a null text does not contain any text. `Books == null` is false for each row in SQL, because a table has no null collection of entities. In memory, it finds a null list.
+**Where memory and PostgreSQL differ.** EF Core reads the text of a `Guid` as `COALESCE(key::text, '')`. A null `Guid` on a path is then an empty text, so `Author.Key @= ""` matches a row with no author, and `Author.Key @= Editor.Key` matches when `Editor` is null. In memory, a null text does not contain any text. `Books == null` is false for each row in SQL, because a table has no null collection of entities. In memory, it finds a null list. Npgsql compares two arrays with `&&` or `<@`, and these never match a null item. So a null item in both `Tags` and `Author.Tags` is a match in memory and not in PostgreSQL. A tree that finds it would read each item of both arrays, and an index on the array would not help.
+
+**Two arrays in a tree.** `&&` and `<@` give null for a null array, and a list in a parameter is an array too. So the tree of `!^^`, `%^^`, and `%!^^` on a member checks for null first: `x.Tags == null OrElse Not(x.Tags.Any(...))`. EF Core removes the check for a column that cannot be null. A list in constants needs no check, because its SQL reads each item.
+
+**Unsigned numbers.** C# has no operator for an `int` and a `uint`, and v1 converted the negative number, so -1 became 4294967295. In memory, `NumberTypes` now picks a type that holds both sides, and unsigned arithmetic uses the type of the column in PostgreSQL: `int`, `long`, or `decimal` for a `ulong`. So a `ulong` divided by a number can have a fraction, as `numeric` has. The tree keeps the types of v1, because another type adds a cast to the SQL of a plain column. A list with `AsQueryable()` runs that tree, so it keeps the fault of v1. Only a negative number in the text of the filter changes the tree: it is a `long` or a `decimal` when the arithmetic has an unsigned member. In v1, the SQL of `(UInt + -1) > 0` had 4294967295. A signed and an unsigned column of one size compare with a cast to the signed type, as in v1, so PostgreSQL throws for a value above that type, and memory gives the row.
 
 v2 also keeps the exceptions that v1 throws while rows are read: `OverflowException` and `DivideByZeroException` from arithmetic, `InvalidOperationException` from a sort on a type that has no order, and anything that a user's own lambda throws.
 
@@ -731,7 +738,7 @@ The table shows the time divided by v1's time for parse, filter, and `ToList`, a
 
 **Which clauses compile.** `CompiledBuilder` binds each clause as a step first. The step decides whether the comparison is valid, so a wrong filter throws the same exception on both paths. For example, `Expression.MakeBinary` throws an `AmbiguousMatchException` for a `BigInteger` and a `byte`, and the step throws a `ParsingException`. The clause then also becomes a tree when compiled code is faster: a comparison of a member with a value or with a member, arithmetic, and a count. Every other clause stays a step, and the compiled code calls it. The steps are faster than compiled code for text without case, lists, and items of a collection, and they allocate nothing for each row. A filter that has only such clauses does not compile.
 
-**A null on the path in compiled code.** The tree of a clause reads a path as EF Core needs it, so it throws for a null. The compiled code first reads each object on the path into a local variable. When one is null, it calls the step of the clause, and the step has the null rules. A clause with a path of one member has no such check.
+**A null on the path in compiled code.** The tree for a database throws for a null on a path, so compiled code has its own trees in `ClauseTrees`. Such a tree puts each object on the path in a local variable. For a null, the value of the path is null, and C# then gives the null rules of section 6.2. The tree reads each member one time, as the steps do, because a getter can calculate its value or give another object at each read. A clause on a type with operators of the app stays a step: such an operator can take a class and a struct, and C# does not lift that. `CompiledFilterTests` compares the two paths on generated filters.
 
 **When it compiles.** `ApplyQueryKitFilter` compiles at the call, as v1 did. LINQ's own iterator then runs the test, with its fast loops for a list and an array, and an app that reads the result two times pays once. To compile at the first row, QueryKit needs its own iterator or one more call for each row. The cost is that `First()` on a large list also pays for `Compile()`: 0.02 to 0.7 ms, which is less than v1 paid on a list of any size.
 
@@ -840,7 +847,7 @@ QueryKit/
   Trees/           TreeBuilder.cs  ComparisonTrees.cs  BinaryTrees.cs  TextTrees.cs  ListTrees.cs
                    ValueTrees.cs  PathTrees.cs  SortTrees.cs  OperatorTemplates.cs  CallTemplates.cs
                    ConversionTemplates.cs  FilterValue.cs  InListValues.cs
-  Memory/          RowFilter.cs  CompiledBuilder.cs  StepBuilder.cs  StepRange.cs  ComparisonSteps.cs  ValueSteps.cs  TextSteps.cs  TextTests.cs
+  Memory/          RowFilter.cs  CompiledBuilder.cs  ClauseTrees.cs  StepBuilder.cs  StepRange.cs  ComparisonSteps.cs  ValueSteps.cs  TextSteps.cs  TextTests.cs
                    Paths.cs  PathSteps.cs  CollectionSteps.cs  PairSteps.cs  Operands.cs  Arithmetic.cs
                    OperatorCalls.cs  UserSteps.cs  TypeSteps.cs  SortKeys.cs  StackGuard.cs
   Generated/       QueryKitMetadata.cs  TypeShape.cs  MemberShape.cs  Members.cs  Getters.cs  ValueKinds.cs
@@ -854,7 +861,7 @@ QueryKit.PackageTests/    builds the package and the consumer apps
 QueryKit.Benchmarks/
 ```
 
-`Syntax` depends on nothing in QueryKit except configuration and exceptions. `Binding` depends on `Syntax` and `Generated`. `Trees` and `Memory` depend on `Binding`. `CompiledBuilder` is the only type of `Memory` that uses `Trees`, and `Trees` never uses `Memory`. The `GetExpression` methods in `Operators` call `Trees`.
+`Syntax` depends on nothing in QueryKit except configuration and exceptions. `Binding` depends on `Syntax` and `Generated`. `Trees` and `Memory` depend on `Binding`. `CompiledBuilder` and `ClauseTrees` are the only types of `Memory` that use `Trees`, and `Trees` never uses `Memory`. The `GetExpression` methods in `Operators` call `Trees`.
 
 `MemberPath.cs` reads the path from a mapping lambda such as `x => x.Address.City`. It reads `MemberExpression.Member.Name`, which is a `System.Reflection` type. `ParsingException.cs` reads `Type.Name` for its message. `QueryKit/.editorconfig` turns the reflection ban off for only these two files and for the files that the SDK writes in `obj`.
 
@@ -943,12 +950,12 @@ SQL text:
 
 Types that the build of this project cannot see, each with a build warning:
 
-60. A type that a filter gets only through a generic interface or base type of another project, when only a method body of a project without QueryKit names it, needs `QueryKitType` (QK013).
-61. A member whose type is in an assembly that the project does not reference does not resolve, and neither do the members of such a base type. `HasConversion<string>` does not build a type when another constructor names such a type (QK011, QK002).
-62. A member whose type has the same full name in two referenced assemblies does not resolve, when the project can access both types (QK011).
-63. A derived property whose lambda is in another assembly needs `QueryKitType` for the type that the lambda returns, unless a filter reaches the type in another way (QK012).
-64. A library that uses QueryKit and was built without the generator needs a new build, or `QueryKitType` for the types that it filters (QK014).
-65. A public generic method of a library cannot filter an anonymous type for its callers (QK008).
+52. A type that a filter gets only through a generic interface or base type of another project, when only a method body of a project without QueryKit names it, needs `QueryKitType` (QK013).
+53. A member whose type is in an assembly that the project does not reference does not resolve, and neither do the members of such a base type. `HasConversion<string>` does not build a type when another constructor names such a type (QK011, QK002).
+54. A member whose type has the same full name in two referenced assemblies does not resolve, when the project can access both types (QK011).
+55. A derived property whose lambda is in another assembly needs `QueryKitType` for the type that the lambda returns, unless a filter reaches the type in another way (QK012).
+56. A library that uses QueryKit and was built without the generator needs a new build, or `QueryKitType` for the types that it filters (QK014).
+57. A public generic method of a library cannot filter an anonymous type for its callers (QK008).
 
 Types that generated code cannot serve:
 
@@ -967,14 +974,17 @@ Rules that copied an odd behavior of v1, and now follow one plain rule:
 41. A quoted text beside arithmetic is a value. `(Age + 1) > "Rating"` throws `ParsingException`. v1 compared with the property `Rating`. A quoted name that is not a property throws the same exception, also where unknown names are ignored. A quoted number is still a number.
 42. A `Guid` in a collection compares as a `Guid`, at any depth and in a list. v1 compared its text. A `Guid` in upper case or with braces now matches. A text that is not a `Guid`, `null` for a `Guid` that cannot be null, and a comparison with a text property throw `ParsingException`. A comparison with a `Guid` property, as in `Kids.Id == Ref`, works. v1 threw. The text operators read the text of the `Guid`, now also for a collection of `Guid` values, where v1 threw. The SQL of the other operators has no `::text`.
 43. The value and the `null` for a `Guid?` have the type of the property. `ParentId > null` is false and `ParentId ==* null` finds the empty ones. v1 threw. The tree of `ParentId == "..."` loses a `Convert`, and the SQL is the same.
-44. A null text in a collection follows the rule of a null text of a member. It does not contain a text, and a negative operator is true for it. v1 threw `NullReferenceException` for rows in memory. The tree gains `z != null`. The SQL can gain `IS NOT NULL`, and the rows are the same.
+44. A null text in a collection follows the rule of a null text of a member. It does not contain a text, and a negative operator is true for it. v1 threw `NullReferenceException` for rows in memory. The tree gains `z != null`, and the SQL can gain `IS NOT NULL`. The rows change in a database only for `==*`, `!=*`, and the `^$*` forms against a property that is null: `Books.Nick ==* Nick` no longer matches a null item with a null property. EF Core matched the two nulls in v1. Memory and `Nick ==* Author.Nick` give the same rows as this tree.
 45. An operator alias ignores case by the invariant culture, and v1 used the current one. When two operators have the same alias, the one with the lower `Value` wins. In v1, `!^^` won over the counting operators, `^$`, and `!^$`.
 46. In a sort, the word after `-Age` must be `asc` or `desc`. v1 ignored any word. The order stays descending with both. In `- Age`, the word `Age` is a direction, so it throws. v1 read it as an empty name and threw another exception type.
 47. Each `SelectMany` in a path has the type `IEnumerable<V>`. v1 used the type of the collection, and EF Core threw `ArgumentException` for a path through three collections.
-48. A bare word beside a `Guid` is the name of a property, as beside any other type. `Id == ParentId` compares two properties. v1 read the name as a value and threw. A property with a type that does not fit still throws `ParsingException`, with another message.
+48. A bare word beside a `Guid` is the name of a property, as beside any other type. `Id == ParentId` compares two properties. v1 read the name as a value and threw. With a text operator, v1 did not throw: `Id @= ParentId` looked for the text `ParentId` in the `Guid`. Now it looks for the text of the property `ParentId`. A property with a type that does not fit still throws `ParsingException`, with another message.
 49. An unquoted `null` in a list is a null, as it is outside a list. `Rating ^^ [5, null]` finds the empty ones, and `!^^` leaves them out. In v1 it was the text `null`: wrong rows for a text, and an exception for the other types. A type that cannot be null still throws `ParsingException`. The text `"null"` in quotes is a text.
 50. An item of a collection compares with a property that differs only in null, such as an `int` with an `int?`. `Kids.Age == Rating` works in both directions. v1 threw `ParsingException`. Two different number types still throw.
 51. For rows in memory, a null on the path is a null value, and a null collection has no items. The filter gives the rows of a database (section 6.2). v1 threw `NullReferenceException`, `ArgumentNullException`, or `InvalidOperationException`. A relation that the app did not load is null too, so the filter no longer throws for it. The tree and the SQL are the same.
+58. A signed number compares with an unsigned one by its value, and unsigned arithmetic can give a negative number. In v1, -1 beside a `uint` was 4294967295, so rows in memory were wrong. The same is true in SQL for a negative number in the text of the filter beside an unsigned member.
+59. In a database, a null array has no items when it is compared with another array: `Tags !^^ Author.Tags` and `Tags %^^ Author.Tags` match a row with a null `Tags`. The same is true for a list in a parameter, such as `Tags !^^ ["a"]`. In v1, the SQL gave null for the row, so the filter did not find it. Section 6.2 has the tree.
+60. A computed `bool` works with the in operators in a database. EF Core writes no parentheses around a test before `IN` or `= ANY`, so the SQL threw or gave wrong rows. v1 refused such a filter for a derived `bool`, and gave wrong rows for a derived collection, such as `x.Kids.Select(y => y.Active == (y.Age > 1))`. The tree now compares the `bool` with each value of the list.
 
 Configuration:
 

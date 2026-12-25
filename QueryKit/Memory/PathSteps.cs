@@ -46,6 +46,12 @@ internal sealed class InnerObjectStep<TOwner, TGet>(Step next, bool? ofNull) : I
     }
 }
 
+/// <summary>Gives a collection that is a struct to the step of a collection.</summary>
+internal sealed class BoxedStep<V>(Step next) : InnerStep<V> where V : struct
+{
+    public override bool Is(in V value) => next.Test(value);
+}
+
 /// <summary>The row is the value.</summary>
 internal readonly struct Itself : IObjectGet
 {

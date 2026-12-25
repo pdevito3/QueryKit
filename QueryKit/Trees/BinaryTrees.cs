@@ -62,10 +62,11 @@ internal static class BinaryTrees
         }
     }
 
-    private static (Expression Left, Expression Right) WithOneType(Expression left, Expression right, Func<Type, Type, Type?> wider)
+    /// <summary>Converts two numbers to the type that <paramref name="wider"/> picks.</summary>
+    public static (Expression Left, Expression Right) WithOneType(Expression left, Expression right, Func<Type, Type, Type?> wider)
     {
         var (leftType, rightType) = (NotNullable(left.Type), NotNullable(right.Type));
-        if (left.Type == right.Type || wider(leftType, rightType) is not { } type)
+        if (wider(leftType, rightType) is not { } type || left.Type == right.Type && type == leftType)
         {
             return (left, right);
         }

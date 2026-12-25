@@ -33,6 +33,8 @@ This version has breaking changes. Read the [migration guide](migration.md) befo
 - Quotes beside arithmetic mean a text. `(Price + 1) > "Stock"` throws a `ParsingException`.
 - In a sort, only `asc` or `desc` can stand after `-Price`. Another word throws a `QueryKitParsingException`.
 - For rows in memory, a null on the path of a filter does not throw. `Author.Name == "salt"` skips a row with no author, and `Author.Name != "salt"` finds it, as in a database. A null collection has no items. **A relation that your app did not load no longer shows as an error**, so make sure that you load it. A list with `AsQueryable()` still throws.
+- In a database, a null item of a collection does not match a null property when the filter ignores case. `Parts.Name ==* Title` no longer finds a row with no title because one of its parts has no name.
+- An unquoted name beside a `Guid` is a property, also with a text operator. `Id @= ParentId` looks for the text of the property `ParentId`. Write `"ParentId"` to look for that text.
 - An unquoted `null` in a list means null. `Title ^^ [null, "salt"]` finds the rows with no title. Write `"null"` to find the text.
 - An operator alias ignores case in the same way in each culture.
 - `ComparisonOperator`, `LogicalOperator`, and `ArithmeticOperator` are sealed, and they do not inherit from `SmartEnum`.
@@ -47,6 +49,8 @@ This version has breaking changes. Read the [migration guide](migration.md) befo
 ## Fixed
 
 - You can compare a derived property that returns a number or a date.
+- You can use the in operators, such as `^^`, with a derived property that returns a `bool`.
+- The count operators, such as `#>`, work on a collection that is a struct, such as an `ImmutableArray<string>`.
 - A derived property can contain an inner lambda that has its own parameter.
 - A path through two collections to a collection of values works, such as `Kids.Kids.Tags`.
 - A path through three collections works in EF Core.
@@ -57,6 +61,8 @@ This version has breaking changes. Read the [migration guide](migration.md) befo
 - Two `Guid` properties compare, such as `Id == ParentId`.
 - An item of a collection compares with a property that differs only in null, such as an `int` with an `int?`.
 - A null text in a collection does not stop a filter of rows in memory. It does not contain any text.
+- A negative number compares correctly with a `uint` or another unsigned number for rows in memory, and unsigned arithmetic can give a negative number. In a database, `(Stock + -1) > 0` works for a `uint`.
+- In a database, a null array has no items when a filter compares it with another array. `Tags !^^ Author.Tags` finds a row with a null `Tags`.
 - A filter or a sort that reads the items of a type that is a collection of itself, such as a `JObject`, throws a `QueryKitParsingException`. In 1.18.0 it did not end.
 - The texts that you set in `SoundsLikeOperator` and `DoesNotSoundLikeOperator` work.
 - A filter or a sort that is too deep or too long for the stack in QueryKit's own code throws a `ParsingException`. If a thread with a smaller stack reads rows in memory, it throws an `InsufficientExecutionStackException`. Both stopped the process before.

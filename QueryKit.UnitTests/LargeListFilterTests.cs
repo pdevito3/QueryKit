@@ -92,6 +92,33 @@ public class LargeListFilterTests
         static bool Join(bool and, bool left, Func<bool> right) => and ? left && right() : left || right();
     }
 
+    // A getter can calculate its value or load it, and it can give another object at each read
+    [Theory]
+    [InlineData("""Home.City == "c1" """, 2)]
+    [InlineData("""Home.City != "c1" """, 2)]
+    [InlineData("""Home.City @= "c" """, 2)]
+    [InlineData("""Home.City !@= "c" """, 2)]
+    [InlineData("Home.City _= Label", 3)]
+    [InlineData("Home.Floor > 1", 1)]
+    [InlineData("Home.Floor.Value > 1", 1)]
+    [InlineData("Home.Floor.HasValue == true", 1)]
+    [InlineData("Home.Tags #> 0", 2)]
+    [InlineData("Home.Next.Floor != 1", 1)]
+    [InlineData("Home.Floor == Home.Next.Floor", 2)]
+    [InlineData("(Home.Floor + Home.Next.Floor) > 1", 2)]
+    [InlineData("Tags #> 0", 1)]
+    public void compiled_code_reads_each_property_on_a_path_one_time(string filter, int reads)
+    {
+        foreach (var compile in (bool[])[false, true])
+        {
+            Counted[] rows = [new(new Home { City = "c1", Floor = 2, Tags = ["a"], Next = new Home { Floor = 1 } }), new(new Home()), new(null)];
+            _ = (compile ? rows.Where(RowFilter.Create<Counted>(filter, null, compile)) : rows.ApplyQueryKitFilter(filter)).Count();
+
+            rows[0].Reads.Should().Be(reads);
+            rows.Should().OnlyContain(row => row.Reads > 0 && row.Reads <= reads);
+        }
+    }
+
     [Fact]
     public void a_filter_reads_no_row_before_the_result_is_read()
     {
@@ -261,6 +288,30 @@ public class LargeListFilterTests
 
     public class Home
     {
-        public string City { get; set; } = "";
+        private string? _city = "";
+        private List<string>? _tags;
+
+        internal Action Read { get; set; } = () => { };
+        public string? City { get { Read(); return _city; } set => _city = value; }
+        public int? Floor { get; set; }
+        public List<string>? Tags { get { Read(); return _tags; } set => _tags = value; }
+        public Home? Next { get; set; }
+    }
+
+    public class Counted(Home? home)
+    {
+        internal int Reads { get; private set; }
+        public string Label { get { Reads++; return "c"; } }
+        public List<string> Tags { get { Reads++; return ["a"]; } }
+
+        public Home? Home
+        {
+            get
+            {
+                Reads++;
+                home?.Read = () => Reads++;
+                return home;
+            }
+        }
     }
 }

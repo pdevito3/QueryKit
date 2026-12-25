@@ -107,6 +107,20 @@ internal static class Scopes
         }),
         new Words("and", "or") { Operators = new() { ["eq"] = "==", ["not eq"] = "!=", ["eq all"] = "!^^" } });
 
+    // Two properties have the query name "a", and one query name ends with the word of an operator
+    private static readonly Language NamesAndAliases = new(
+        new QueryKitConfiguration(c =>
+        {
+            c.Property<Row>(x => x.a).HasQueryName("a");
+            c.Property<Row>(x => x.b).HasQueryName("a");
+            c.Property<Row>(x => x.c).HasQueryName("a eq");
+            c.Property<Row>(x => x.d).HasQueryName("(a and a)");
+            c.AndOperator = "and";
+            c.EqualsOperator = "eq";
+            c.MaxNestingDepth = int.MaxValue;
+        }),
+        new Words("and", QueryNames: ["a", "a", "a eq", "(a and a)"]) { Operators = new() { ["eq"] = "==" } });
+
     private static readonly Language MinusCompares = new(
         new QueryKitConfiguration(c => (c.EqualsOperator, c.MaxNestingDepth) = ("-", int.MaxValue)),
         new Words { Operators = new() { ["-"] = "==" } });
@@ -138,10 +152,10 @@ internal static class Scopes
         new Sequences("signs", Default, 12, ["(a?a)==1"], ["+", "-", "*", "/", "%", " ", "1", ".", "a"], 5) { Expected = (66_430, 5_328) },
 
         // Each kind of value after a name. "n" makes a word that starts or ends with null, "&&a==1" is a clause after the value.
-        new Sequences("values", Default, 12, ["a==?"], ["a", ".", "1", "-", "\"", "null", "n", "[", "]", ",", "@", " ", "&&a==1"], 6) { Expected = (5_229_043, 58_090) },
+        new Sequences("values", Default, 12, ["a==?"], ["a", ".", "1", "-", "\"", "null", "n", "[", "]", ",", "@", " ", "&&a==1"], 6) { Expected = (5_229_043, 56_805) },
 
         // The value after a list is no path, and the value after arithmetic can be arithmetic
-        new Sequences("values after a parenthesis", Default, 12, ["(a)==?", "(a+1)==?"], ["a", ".", "1", "\"", "null", "[", "]", "@", " ", "(", ")", "+"], 5) { Expected = (542_906, 6_310) },
+        new Sequences("values after a parenthesis", Default, 12, ["(a)==?", "(a+1)==?"], ["a", ".", "1", "\"", "null", "[", "]", "@", " ", "(", ")", "+"], 5) { Expected = (542_906, 6_216) },
 
         new Sequences("list items", Default, 12, ["a==[?]"], ["a", "1", "null", "\"", ",", ".", " ", "-"], 6) { Expected = (299_593, 9_947) },
 
@@ -169,6 +183,9 @@ internal static class Scopes
         new Sequences("alias logicals", Aliases, 30, ["a==1?a==1"], [" ", "and", "OR", "&&", "||", "a", "==1", "(", ")"], 6) { Expected = (597_871, 3_462) },
         new Sequences("alias clauses", Aliases, 30, ["?"], ["a", "(", ")", ",", "+", " ", " eq 1", " or "], 7) { Expected = (2_396_745, 733) },
 
+        // Query names and the words of operators in one configuration, so one word can be a part of both
+        new Sequences("names and aliases", NamesAndAliases, 30, ["?"], ["a", " eq", " and ", " 1", "(", ")", "+", "&&"], 7) { Expected = (2_396_745, 255) },
+
         // An alias that is an arithmetic sign: first for a comparison, then for "and". Both at the same time is out of scope.
         new Sequences("minus compares", MinusCompares, 12, ["?"], ["a", "1", " - ", " > ", "(", ")", "&&", " + "], 7) { Expected = (2_396_745, 540) },
         new Sequences("plus joins", PlusJoins, 12, ["?"], ["a", "1", " - ", " > ", "(", ")", " * ", " + "], 7) { Expected = (2_396_745, 274) },
@@ -181,6 +198,7 @@ internal static class Scopes
 
         new Repeats("repeats", AnyDepth, 12, ["(", ")", "a", "a==1", "+", ",", "==1", "&&", " "], 32) { Expected = (745_290, 96) },
 
+        new Repeats("repeats of names and aliases", NamesAndAliases, 30, ["a", " eq", " and ", "a eq eq 1", "(", ")", "+", ","], 32) { Expected = (383_688, 6) },
         new Repeats("repeats when minus compares", MinusCompares, 12, ["a", "1", " - ", " > ", "(", ")", "&&", " + "], 32) { Expected = (383_688, 70) },
         new Repeats("repeats when plus joins", PlusJoins, 12, ["a", "1", " - ", " > ", "(", ")", " * ", " + "], 32) { Expected = (383_688, 35) },
 

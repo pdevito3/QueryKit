@@ -29,7 +29,7 @@ internal static class Arithmetic
 
     public static Operand Calculate(ExpressionType kind, Operand left, Operand right)
     {
-        (left, right) = Convert(left, right, NumberTypes.ForArithmetic(left.NotNullType, right.NotNullType));
+        (left, right) = Convert(left, right, NumberTypes.ForArithmeticInMemory(left.NotNullType, right.NotNullType));
         return OfNumbers(kind, left, right)
             ?? Array.Find(TimeOperators, op => op.Fits(kind, left, right))?.On(left, right)
             ?? UserOperator(kind, left, right)?.On(left, right)

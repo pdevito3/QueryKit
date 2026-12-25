@@ -161,7 +161,7 @@ Add one line for each type to any C# file of the project. The exception message 
 
 A closed generic type in `DbContextType`, such as `AppDbContext<Tenant>`, needs the line too. Without it, the sounds-like operators throw a `SoundsLikeNotImplementedException`.
 
-### Register a type that only a method body of another project names (break 60)
+### Register a type that only a method body of another project names (break 52)
 
 Many solutions have an open interface, such as `IRepository<T>`, in one project, and its implementation with `ApplyQueryKitFilter` in another project. QueryKit finds the types that your code gives to the interface. In a project that you reference, it reads the public signatures: base types, constructor and method parameters, return types, properties, and fields. For example, `GetOrders(IRepository<Order> orders)` is enough for `Order`.
 
@@ -173,7 +173,7 @@ QueryKit cannot read a method body or a private member of another project. If it
 
 **There is no warning when QueryKit finds some of the types.** If one type is only in a method body, such as `services.GetRequiredService<IRepository<Audit>>()`, a filter on it throws a `QueryKitMetadataException`. The message has the line to add.
 
-### Reference each project whose types you filter (breaks 61 and 62)
+### Reference each project whose types you filter (breaks 53 and 54)
 
 A filter does not find a member when your project does not reference the assembly of its type. The same is true for each member that a type inherits from a base type in such an assembly. This occurs when a project sets `DisableTransitiveProjectReferences`, or hides a reference with `PrivateAssets`. The build reports `QK011`, or `QK002` for a constructor of a `HasConversion<string>` type.
 
@@ -181,19 +181,19 @@ A filter does not find a member when your project does not reference the assembl
 
 `QK011` also reports a member whose type has the same full name in two assemblies that your project references. Give one of the two references an extern alias.
 
-### Write the lambda of a derived property in the same project (break 63)
+### Write the lambda of a derived property in the same project (break 55)
 
 QueryKit reads the type of a derived property from its lambda. The lambda can be in the call, or in a variable, a method, a property, or a list of the same project. When the lambda is in another assembly, the build reports `QK012`.
 
 Move the lambda to the project that calls `DerivedProperty`. If you cannot, register the type that the lambda returns with `QueryKitType`, and turn off the warning for that line.
 
-### Build your libraries with QueryKit 2.0 (break 64)
+### Build your libraries with QueryKit 2.0 (break 56)
 
 A library that uses QueryKit tells your app which types it filters. The generator writes this in the build of the library. If a library was built without the generator, the build of your app reports `QK014`.
 
 Build the library with QueryKit 2.0. If you cannot, add a `QueryKitType` line for each type that the library filters, and turn off the warning.
 
-### Do not filter an anonymous type in a public generic method of a library (break 65)
+### Do not filter an anonymous type in a public generic method of a library (break 57)
 
 A library can have a public generic method that makes anonymous objects from the rows of its caller, and filters them. The project of the caller cannot name that type, so the filter throws. The build of the library reports `QK008`.
 
@@ -393,7 +393,7 @@ If you gave two operators the same alias, the operator with the lower `Value` wi
 
 ### Load each relation that a filter reads (break 51)
 
-This change applies to rows in memory, such as a list. A null on the path of a filter does not throw. The value is null, as in a database. Two filters can still give other rows than PostgreSQL: a text operator on a null `Guid`, such as `Supplier.Key @= ""`, and `Parts == null`. In memory, a null `Guid` does not contain any text, and a null list is equal to null.
+This change applies to rows in memory, such as a list. A null on the path of a filter does not throw. The value is null, as in a database. Three filters can still give other rows than PostgreSQL: a text operator on a null `Guid`, such as `Supplier.Key @= ""`, `Parts == null`, and two arrays that both have a null item, such as `Tags ^^ Supplier.Tags`. In memory, a null `Guid` does not contain any text, a null list is equal to null, and a null item matches a null item.
 
 | Filter | Row | 1.18.0 | 2.0 |
 | --- | --- | --- | --- |
@@ -536,9 +536,17 @@ Only the word `null` means null. QueryKit 1.18.0 read each word that starts with
 
 ### A null text in a collection does not stop a filter (break 44)
 
-A null text in a collection follows the rule of a null text property. It does not contain a text, so `Tags @= "salt"` skips it, and `Tags !@= "salt"` finds a row whose only tag is null. For rows in memory, QueryKit 1.18.0 threw a `NullReferenceException`. A database gives the same rows as before, and its SQL can have one more `IS NOT NULL`.
+A null text in a collection follows the rule of a null text property. It does not contain a text, so `Tags @= "salt"` skips it, and `Tags !@= "salt"` finds a row whose only tag is null. For rows in memory, QueryKit 1.18.0 threw a `NullReferenceException`.
 
 If you catch the `NullReferenceException`, or remove the null texts before the filter, you can delete that code.
+
+In a database, the SQL can have one more `IS NOT NULL`. The rows are the same, with one exception: a filter that compares a collection with a property and ignores case, such as `Parts.Name ==* Title`. In QueryKit 1.18.0, a part with no name matched a row with no title. Now a null is not equal to a null in such a filter. This applies to `==*`, `!=*`, `^$*`, and `!^$*`, and to their forms with `%`.
+
+Look for a filter of this kind in your app. To also find the rows where both texts are null, add a clause:
+
+```
+Parts.Name ==* Title || (Parts.Name == null && Title == null)
+```
 
 ### Paths through three collections work in EF Core (break 47)
 
@@ -546,11 +554,39 @@ A path through three collections works in a database query. EF Core threw an `Ar
 
 ### Two `Guid` properties compare (break 48)
 
-`Id == ParentId` compares two properties. QueryKit 1.18.0 threw a `ParsingException`, because it read the name as a `Guid`. You do not need to do anything.
+`Id == ParentId` compares two properties. QueryKit 1.18.0 threw a `ParsingException`, because it read the name as a `Guid`.
+
+A text operator changes too. `Id @= ParentId` now looks for the `Guid` in `ParentId`. QueryKit 1.18.0 looked for the text `ParentId`, which no `Guid` contains. If you need the old filter, put the text in quotes: `Id @= "ParentId"`.
 
 ### An item compares with a property that can be null (break 50)
 
 `Parts.Stock == Rating` works when `Stock` is an `int` and `Rating` is an `int?`, and also in the other direction. The same is true for each other type and its nullable type. QueryKit 1.18.0 threw a `ParsingException`. You do not need to do anything.
+
+### Signed and unsigned numbers compare by value (break 58)
+
+This change applies to members of the types `ushort`, `uint`, and `ulong`, and to an `sbyte` beside a `byte`. QueryKit 1.18.0 changed a negative number to a large one for these types. In a list in memory, `Balance < Stock` skipped a row with a `Balance` of -1 when `Stock` is a `uint`. Now it finds the row, as a database does.
+
+Arithmetic on these types can also give a negative number. When `Stock` is 2, `(Stock - 5) > 0` is false. In a list in memory, a `ulong` divided by a number can have a fraction, as in PostgreSQL.
+
+In a database, this changes only a filter with a negative number, such as `(Stock + -1) > 0`. The SQL of QueryKit 1.18.0 had 4294967295 in the place of -1.
+
+A list with `AsQueryable()` still gives the old result. Call `ApplyQueryKitFilter` on the list itself.
+
+### A null array has no items beside another array (break 59)
+
+This change applies to a filter in a database that compares two arrays with `!^^`, `%^^`, or `%!^^`. A null array has no items. So `Tags !^^ Author.Tags` and `Tags %^^ Author.Tags` find a row with a null `Tags`. QueryKit 1.18.0 did not find these rows. With `ParameterizeFilterValues`, the same change applies to a list in the filter, such as `Tags !^^ ["a"]`.
+
+To leave these rows out, compare the count of each array, because the count of a null array is null:
+
+```
+Tags !^^ Author.Tags && Tags #>= 0 && Author.Tags #>= 0
+```
+
+### A computed bool works with a list (break 60)
+
+A derived property that returns a `bool` works with `^^` and the other in operators, such as `is_adult ^^ [true, false]`. QueryKit 1.18.0 threw a `ParsingException`.
+
+A derived property can also return a `bool` for each item of a collection, such as `x => x.Parts.Select(part => part.InStock == (part.Stock > 0))`. In a database, QueryKit 1.18.0 gave wrong rows for this property with a list of two values. Check the results of such a filter after the upgrade.
 
 ## Costs to know about
 
