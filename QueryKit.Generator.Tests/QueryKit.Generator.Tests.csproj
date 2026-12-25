@@ -35,7 +35,7 @@
     <Target Name="WriteReferences" AfterTargets="ResolveAssemblyReferences" BeforeTargets="CoreCompile">
         <ItemGroup>
             <AppReference Include="@(ReferencePath)" Condition="'%(ReferencePath.FrameworkReferenceName)' == 'Microsoft.NETCore.App'" />
-            <AppReference Include="@(ReferencePath)" Condition="'%(Filename)' == 'QueryKit' or '%(Filename)' == 'Ardalis.SmartEnum'" />
+            <AppReference Include="@(ReferencePath)" Condition="'%(Filename)' == 'QueryKit'" />
         </ItemGroup>
         <WriteLinesToFile File="$(OutDir)references.txt" Lines="@(AppReference)" Overwrite="true" WriteOnlyWhenDifferent="true" />
     </Target>
