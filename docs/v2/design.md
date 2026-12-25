@@ -284,6 +284,8 @@ A library exports its carriers, so an app that calls `Search<Order>` gets a shap
 
 For an extension block, the exported id is the id of the static method.
 
+An assembly with `InternalsVisibleTo` also exports its internal carriers, so that its friends get the same.
+
 To find `SoundsLike` in assemblies built without the generator, it reads the method names of each reference once. For 168 references (66 MB) that took 5 ms.
 
 A library built with the generator that has no carrier exports an empty marker. A referenced assembly that uses QueryKit but has no marker was built without the generator. The generator treats each of its public type parameters as a carrier.
@@ -358,7 +360,7 @@ The analyzer runs the same discovery as the generator, at the end of the compila
 | QK005 | Warning | A type with a public static `SoundsLike(string)` is private or generic, so generated code cannot name it. For a generic type, the fix is `QueryKitType` with the closed type |
 | QK006 | Error | The project's C# language version is below 11, which static abstract members need |
 | QK007 | Error | A QueryKit call names a type that has no shape, because the call is in the output of another generator. The message gives the line to add: `[assembly: QueryKit.QueryKitType(typeof(global::Shop.Order))]` |
-| QK008 | Warning | As QK007, but a carrier names the type, so the type may never be filtered. When a library's own carrier is in generated code (a component with `@typeparam`), the message gives the `QueryKitCarrier` line |
+| QK008 | Warning | As QK007, but a carrier names the type, so the type may never be filtered. When a library's own carrier is in generated code (a component with `@typeparam`), the message gives the `QueryKitCarrier` line. It is also reported when a library filters a type of its own that this project cannot name, such as an internal `Row<T>` |
 | QK009 | Warning | A type has a member that its shape lacks, because another generator makes the member. The fix is to declare the member in the project's own code, as in `[ObservableProperty] public partial int Size { get; set; }`, or to move the type to a referenced project |
 | QK010 | Info | A carrier names a private type. This is not a warning, because the type may never reach a QueryKit call, and some builds turn warnings into errors |
 

@@ -15,6 +15,9 @@ internal sealed class Carriers(Compilation compilation)
 {
     private const string AttributeName = "QueryKit.Generated.QueryKitCarrierAttribute";
 
+    private readonly bool _hasFriends = compilation.Assembly.GetAttributes()
+        .Any(attribute => attribute.AttributeClass?.ToDisplayString() == "System.Runtime.CompilerServices.InternalsVisibleToAttribute");
+
     /// <summary>Every use that gives a type to the type parameters of <paramref name="pattern"/>.</summary>
     public IEnumerable<Carrier> Of(ITypeSymbol pattern)
     {
@@ -169,7 +172,7 @@ internal sealed class Carriers(Compilation compilation)
             }
 
             var ids = Ids(assembly).ToArray();
-            foreach (var pattern in ids.Length == 0 ? PublicTypeParameters(assembly) : ids.Select(Read).OfType<ITypeSymbol>())
+            foreach (var pattern in ids.Length == 0 ? VisibleTypeParameters(assembly) : ids.Select(Read).OfType<ITypeSymbol>())
             {
                 yield return pattern;
             }
@@ -186,11 +189,13 @@ internal sealed class Carriers(Compilation compilation)
         => assembly.Modules.Any(module => module.ReferencedAssemblies.Any(reference => reference.Name == "QueryKit"));
 
     // The generator did not run on this assembly, so any of its type parameters can reach a filter.
-    private static IEnumerable<ITypeSymbol> PublicTypeParameters(IAssemblySymbol assembly)
-        => assembly.GlobalNamespace.Types().Where(type => type.IsPublic() && !type.IsExtension).SelectMany(type =>
-            type.TypeParameters.Concat(type.GetMembers().OfType<IMethodSymbol>().Where(IsPublicMethod).SelectMany(method => method.TypeParameters)));
-
-    private static bool IsPublicMethod(IMethodSymbol method) => method is { MethodKind: MethodKind.Ordinary } && method.IsPublic();
+    private IEnumerable<ITypeSymbol> VisibleTypeParameters(IAssemblySymbol assembly)
+    {
+        var hasFriends = assembly.GivesAccessTo(compilation.Assembly);
+        return assembly.GlobalNamespace.Types().Where(type => type.IsVisibleOutside(hasFriends) && !type.IsExtension).SelectMany(type =>
+            type.TypeParameters.Concat(type.GetMembers().OfType<IMethodSymbol>()
+                .Where(method => method.MethodKind == MethodKind.Ordinary && method.IsVisibleOutside(hasFriends)).SelectMany(method => method.TypeParameters)));
+    }
 
     // "M:Lib.Ext.Search``1(...)#0" is a type parameter. Without the "#0", the id names a type that can contain type parameters.
     private ITypeSymbol? Read(string id)
@@ -215,7 +220,7 @@ internal sealed class Carriers(Compilation compilation)
     {
         var trigger = carrier.Trigger.OriginalDefinition;
         if (!Owners(carrier.Pattern).All(owner => owner.ContainingAssembly.Is(compilation.Assembly))
-            || !trigger.IsPublic()
+            || !trigger.IsVisibleOutside(_hasFriends)
             || trigger is INamedTypeSymbol { IsExtension: true } or { ContainingType.IsExtension: true }
             || trigger.GetDocumentationCommentId() is not { } declaration)
         {
@@ -234,7 +239,7 @@ internal sealed class Carriers(Compilation compilation)
         var pattern = Rename(carrier.Pattern, arguments.Cast<ITypeParameterSymbol>(), parameters);
         return pattern is ITypeParameterSymbol parameter && parameter.ContainingSymbol.Is(trigger)
             ? declaration + "#" + parameter.Ordinal.ToString(CultureInfo.InvariantCulture)
-            : IsPublicType(pattern) ? DocumentationCommentId.CreateReferenceId(pattern) : null;
+            : DocumentationCommentId.CreateReferenceId(pattern);
     }
 
     private static ITypeSymbol[] Arguments(ISymbol symbol) => symbol switch
@@ -242,13 +247,5 @@ internal sealed class Carriers(Compilation compilation)
         IMethodSymbol { ContainingType: { } type } method => [.. type.Arguments(), .. method.TypeArguments],
         INamedTypeSymbol type => [.. type.Arguments()],
         _ => []
-    };
-
-    private static bool IsPublicType(ITypeSymbol type) => type switch
-    {
-        ITypeParameterSymbol => true,
-        IArrayTypeSymbol array => IsPublicType(array.ElementType),
-        INamedTypeSymbol named => named.IsPublic() && named.Arguments().All(IsPublicType),
-        _ => false
     };
 }

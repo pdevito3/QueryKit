@@ -184,8 +184,8 @@ internal sealed class TypeDescriber
     {
         IPropertySymbol { RefKind: not RefKind.None } or IFieldSymbol { RefKind: not RefKind.None } => "it returns a reference",
         IPropertySymbol { GetMethod.DeclaredAccessibility: not Accessibility.Public } => "its getter is not public",
-        _ => _names.Problem(Type(member)) is { } problem ? $"its type is {problem}"
-            : _names.Problem(member.ContainingType) is { } inherited ? $"it comes from a base type that is {inherited}" : null
+        _ => _names.Problem(Type(member)) is { } problem ? $"its type is {problem.Reason}"
+            : _names.Problem(member.ContainingType) is { } inherited ? $"it comes from a base type that is {inherited.Reason}" : null
     };
 
     private MemberModel Describe(ITypeSymbol owner, ISymbol member, bool ofFramework, int maxDepth, INamedTypeSymbol[] anonymous)

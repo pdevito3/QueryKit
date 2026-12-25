@@ -190,6 +190,23 @@ public class DiagnosticTests
         (app with { References = [repaired] }).Run().Should().Equal("1", "members of Order -> Id");
     }
 
+    [Theory]
+    [InlineData("public static class Rows { internal class Row<T>", "'Lib.Rows.Row<Order>', but generated code cannot name it: it is internal to another assembly. Make it public, or make it internal and use InternalsVisibleTo.")]
+    [InlineData("public static class Rows { private class Row<T>", "'Lib.Rows.Row<Order>', but generated code cannot name it: it is private. Make it public, or make it internal and use InternalsVisibleTo.")]
+    public void QK008_a_library_that_filters_its_own_hidden_type(string row, string message)
+    {
+        var library = (new TestApp($$"""
+            namespace Lib;
+            {{row}} { public T Value { get; set; } = default!; }
+            public static int Find<T>(IEnumerable<T> rows) => rows.Select(x => new Row<T> { Value = x }).ApplyQueryKitFilter("Value != null").Count(); }
+            """) { Name = "Lib" }).Build();
+        library.Reports.Should().BeEmpty();
+        var app = (TestApp.Of("public class Order;", "_ = Lib.Rows.Find([new Order()]);") with { References = [library] }).Build();
+
+        app.Places.Should().Equal("QK008 App.cs(6): Find");
+        app.Reports[0].GetMessage(null).Should().Contain(message);
+    }
+
     [Fact]
     public void QK009_a_member_that_another_generator_makes()
     {
