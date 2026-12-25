@@ -1057,7 +1057,7 @@ Linked steps and a block method without `Compile()` were both measured. Neither 
 
 ## 11. Evidence
 
-The probes are throwaway programs in `/private/tmp/qkv2/design`, `late`, and `revise`. They are not part of the repository.
+The probes were throwaway programs. They are not part of the repository.
 
 | Probe | Question | Result |
 |---|---|---|
