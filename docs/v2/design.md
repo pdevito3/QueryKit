@@ -533,13 +533,15 @@ With no limit on the depth, a deep filter can overflow the stack, which ends the
 
 That check protects QueryKit's own code only. EF Core walks the finished tree with its own recursion, and so does `Compile()` behind `AsQueryable()`. Both overflow at a depth that QueryKit can still build. `MaxNestingDepth` is the protection for a database query.
 
-The default is 100 because it is below each limit of EF Core that we measured, also on a small stack. With one clause at each level, EF Core still worked at these depths, in 5 filter shapes with EF Core 10 and Npgsql:
+The default is 100 because it is below each limit of EF Core that we measured on a stack of 512 KB or more. With one clause at each level, EF Core still worked at these depths in a new process, in 5 filter shapes with EF Core 10 and Npgsql:
 
 | Stack | macOS arm64 | Linux arm64 and x64 |
 |---|---|---|
 | 1 MB | 718 | 703 |
 | 512 KB | 351 to 359 | 338 to 345 |
 | 256 KB | 171 to 179 | 156 to 159 |
+
+These values are not the worst case. In 6 of 60 runs of all integration tests in Debug on net10.0, EF Core overflowed on a 256 KB stack at 100 levels. Two of these runs kept the full stack, with 97 levels on it. A measurement of one query in a process never showed this, also after 2,000 queries or beside other queries. The probable cause is the JIT, which can give `VisitBinary` a larger frame after it optimizes the method. A level then needs about 2.6 KB in place of 1.5 KB. With 180 levels on 512 KB, 30 of 30 such runs passed. So plan with half of the values in the table, and set a limit below 100 for a stack of 256 KB.
 
 The depth does not limit the number of clauses. A long chain of `&&` or `||` is also a deep tree for EF Core, and a chain inside each group multiplies the two. Only `MaxInputLength` limits that, so the README must tell each app that accepts filters from users to set it.
 

@@ -9,6 +9,7 @@ public class NestingDepthTests() : TestBase
     private const int DefaultDepth = 100;
 
     // EF Core reads the tree with recursion. If it needs more stack than this thread has, the test process ends.
+    // 256 KB is not always enough. See section 4.5 of docs/v2/design.md.
     [Theory]
     [InlineData("(Rating > 0 && ", "(Rating < 0 || ", "Rating == 7", ")", ")", "")]
     [InlineData("(Title @=* \"a\" && ", "(Title !@=* \"b\" || ", "Rating == 7", ")", ")", "")]
@@ -43,7 +44,7 @@ public class NestingDepthTests() : TestBase
             {
                 thrown = ExceptionDispatchInfo.Capture(e);
             }
-        }, maxStackSize: 256 * 1024);
+        }, maxStackSize: 512 * 1024);
         thread.Start();
         thread.Join();
 
