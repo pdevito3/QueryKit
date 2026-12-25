@@ -3,7 +3,7 @@ namespace QueryKit.UnitTests;
 using FluentAssertions;
 using WebApiTestProject.Entities.Recipes;
 
-/// <summary>QueryKit has no reference to Ardalis.SmartEnum, and an app can still filter and sort by its own SmartEnum types.</summary>
+/// <summary>QueryKit has no reference to LeanEnum, and an app can still filter and sort by its own SmartEnum types.</summary>
 public class SmartEnumPropertyTests
 {
     [Theory]

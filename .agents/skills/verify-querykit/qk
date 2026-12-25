@@ -42,7 +42,8 @@ build_driver() {
   # MSBuild skips the driver compile when the QueryKit reference assembly is unchanged, so the driver dll keeps
   # its old mtime. The stale check in 'qk doctor' compares against this stamp from the start of the build instead.
   touch "$STATE_DIR/build-started"
-  dotnet build "$DRIVER_PROJ" -c Release --artifacts-path "$STATE_DIR/build" -nologo -v quiet >"$STATE_DIR/build.log" 2>&1 \
+  # The reflection ban exempts the SDK's own files only in QueryKit/obj. For QueryKit's files, .editorconfig keeps it an error.
+  dotnet build "$DRIVER_PROJ" -c Release --artifacts-path "$STATE_DIR/build" -p:TreatWarningsAsErrors=false -nologo -v quiet >"$STATE_DIR/build.log" 2>&1 \
     || { tail -30 "$STATE_DIR/build.log" >&2; die "driver build failed. Full log: $STATE_DIR/build.log"; }
   [[ -f "$DRIVER_DLL" ]] || die "build succeeded but $DRIVER_DLL is missing."
   mv "$STATE_DIR/build-started" "$STATE_DIR/built-at"
