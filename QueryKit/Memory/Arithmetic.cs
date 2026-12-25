@@ -5,6 +5,7 @@ using System.Numerics;
 using Binding;
 using Generated;
 using Operators;
+using Trees;
 
 /// <summary>Calculates with two operands, with no boxed number.</summary>
 internal static class Arithmetic
@@ -32,7 +33,7 @@ internal static class Arithmetic
         (left, right) = Convert(left, right, NumberTypes.ForArithmeticInMemory(left.NotNullType, right.NotNullType));
         return OfNumbers(kind, left, right)
             ?? Array.Find(TimeOperators, op => op.Fits(kind, left, right))?.On(left, right)
-            ?? UserOperator(kind, left, right)?.On(left, right)
+            ?? BinaryTrees.UserOperator(kind, left.Type, right.Type)?.Call.On(left, right)
             ?? throw OperatorErrors.NotDefined(kind, left.Type, right.Type);
     }
 
@@ -48,16 +49,6 @@ internal static class Arithmetic
         (Operand<long> or Operand<ulong>, Operand<BigInteger>) => (To<BigInteger>(left), right),
         _ => (left, right)
     };
-
-    /// <summary>Finds an operator that one of the types declares.</summary>
-    public static OperatorCall? UserOperator(ExpressionType kind, Operand left, Operand right)
-    {
-        var (leftType, rightType) = (left.NotNullType, right.NotNullType);
-        return leftType.IsPrimitive || leftType == typeof(string) || rightType.IsArray ? null
-            : Find(leftType) ?? (leftType == rightType ? null : Find(rightType));
-
-        OperatorCall? Find(Type declaring) => Array.Find(QueryKitMetadata.Of(declaring).Operators, op => op.Call.Fits(kind, left, right))?.Call;
-    }
 
     // A byte, an sbyte, and a char have no arithmetic of their own
     private static Operand? OfNumbers(ExpressionType kind, Operand left, Operand right)

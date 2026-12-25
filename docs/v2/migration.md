@@ -588,6 +588,28 @@ A derived property that returns a `bool` works with `^^` and the other in operat
 
 A derived property can also return a `bool` for each item of a collection, such as `x => x.Parts.Select(part => part.InStock == (part.Stock > 0))`. In a database, QueryKit 1.18.0 gave wrong rows for this property with a list of two values. Check the results of such a filter after the upgrade.
 
+### A derived class uses the operators of its base class (break 61)
+
+This change applies to a class whose base class declares operators, such as a value object:
+
+```csharp
+public abstract class Place
+{
+	public static bool operator ==(Place? left, Place? right) => left?.City == right?.City;
+	// ...
+}
+
+public class Address : Place { }
+```
+
+When `BillTo` and `ShipTo` have the type `Address`, `BillTo == ShipTo` now calls the operator of `Place`, as C# does. For rows in memory, QueryKit 1.18.0 looked if both were the same object. So it did not find two objects with the same city. The other operators of a base class, such as `>` and `+`, work too. QueryKit 1.18.0 threw a `ParsingException` for them.
+
+The SQL and the rows of a database are the same.
+
+Check the operators of your base classes. If an operator does not accept null, the filter throws the same exception as your operator.
+
+To compare the objects themselves, use a custom operation with `ReferenceEquals`.
+
 ## Costs to know about
 
 - In an app that you publish with Native AOT, the generated code adds about 2.7 KB for each member of each type that you filter.

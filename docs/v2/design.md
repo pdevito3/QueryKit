@@ -253,7 +253,7 @@ For a struct row, the getter reads `Unsafe.Unbox<TOwner>(row).Total`. Both calls
 | `Nullable<T>` | `NullableMember`. `HasValue` and `Value` resolve as members |
 | Collections | `CollectionShape` with typed `Any`, `All`, `Count`, and `Contains` templates. `Select` and `SelectMany` come from the member that the path reads next |
 | Two collections in one path | `SelectMany` from the outer member. The typed call needs both type arguments, so the generator emits it for each collection whose item type has a collection |
-| User-defined operators (`Money + Money`, record `==`) | One operator template and one delegate for each public operator |
+| User-defined operators (`Money + Money`, record `==`) | One operator template and one delegate for each public operator of the type and of its base types |
 | Arithmetic conversions | Nothing. The library has a fixed table from pairs of numeric types to the result type, with v1's ranks |
 | `SoundsLike` | `RegisterSoundsLike` for each type that declares a public static `SoundsLike(string)`, in the project or in a referenced assembly. The value of `DbContextType` does not matter, so `db.GetType()` and `typeof(TContext)` work. As in v1, a static method of a base class is not found |
 | Derived properties | A shape for the type that the lambda returns, before its conversion to `object`: `x => x.Kids.Count > 1 ? Size.Large : Size.Small` gives `Size`, and `x => x.Kids.Where(...)` gives a `CollectionShape<IEnumerable<Kid>, Kid>`. The lambda is the template (section 5.4) |
@@ -587,6 +587,8 @@ With `ParameterizeFilterValues`, a value is `Field(Constant(FilterValue<V>), "Va
 `Expression.GreaterThan(left, right)` finds a `decimal` operator by reflection. After trimming, it throws `The binary operator GreaterThan is not defined for the types 'System.Decimal'`. The publish gave no warning. The library therefore builds each operator from a compiled template and passes `template.Method` to `Expression.MakeBinary`.
 
 Templates alone were not enough: 11 of 87 still failed, all for `decimal`. One `[DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(decimal))]` on the template class fixed all 11. The lambda of a derived property or a custom operation calls `Expression.GreaterThan` itself, before QueryKit gets it, and fails in the same way. The same attribute on `DerivedProperty` and `CustomOperation` keeps the operators for those lambdas, and an app that calls neither does not pay for it. An AOT test covers each operator and type pair, because the compiler gives no warning for this fault.
+
+An operator that the app declares also comes from its shape. The shape of a class has the operators of the class and then the ones of its base classes, because C# uses those too. `BinaryTrees.UserOperator` picks the one that fits the two types best, for the tree and for rows in memory. `Expression.MakeBinary` does not look at a base class, so v1 compared two `Address` values by reference when only the base class `Place` declares `==` (break 61).
 
 ### 5.4 Derived properties and custom operations
 
@@ -985,6 +987,7 @@ Rules that copied an odd behavior of v1, and now follow one plain rule:
 58. A signed number compares with an unsigned one by its value, and unsigned arithmetic can give a negative number. In v1, -1 beside a `uint` was 4294967295, so rows in memory were wrong. The same is true in SQL for a negative number in the text of the filter beside an unsigned member.
 59. In a database, a null array has no items when it is compared with another array: `Tags !^^ Author.Tags` and `Tags %^^ Author.Tags` match a row with a null `Tags`. The same is true for a list in a parameter, such as `Tags !^^ ["a"]`. In v1, the SQL gave null for the row, so the filter did not find it. Section 6.2 has the tree.
 60. A computed `bool` works with the in operators in a database. EF Core writes no parentheses around a test before `IN` or `= ANY`, so the SQL threw or gave wrong rows. v1 refused such a filter for a derived `bool`, and gave wrong rows for a derived collection, such as `x.Kids.Select(y => y.Active == (y.Age > 1))`. The tree now compares the `bool` with each value of the list.
+61. Two operands of a derived class use the operator that the base class declares, as in C#. When only `Place` declares `==`, two `Address` values are equal by that operator. v1 compared the references of two properties of one derived class, and threw `ParsingException` for the other operators. An operator that does not accept null throws its own exception, as in C#.
 
 Configuration:
 

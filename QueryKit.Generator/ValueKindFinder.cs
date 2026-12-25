@@ -71,6 +71,7 @@ internal sealed class ValueKindFinder(TypeNames names)
                 .OrderBy(symbol => Array.IndexOf(Comparisons, symbol))
             : [];
 
+    /// <summary>The operators that a type declares, and then the ones of its base types, which C# also uses for the type.</summary>
     public IEnumerable<OperatorModel> Operators(INamedTypeSymbol type)
         => type.GetMembers().OfType<IMethodSymbol>()
             .Where(method => method is { MethodKind: MethodKind.UserDefinedOperator, IsAbstract: false, IsVirtual: false, DeclaredAccessibility: Accessibility.Public, Parameters.Length: 2 }
@@ -79,7 +80,8 @@ internal sealed class ValueKindFinder(TypeNames names)
                              && names.Problem(method.ReturnType) is null
                              && !IsAmbiguous(type, method))
             .Select(method => new OperatorModel(
-                Binary[method.Name].Expression, Binary[method.Name].Symbol, names.Of(method.Parameters[0].Type), names.Of(method.Parameters[1].Type), names.Of(method.ReturnType)));
+                Binary[method.Name].Expression, Binary[method.Name].Symbol, names.Of(method.Parameters[0].Type), names.Of(method.Parameters[1].Type), names.Of(method.ReturnType)))
+            .Concat(type.BaseType is { } parent ? Operators(parent) : []);
 
     // C# refuses "a + b" when both types declare the same operator.
     private static bool IsAmbiguous(INamedTypeSymbol type, IMethodSymbol method)
