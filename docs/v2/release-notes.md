@@ -37,6 +37,7 @@ This version has breaking changes. Read the [migration guide](migration.md) befo
 - An unquoted name beside a `Guid` is a property, also with a text operator. `Id @= ParentId` looks for the text of the property `ParentId`. Write `"ParentId"` to look for that text.
 - An unquoted `null` in a list means null. `Title ^^ [null, "salt"]` finds the rows with no title. Write `"null"` to find the text.
 - An operator alias ignores case in the same way in each culture.
+- `Length` of a `string[]` or an `ImmutableArray<string>` throws an exception on the right side of a comparison and in arithmetic. Use a count operator, such as `Tags #> 1`, or a derived property.
 - For rows in memory, a comparison of two delegates, and an in operator on a list of lists, throw an exception. Use a custom operation.
 - `ComparisonOperator`, `LogicalOperator`, and `ArithmeticOperator` are sealed, and they do not inherit from `SmartEnum`.
 
