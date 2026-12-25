@@ -66,19 +66,19 @@ internal static class Paths
         }
         else
         {
-            read = path.Last.Read(Read(row.InMemory.Row, path.Parents));
+            read = path.Last.Read(Read(new FilterRowOperand(row.Type), path.Parents));
         }
 
         return asText ? TextOf(read) : read;
     }
 
     /// <summary>Reads the members of an owner one after the other.</summary>
-    public static Operand Read(Operand owner, ReadOnlySpan<MemberShape> path, bool nullGivesNull = false)
+    public static Operand Read(Operand owner, ReadOnlySpan<MemberShape> path)
     {
         StackGuard.Reserve(path.Length);
         for (var i = 0; i < path.Length; i++)
         {
-            owner = path[i].Read(owner, nullGivesNull);
+            owner = path[i].Read(owner);
             if ((i + 1) % StackGuard.Interval == 0)
             {
                 owner = owner.Guarded();
@@ -94,7 +94,7 @@ internal static class Paths
         StackGuard.Reserve(path.Parents.Length);
         return path.Body is not null
             ? new ItemPath((Operand<object>)Read(row, path, asText: false), path.Type.Shape.InMemory, value: asText ? TextOf(path.Type.Shape.InMemory.Row) : null)
-            : ReadItems(row.InMemory.Row, [.. path.Parents, path.Last], asText, level: 1);
+            : ReadItems(new FilterRowOperand(row.Type), [.. path.Parents, path.Last], asText, level: 1);
     }
 
     // Each collection reads the one inside it
@@ -143,10 +143,13 @@ internal static class Paths
             return null;
         }
 
+        // A null on the path is a null value, and a null collection has no items
         var parents = path.Parents;
+        var ofNull = IsHasValue(path) ? step.Test(null) : new NullTest(clause).Is();
         if (isItems)
         {
-            step = last.Through(OverItems(last.Shape.Item!, step, parents));
+            step = last.Through(last.Shape.Item!.InMemory.OverItems(step, all, ofNull: null), all);
+            ofNull = all;
         }
 
         StackGuard.Reserve(parents.Length);
@@ -156,7 +159,8 @@ internal static class Paths
             var shape = parents[i].Shape;
             if (shape.Item is not null)
             {
-                step = OverItems(shape.Item, step, parents[..i]);
+                step = shape.Item.InMemory.OverItems(step, all, ofNull);
+                ofNull = all;
             }
 
             // A struct needs an InnerStep, and the next class on the path takes the guard
@@ -166,13 +170,15 @@ internal static class Paths
                 unguarded = 0;
             }
 
-            step = parents[i].Through(step);
+            step = parents[i].Through(step, ofNull);
         }
 
         return step;
-
-        Step OverItems(TypeShape item, Step next, ReadOnlySpan<MemberShape> before) => item.InMemory.OverItems(next, all, HasCollection(before));
     }
+
+    // HasValue of a null is false, and not null
+    private static bool IsHasValue(in BoundPath path)
+        => path.Last.Name == "HasValue" && !path.Parents.IsEmpty && path.Parents[^1].Shape is var owner && owner.NotNull != owner;
 
     public static Step? TestLambda(in BoundPath path, in BoundClause clause, bool all)
     {
@@ -184,20 +190,7 @@ internal static class Paths
         }
 
         // Only a null is compared with the collection itself
-        var step = clause.IsOnItem ? steps.Test(clause) is { } item ? steps.OverItems(item, all, isNested: false) : null : new NullStep(clause.Operator.IsNegative);
+        var step = clause.IsOnItem ? steps.Test(clause) is { } item ? steps.OverItems(item, all, ofNull: null) : null : new NullStep(clause.Operator.IsNegative);
         return step is null ? null : new LambdaStep((Func<object?, object?>)lambda, step);
-    }
-
-    private static bool HasCollection(ReadOnlySpan<MemberShape> path)
-    {
-        foreach (var member in path)
-        {
-            if (member.Shape.Item is not null)
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

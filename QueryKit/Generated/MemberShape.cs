@@ -40,12 +40,13 @@ public abstract class MemberShape
     internal abstract Step? Test(in BoundClause clause);
 
     /// <summary>Gives the value of the member to a step.</summary>
-    internal abstract Step Through(Step next);
+    /// <param name="next">The step for the value.</param>
+    /// <param name="ofNull">The result for a null. When it is null, <paramref name="next"/> tests the null.</param>
+    internal abstract Step Through(Step next, bool? ofNull);
 
-    /// <summary>Reads the member as one side of a comparison or as a part of a path.</summary>
+    /// <summary>Reads the member as one side of a comparison or as a part of a path. The member of a null is null.</summary>
     /// <param name="owner">Reads the object or the struct that has the member.</param>
-    /// <param name="nullGivesNull">True when the member of a null is null, as in a sort. Otherwise it throws, as in C#.</param>
-    internal abstract Operand Read(Operand owner, bool nullGivesNull = false);
+    internal abstract Operand Read(Operand owner);
 
     internal abstract SortKey SortKey();
 }
@@ -110,9 +111,9 @@ internal sealed class AbsentMember() : MemberShape("", true)
 
     internal override Step? Test(in BoundClause clause) => throw new NotSupportedException();
 
-    internal override Step Through(Step next) => throw new NotSupportedException();
+    internal override Step Through(Step next, bool? ofNull) => throw new NotSupportedException();
 
-    internal override Operand Read(Operand owner, bool nullGivesNull) => throw new NotSupportedException();
+    internal override Operand Read(Operand owner) => throw new NotSupportedException();
 
     internal override SortKey SortKey() => throw new NotSupportedException();
 }

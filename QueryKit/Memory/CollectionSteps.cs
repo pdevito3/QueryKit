@@ -3,11 +3,11 @@ namespace QueryKit.Memory;
 using System.Runtime.InteropServices;
 using Generated;
 
-/// <summary>Tests the items of a collection.</summary>
+/// <summary>Tests the items of a collection. A null collection has no items.</summary>
 /// <param name="item">The clause on one item. For a value type, it is an <see cref="InnerStep{T}"/>, so no item is boxed.</param>
 /// <param name="all">True when every item must match, and false when one is enough.</param>
-/// <param name="isNested">True for a collection that is a member of an item.</param>
-internal sealed class ItemsStep<T>(Step item, bool all, bool isNested) : Step
+/// <param name="ofNull">The result for a null item. When it is null, <paramref name="item"/> tests the null.</param>
+internal sealed class ItemsStep<T>(Step item, bool all, bool? ofNull) : Step
 {
     // A cast for each item is slow, so there is one here
     private readonly InnerStep<T>? _value = typeof(T).IsValueType ? (InnerStep<T>)item : null;
@@ -18,7 +18,7 @@ internal sealed class ItemsStep<T>(Step item, bool all, bool isNested) : Step
     {
         if (items is null)
         {
-            throw ItemPath.NoItems(isNested);
+            return all;
         }
 
         if (ItemSpans.TryGet<T>(items, out var span))
@@ -45,7 +45,10 @@ internal sealed class ItemsStep<T>(Step item, bool all, bool isNested) : Step
         return all;
     }
 
-    private bool Is(in T value) => typeof(T).IsValueType ? _value!.Is(in value) : item.Test(value);
+    private bool Is(in T value)
+        => value is null && ofNull is { } result ? result
+            : typeof(T).IsValueType ? _value!.Is(in value)
+            : item.Test(value);
 }
 
 /// <summary>The clause that an operator such as <c>!^$</c> negates as a whole.</summary>
@@ -90,28 +93,36 @@ internal sealed class ItemPath(Operand<object> collection, TypeSteps steps, Item
     /// <summary>The value in an item that <see cref="Read"/> gives.</summary>
     public Operand Value { get; } = nested?.Value ?? value ?? steps.Row;
 
-    public bool IsMemberOfItem { get; } = nested?.IsMemberOfItem ?? value is not null;
-
-    // LINQ asks the innermost collection for its count, and that call throws another exception for a null than a foreach does
-    public int Count(object? row, bool isNested = false)
+    /// <summary>Counts the items. A null array of a database row has no length, so its count is null. A null navigation has no items.</summary>
+    public int? Count(object? row)
     {
+        if (!collection.TryRead(row, out var items))
+        {
+            return nested is null && (steps.Row.Type.IsValueType || steps.Row.Type == typeof(string)) ? null : 0;
+        }
+
         if (nested is null)
         {
-            return collection.TryRead(row, out var items) ? steps.Count(items) : throw NoItems(isNested: false);
+            return steps.Count(items);
         }
 
         var count = 0;
-        foreach (var item in Items(row, isNested))
+        foreach (var item in steps.Items(items))
         {
-            count += nested.Count(item, isNested: true);
+            count += nested.Count(item) ?? 0;
         }
 
         return count;
     }
 
-    public IEnumerable<object?> Read(object? row, bool isNested = false)
+    public IEnumerable<object?> Read(object? row)
     {
-        foreach (var item in Items(row, isNested))
+        if (!collection.TryRead(row, out var items))
+        {
+            yield break;
+        }
+
+        foreach (var item in steps.Items(items))
         {
             if (nested is null)
             {
@@ -119,17 +130,12 @@ internal sealed class ItemPath(Operand<object> collection, TypeSteps steps, Item
                 continue;
             }
 
-            foreach (var inner in nested.Read(item, isNested: true))
+            foreach (var inner in nested.Read(item))
             {
                 yield return inner;
             }
         }
     }
-
-    private IEnumerable<object?> Items(object? row, bool isNested) => collection.TryRead(row, out var items) ? steps.Items(items) : throw NoItems(isNested);
-
-    /// <summary>The exception that LINQ throws for a null collection. LINQ checks the first collection, and reads a nested one with a foreach.</summary>
-    public static Exception NoItems(bool isNested) => isNested ? new NullReferenceException() : new ArgumentNullException("source");
 }
 
 /// <summary>Compares each item of a collection with a value of the row.</summary>
@@ -153,21 +159,9 @@ internal sealed class CountOperand(ItemPath items) : Operand<int>(typeof(int))
 {
     public override bool TryRead(object? row, out int value)
     {
-        if (!items.IsMemberOfItem)
-        {
-            value = items.Count(row);
-            return true;
-        }
-
-        value = 0;
-        foreach (var item in items.Read(row))
-        {
-            // LINQ also reads each value that it counts, so a null on the path throws
-            items.Value.Touch(item);
-            value++;
-        }
-
-        return true;
+        var count = items.Count(row);
+        value = count.GetValueOrDefault();
+        return count.HasValue;
     }
 }
 

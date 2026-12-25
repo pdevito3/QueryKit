@@ -17,14 +17,11 @@ internal abstract class Operand(Type type)
 
     public bool IsNullable => Nullable.GetUnderlyingType(Type) is not null;
 
-    /// <summary>Reads the value only for the exception that a null on the path throws.</summary>
-    public abstract void Touch(object? row);
-
     /// <summary>Reads <c>HasValue</c> of a <c>V?</c>.</summary>
-    public abstract Operand HasValue(bool nullGivesNull);
+    public abstract Operand HasValue();
 
     /// <summary>Reads <c>Value</c> of a <c>V?</c>.</summary>
-    public abstract Operand Value(bool nullGivesNull);
+    public abstract Operand Value();
 
     /// <summary>Checks the stack before each read.</summary>
     public abstract Operand Guarded();
@@ -36,16 +33,24 @@ internal abstract class Operand<V>(Type type) : Operand(type)
     /// <summary>Returns false for null.</summary>
     public abstract bool TryRead(object? row, [MaybeNullWhen(false)] out V value);
 
-    public sealed override void Touch(object? row) => TryRead(row, out _);
+    public override Operand HasValue() => new HasValueOperand<V>(this);
 
-    public override Operand HasValue(bool nullGivesNull) => new HasValueOperand<V>(this, nullGivesNull);
-
-    public override Operand Value(bool nullGivesNull) => new ValueOperand<V>(this, nullGivesNull);
+    public override Operand Value() => new ValueOperand<V>(this);
 
     public override Operand Guarded() => new GuardedOperand<V>(this);
 }
 
-/// <summary>The row itself, or the item of a collection.</summary>
+/// <summary>The row of a filter. A null in the list of rows is an error in the app, and not a null value.</summary>
+internal sealed class FilterRowOperand(Type type) : Operand<object>(type)
+{
+    public override bool TryRead(object? row, out object value)
+    {
+        value = row ?? throw new NullReferenceException();
+        return true;
+    }
+}
+
+/// <summary>The row of a sort, or the item of a collection.</summary>
 internal sealed class RowOperand<V>(Type type) : Operand<V>(type)
 {
     public override bool TryRead(object? row, [MaybeNullWhen(false)] out V value)
@@ -96,42 +101,36 @@ internal sealed class ObjectOperand<T>(Operand<T> inner) : Operand<object>(typeo
     }
 }
 
-// A null owner reaches the getter, which throws NullReferenceException. A sort does not read the member of a null owner, and its
-// key is null.
+// The member of a null owner is null, so the operand can be null when the type of the member does not allow it.
 
-internal sealed class ValueMemberOperand<V, TGet>(Operand<object> owner, bool nullGivesNull) : Operand<V>(typeof(V))
+internal sealed class ValueMemberOperand<V, TGet>(Operand<object> owner) : Operand<V>(typeof(V))
     where V : struct where TGet : struct, IValueGet<V>
 {
     public override bool TryRead(object? row, out V value)
     {
-        if (!owner.TryRead(row, out var from) && nullGivesNull)
-        {
-            value = default;
-            return false;
-        }
-
-        value = TGet.Get(from!);
-        return true;
+        var hasOwner = owner.TryRead(row, out var from);
+        value = hasOwner ? TGet.Get(from!) : default;
+        return hasOwner;
     }
 }
 
-internal sealed class NullableMemberOperand<V, TGet>(Operand<object> owner, bool nullGivesNull) : Operand<V>(typeof(V?))
+internal sealed class NullableMemberOperand<V, TGet>(Operand<object> owner) : Operand<V>(typeof(V?))
     where V : struct where TGet : struct, INullableGet<V>
 {
     public override bool TryRead(object? row, out V value)
     {
-        var read = owner.TryRead(row, out var from) || !nullGivesNull ? TGet.Get(from!) : null;
+        var read = owner.TryRead(row, out var from) ? TGet.Get(from) : null;
         value = read.GetValueOrDefault();
         return read.HasValue;
     }
 }
 
-internal sealed class ObjectMemberOperand<TGet>(Operand<object> owner, bool nullGivesNull, Type type) : Operand<object>(type)
+internal sealed class ObjectMemberOperand<TGet>(Operand<object> owner, Type type) : Operand<object>(type)
     where TGet : struct, IObjectGet
 {
     public override bool TryRead(object? row, [MaybeNullWhen(false)] out object value)
     {
-        value = owner.TryRead(row, out var from) || !nullGivesNull ? TGet.Get(from!) : null;
+        value = owner.TryRead(row, out var from) ? TGet.Get(from) : null;
         return value is not null;
     }
 }
@@ -153,19 +152,18 @@ internal sealed class InnerMemberOperand<TOwner, V, TGet>(Operand<TOwner> owner,
     }
 }
 
-internal sealed class HasValueOperand<V>(Operand<V> owner, bool nullGivesNull) : Operand<bool>(typeof(bool))
+internal sealed class HasValueOperand<V>(Operand<V> owner) : Operand<bool>(typeof(bool))
 {
     public override bool TryRead(object? row, out bool value)
     {
         value = owner.TryRead(row, out _);
-        return value || !nullGivesNull;
+        return true;
     }
 }
 
-internal sealed class ValueOperand<V>(Operand<V> owner, bool nullGivesNull) : Operand<V>(owner.NotNullType)
+internal sealed class ValueOperand<V>(Operand<V> owner) : Operand<V>(owner.NotNullType)
 {
-    public override bool TryRead(object? row, [MaybeNullWhen(false)] out V value)
-        => owner.TryRead(row, out value) || (nullGivesNull ? false : throw new InvalidOperationException("Nullable object must have a value."));
+    public override bool TryRead(object? row, [MaybeNullWhen(false)] out V value) => owner.TryRead(row, out value);
 }
 
 /// <summary>The text of a Guid, for the text operators.</summary>

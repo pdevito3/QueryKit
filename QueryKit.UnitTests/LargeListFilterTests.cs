@@ -124,12 +124,10 @@ public class LargeListFilterTests
     [InlineData(Large)]
     public void a_row_that_throws_does_so_when_it_is_read(int count)
     {
-        var withNullPath = People(count);
-        withNullPath[7].Home = null;
-        var withNullRow = People(count);
-        withNullRow[7] = null!;
+        var rows = People(count);
+        rows[7] = null!;
 
-        foreach (var filtered in (IEnumerable<Person>[])[withNullPath.ApplyQueryKitFilter("Home.City != \"x\""), withNullRow.ApplyQueryKitFilter("Age >= 0")])
+        foreach (var filtered in (IEnumerable<Person>[])[rows.ApplyQueryKitFilter("Home.City != \"x\""), rows.ApplyQueryKitFilter("Home.City != Name"), rows.ApplyQueryKitFilter("Age >= 0")])
         {
             using var reader = filtered.GetEnumerator();
             for (var i = 0; i < 7; i++)

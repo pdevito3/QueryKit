@@ -24,7 +24,7 @@ internal abstract class SortKey
             return member.SortKey();
         }
 
-        return sort.Shape.InMemory.SortKey(Paths.Read(row.InMemory.Row, sort.Members!, nullGivesNull: true));
+        return sort.Shape.InMemory.SortKey(Paths.Read(row.InMemory.Row, sort.Members!));
     }
 }
 

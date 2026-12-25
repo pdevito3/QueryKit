@@ -62,7 +62,7 @@ public class NullInListTests
     [Fact]
     public void a_null_in_a_list_finds_a_null_converted_value()
     {
-        var config = new QueryKitConfiguration(config => config.Property<Row>(x => x.Code).HasConversion<string>());
+        var config = new QueryKitConfiguration(config => config.Property<Row>(x => x.Code!).HasConversion<string>());
 
         Matches("""Code ^^ [null, "a"]""", config).Should().Equal(1, 2, 4);
         Matches("""Code !^^ [null, "a"]""", config).Should().Equal(3);

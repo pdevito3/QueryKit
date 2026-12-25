@@ -41,7 +41,7 @@ internal abstract class TypeSteps
 
     // For a collection with items of the type
 
-    public abstract Step OverItems(Step item, bool all, bool isNested);
+    public abstract Step OverItems(Step item, bool all, bool? ofNull);
 
     public abstract int Count(object items);
 
@@ -55,7 +55,7 @@ internal abstract class TypeSteps<T> : TypeSteps
 {
     public override Operand Array(IList items) => new ConstantOperand<object>(((List<T>)items).ToArray(), typeof(T[]));
 
-    public override Step OverItems(Step item, bool all, bool isNested) => new ItemsStep<T>(item, all, isNested);
+    public override Step OverItems(Step item, bool all, bool? ofNull) => new ItemsStep<T>(item, all, ofNull);
 
     public override int Count(object items) => ((IEnumerable<T>)items).Count();
 
@@ -72,8 +72,8 @@ internal abstract class TypeSteps<T> : TypeSteps
             ? new InPairStep<T>(this, value, items, op.IsNegative)
             : throw OperatorErrors.NeedsTexts(op, typeof(T), list.Type);
 
-    /// <summary>Reads an operand of the type.</summary>
-    public abstract T Read(Operand value, object? row);
+    /// <summary>Reads an operand of the type. Returns false for a null that the type does not have.</summary>
+    public abstract bool TryRead(Operand value, object? row, out T read);
 }
 
 internal sealed class ValueSteps<V, TKind> : TypeSteps<V> where V : struct where TKind : struct, IValueKind<V>
@@ -102,11 +102,7 @@ internal sealed class ValueSteps<V, TKind> : TypeSteps<V> where V : struct where
     // The key is null for a null on the path
     public override SortKey SortKey(Operand read) => new OperandKey<V>((Operand<V>)read);
 
-    public override V Read(Operand value, object? row)
-    {
-        ((Operand<V>)value).TryRead(row, out var read);
-        return read;
-    }
+    public override bool TryRead(Operand value, object? row, out V read) => ((Operand<V>)value).TryRead(row, out read);
 }
 
 internal sealed class NullableSteps<V, TKind> : TypeSteps<V?> where V : struct where TKind : struct, IValueKind<V>
@@ -134,7 +130,11 @@ internal sealed class NullableSteps<V, TKind> : TypeSteps<V?> where V : struct w
 
     public override SortKey SortKey(Operand read) => new OperandKey<V>((Operand<V>)read);
 
-    public override V? Read(Operand value, object? row) => ((Operand<V>)value).TryRead(row, out var read) ? read : null;
+    public override bool TryRead(Operand value, object? row, out V? read)
+    {
+        read = ((Operand<V>)value).TryRead(row, out var item) ? item : null;
+        return true;
+    }
 }
 
 /// <summary>A class, an interface, or a collection. A collection that is a struct is boxed.</summary>
@@ -179,10 +179,11 @@ internal class ObjectSteps<T> : TypeSteps<T>
 
     public override SortKey SortKey(Operand read) => new OperandObjectKey((Operand<object>)read);
 
-    public override T Read(Operand value, object? row)
+    public override bool TryRead(Operand value, object? row, out T read)
     {
-        ((Operand<object>)value).TryRead(row, out var read);
-        return (T)read!;
+        ((Operand<object>)value).TryRead(row, out var item);
+        read = (T)item!;
+        return true;
     }
 }
 

@@ -106,7 +106,7 @@ public static class Probe
             var inTree = Expression.Lambda<Func<TResult>>(op.On(Expression.Constant(left, typeof(TLeft)), Expression.Constant(right, typeof(TRight)))).Compile()();
             var constant = QueryKitMetadata.Of<TLeft>().InMemory.Constant(left);
             var result = op.Call.On(constant, QueryKitMetadata.Of<TRight>().InMemory.Constant(right));
-            var direct = QueryKitMetadata.Of<TResult>().InMemory is TypeSteps<TResult> steps ? steps.Read(result, null) : default;
+            var direct = QueryKitMetadata.Of<TResult>().InMemory is TypeSteps<TResult> steps && steps.TryRead(result, null, out var read) ? read : default;
             return Same(Text(direct), Text(inTree));
         });
 
@@ -164,7 +164,7 @@ public static class Probe
     }
 
     private static Step Through(MemberShape member, Step next, bool all)
-        => member.Through(member.Shape.Item is { } item ? item.InMemory.OverItems(next, all, isNested: false) : next);
+        => member.Through(member.Shape.Item is { } item ? item.InMemory.OverItems(next, all, ofNull: null) : next, ofNull: null);
 
     // Reads a path. A name after a collection reads a member of each item.
     private static (Expression Value, TypeShape Shape) Read(TypeShape shape, Expression value, string[] path)

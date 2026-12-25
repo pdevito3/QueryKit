@@ -64,30 +64,23 @@ internal sealed class TextPairStep(Operand<object> left, Operand<object> right, 
 {
     public override bool Is(object? leftRow, object? rightRow)
     {
-        if (!left.TryRead(leftRow, out var a))
+        if (!left.TryRead(leftRow, out var a) || !right.TryRead(rightRow, out var b))
         {
             return op.IsNegative;
         }
 
-        right.TryRead(rightRow, out var b);
-        if (op.CaseInsensitive)
-        {
-            var other = TextMatch.WithCase((string)b!, mode);
-            return TextMatch.IsWithoutCase(op, (string)a, other, mode) != op.IsNegative;
-        }
-
-        return TextMatch.Is(op, (string)a, (string?)b ?? throw new ArgumentNullException("value")) != op.IsNegative;
+        var matches = op.CaseInsensitive
+            ? TextMatch.IsWithoutCase(op, (string)a, TextMatch.WithCase((string)b, mode), mode)
+            : TextMatch.Is(op, (string)a, (string)b);
+        return matches != op.IsNegative;
     }
 }
 
-/// <summary>Finds a value in a list that is a property.</summary>
+/// <summary>Finds a value in a list that is a property. Nothing is in a null list.</summary>
 internal sealed class InPairStep<T>(TypeSteps<T> steps, Operand value, Operand<object> list, bool isNegative) : PairStep
 {
     public override bool Is(object? leftRow, object? rightRow)
-    {
-        list.TryRead(rightRow, out var items);
-        return ((ICollection<T>)items!).Contains(steps.Read(value, leftRow)) != isNegative;
-    }
+        => (list.TryRead(rightRow, out var items) && steps.TryRead(value, leftRow, out var item) && ((ICollection<T>)items).Contains(item)) != isNegative;
 }
 
 internal sealed class SoundsLikeStep(SoundsLikeFunction function, Operand<object> left, Operand<object> right, bool isNegative) : PairStep
