@@ -177,6 +177,9 @@ void AddRows(JsonObject result, List<Recipe> recipes)
         ["serveTime"] = r.ServeTime?.ToString("O"),
         ["directions"] = r.Directions,
         ["tags"] = new JsonArray(r.Tags.Select(t => (JsonNode?)t).ToArray()),
+        ["notes"] = new JsonArray(r.Notes.Select(t => (JsonNode?)t).ToArray()),
+        ["nextId"] = r.NextId,
+        ["number"] = r.Number,
         ["ingredients"] = new JsonArray(r.Ingredients.OrderBy(x => x.Name)
             .Select(x => (JsonNode?)$"{x.Name}:{x.Stock}").ToArray()),
     }).ToArray());

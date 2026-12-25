@@ -39,7 +39,7 @@ Preconditions:
 - **Prevent sort.** Run `qk run configuration-prevent-sort --config aliases --sort 'Price'`. Exit `0`. Both targets give the seed order `["Pancakes", "Beef Stew", "Salt Bread", "Plain Water"]`, not the price order.
 - **Derived properties.** Run `qk run configuration-derived --config derived --filter 'headline @=* "julia" && top_rated == true'`. Both targets give `Pancakes` and `Salt Bread`. The `sql` contains `|| ' by ' ||`.
 - **Custom operation.** Run `qk run configuration-custom-operation --config custom-operation --filter 'total_stock_above > 10'`. Both targets give `["Beef Stew"]`. Its ingredient stock totals 52.
-- **Custom operators.** Run `qk run configuration-custom-operators --config word-operators --filter 'Title eqi "pancakes" or Rating gt 3'`. Both targets give `Pancakes` and `Salt Bread`.
+- **Custom operators.** Run `qk run configuration-custom-operators --config word-operators --filter 'Title eqi "pancakes" or Rating gt 3'`. Both targets give `Pancakes` and `Salt Bread`. An operator ignores case in the same way in each culture: `--culture tr-TR --filter 'Title EQI "pancakes"'` gives `Pancakes`.
 - **Allow unknown.** Run `qk run configuration-allow-unknown --config allow-unknown --filter 'Nope == 1 && Rating > 3'`. Exit `0`. Both targets give `Pancakes` and `Salt Bread`.
 - **Max depth.** Run `qk run configuration-max-depth --config max-depth-0 --filter 'Author.Name == "Julia Child"'`. Exit `2`. Both targets have `error.type` `QueryKit.Exceptions.QueryKitPropertyDepthExceededException`.
 - **Upper mode.** Run `qk run configuration-upper --config upper --filter 'Title @=* "bread"'`. Both targets give `["Salt Bread"]`. The `sql` contains `upper(r."Title")`.

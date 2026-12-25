@@ -36,6 +36,9 @@ Preconditions:
 - **Quoted list form.** Run `qk run filtering-quoted-list --filter 'Title @=* "[a]"'`. Both targets give `[]` with no error, because a quoted `[...]` is a string. Then drive `Title ^^ "[Pancakes, Beef Stew]"`. Both targets give `["Pancakes", "Beef Stew"]`, because the in operators read a quoted `[...]` as a list.
 - **Enum by integer.** Run `qk run filtering-enum --filter 'Visibility == 2'`. Both targets give `["Salt Bread", "Plain Water"]`. The `expression` shows `x.Visibility == Private`.
 - **Date and null.** Run `qk run filtering-date-null --filter 'CreatedAt >= "2024-03-01T00:00:00Z" && DateOfOrigin != null'`. Both targets give `["Salt Bread"]`.
+- **Null for a Guid.** Run `qk run filtering-nullable-guid --filter 'NextId ==* null'`. Both targets give `["Pancakes", "Beef Stew"]`.
+- **Word that starts with n.** Run `qk run filtering-word-n --filter 'Rating < number'`. Both targets give `["Plain Water"]`.
+- **Whitespace and parentheses.** Run `qk run filtering-spaces --filter '( (Title, Directions) @=* "bake" ) || Rating ^^ [ 3 ] || ((Price * 2)) < 1'`. Both targets give `["Beef Stew", "Salt Bread", "Plain Water"]`.
 - **Property grouping.** Run `qk run filtering-group --filter '(Title, Directions) @=* "bake"'`. Both targets give `["Salt Bread"]`.
 - **Property to property.** Run `qk run filtering-property-compare --filter 'Rating > Price'`. Both targets give `["Pancakes", "Salt Bread", "Plain Water"]`.
 - **Arithmetic.** Run `qk run filtering-arithmetic --filter '(Price * 2) > 10'`. Both targets give `["Beef Stew"]`.
