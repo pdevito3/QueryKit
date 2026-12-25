@@ -114,7 +114,7 @@ var deeper = new QueryKitConfiguration(config =>
 });
 ```
 
-To turn the limit off, use `int.MaxValue`. With a higher limit or no limit, a deep filter can stop the process inside EF Core, or inside .NET for a list with `AsQueryable()`. Your app cannot catch that. When the code of QueryKit itself runs out of stack, it throws a `ParsingException`. QueryKit 1.18.0 stopped the process there.
+To turn the limit off, use `int.MaxValue`. With a higher limit or no limit, a deep filter can stop the process inside EF Core, or inside .NET for a list with `AsQueryable()`. Your app cannot catch that. When a filter or a sort needs more stack than the thread has for the code of QueryKit, QueryKit throws a `ParsingException`. For rows in memory, it throws an `InsufficientExecutionStackException` if a thread with a smaller stack reads the rows. QueryKit 1.18.0 stopped the process in both cases.
 
 The limit does not count clauses. A long chain of `&&` or `||` can still stop the process inside EF Core, and `MaxInputLength` is off by default. If your app accepts filters from users, set it:
 
@@ -140,6 +140,8 @@ Make the type `internal` or `public`. Do the same for a type that has a `SoundsL
 ### Make filtered members public (break 5)
 
 QueryKit 1.18.0 also found non-public members. In QueryKit 2.0, a filter can use only a public field, or a public property with a public getter. Any other name throws an `UnknownFilterPropertyException`, or a `SortParsingException` in a sort.
+
+**With `AllowUnknownProperties`, there is no error.** QueryKit ignores each clause on a non-public member, so the filter can return more rows than before. For example, `Secret == 1` returns every row. To find these filters, set `IgnoredClauseBehavior` to `Throw` in your tests.
 
 Make the member public. If the member must stay non-public, add a public property that returns it.
 

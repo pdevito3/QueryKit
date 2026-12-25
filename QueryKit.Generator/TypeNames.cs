@@ -4,12 +4,20 @@ using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
+/// <summary>Why generated code cannot name a type, as the end of "it is ...", and what the user can do.</summary>
+internal sealed record TypeProblem(string Reason, string Fix = "Make it internal or public.")
+{
+    /// <summary>The type belongs to another assembly, which does not show it.</summary>
+    public bool IsHidden { get; init; }
+}
+
 /// <summary>Writes the names of types, and says which types generated code cannot name.</summary>
 internal sealed class TypeNames(Compilation compilation)
 {
     private const string Nested = "nested in a type that is ";
+    private const string UseOwnType = "Filter a type of your own that has the members you need.";
 
-    private readonly Dictionary<ISymbol, string?> _problems = new(SymbolEqualityComparer.Default);
+    private readonly Dictionary<ISymbol, TypeProblem?> _problems = new(SymbolEqualityComparer.Default);
 
     /// <summary>
     /// The type as generated code writes it. The type parameter <c>A0</c> takes the place of the first type in <paramref name="anonymous"/>.
@@ -33,8 +41,8 @@ internal sealed class TypeNames(Compilation compilation)
         return $"{name}_{hash:x16}";
     }
 
-    /// <summary>Why generated code cannot name the type, for example "private". Null when it can.</summary>
-    public string? Problem(ITypeSymbol type)
+    /// <summary>Why generated code cannot name the type. Null when it can.</summary>
+    public TypeProblem? Problem(ITypeSymbol type)
     {
         switch (type)
         {
@@ -43,9 +51,9 @@ internal sealed class TypeNames(Compilation compilation)
             case IDynamicTypeSymbol or ITypeParameterSymbol:
                 return null;
             case IPointerTypeSymbol or IFunctionPointerTypeSymbol:
-                return "a pointer";
+                return new TypeProblem("a pointer", UseOwnType);
             case INamedTypeSymbol { IsRefLikeType: true }:
-                return "a ref struct";
+                return new TypeProblem("a ref struct", UseOwnType);
             case INamedTypeSymbol { IsAnonymousType: true } anonymous:
                 return anonymous.GetMembers().OfType<IPropertySymbol>().Select(property => Problem(property.Type)).FirstOrDefault(problem => problem is not null);
             case INamedTypeSymbol named and not IErrorTypeSymbol:
@@ -56,46 +64,55 @@ internal sealed class TypeNames(Compilation compilation)
 
                 return problem ?? named.Arguments().Select(Problem).FirstOrDefault(inner => inner is not null);
             default:
-                return "unknown";
+                return new TypeProblem("unknown", UseOwnType);
         }
     }
 
-    private string? OfDefinition(INamedTypeSymbol type)
+    private TypeProblem? OfDefinition(INamedTypeSymbol type)
     {
         if (type.ContainingType is { } outer && OfDefinition(outer.OriginalDefinition) is { } problem)
         {
-            return problem.StartsWith(Nested, StringComparison.Ordinal) ? problem : Nested + problem;
+            return problem.Reason.StartsWith(Nested, StringComparison.Ordinal) ? problem : problem with { Reason = Nested + problem.Reason };
         }
 
         if (type.IsFileLocal)
         {
-            return "a file type";
+            return new TypeProblem("a file type");
         }
 
         if (!compilation.IsSymbolAccessibleWithin(type, compilation.Assembly))
         {
-            return type.DeclaredAccessibility switch
+            var reason = type.DeclaredAccessibility switch
             {
                 Accessibility.Private => "private",
                 Accessibility.Protected or Accessibility.ProtectedAndInternal => "protected",
                 _ => "internal to another assembly"
             };
+            return type.ContainingAssembly.Is(compilation.Assembly)
+                ? new TypeProblem(reason)
+                : new TypeProblem(reason, "Make it public, or make it internal and use InternalsVisibleTo.") { IsHidden = true };
         }
 
         // Generated code must not name a reflection type, and no filter compares one.
         if (type.ContainingNamespace.IsIn("System.Reflection"))
         {
-            return "a reflection type";
+            return new TypeProblem("a reflection type", UseOwnType);
         }
 
         if (type.TypeKind == TypeKind.Interface && HasStaticAbstractMember(type))
         {
-            return "an interface with a static abstract member, and C# allows no such type argument";
+            return new TypeProblem("an interface with a static abstract member, and C# allows no such type argument", UseOwnType);
+        }
+
+        // Generated code starts each name with global::
+        if (compilation.GetMetadataReference(type.ContainingAssembly)?.Properties.Aliases is { IsEmpty: false } aliases && !aliases.Contains("global"))
+        {
+            return new TypeProblem("in an assembly that has only an extern alias", $"Add the alias 'global' to the reference: Aliases=\"global,{string.Join(",", aliases)}\".");
         }
 
         return type.ContainingAssembly.Is(compilation.Assembly) || compilation.GetTypeByMetadataName(MetadataName(type)).Is(type)
             ? null
-            : "in more than one referenced assembly";
+            : new TypeProblem("in more than one referenced assembly", UseOwnType);
     }
 
     private static bool HasStaticAbstractMember(INamedTypeSymbol type)

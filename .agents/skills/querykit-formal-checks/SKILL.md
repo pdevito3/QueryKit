@@ -133,6 +133,7 @@ Each scope states its exact number of trees and of ways, and the check is red wh
 - What a clause does with a row. `QueryKit.AotTests` compares about 89,000 filters and sorts with the result of the expression tree.
 - The order in which `FilterBinder` joins the clauses. `QueryKit.UnitTests` covers it.
 - The depth of nested parentheses. `FilterBinder` refuses a filter that is nested too deep.
+- A long path or a long sum, and the checks of the stack in them. `StackLimitTests` covers them.
 - The links of an item of a collection. A clause on items is one step here.
 
 ## When covered code changes

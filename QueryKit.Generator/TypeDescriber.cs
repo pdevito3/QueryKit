@@ -91,7 +91,7 @@ internal sealed class TypeDescriber
         var isNew = !_described.ContainsKey(key);
         var anonymous = type.AnonymousTypes().Concat(Properties(type).SelectMany(property => property.Type.AnonymousTypes()))
             .Distinct<INamedTypeSymbol>(SymbolEqualityComparer.Default).OrderBy(other => other.Is(type) ? 0 : 1).ToArray();
-        var item = type.CollectionItem();
+        var item = type.CollectionItem() is { } one && _names.Problem(one) is null ? one : null;
         var value = type.NullableValue();
         var members = new List<MemberModel>();
         if (value is not null)
@@ -184,8 +184,9 @@ internal sealed class TypeDescriber
     {
         IPropertySymbol { RefKind: not RefKind.None } or IFieldSymbol { RefKind: not RefKind.None } => "it returns a reference",
         IPropertySymbol { GetMethod.DeclaredAccessibility: not Accessibility.Public } => "its getter is not public",
-        _ => _names.Problem(Type(member)) is { } problem ? $"its type is {problem}"
-            : _names.Problem(member.ContainingType) is { } inherited ? $"it comes from a base type that is {inherited}" : null
+        _ => _names.Problem(Type(member)) is { } problem ? $"its type is {problem.Reason}"
+            : Type(member).CollectionItem() is { } item && _names.Problem(item) is { } hidden ? $"its item type is {hidden.Reason}"
+            : _names.Problem(member.ContainingType) is { } inherited ? $"it comes from a base type that is {inherited.Reason}" : null
     };
 
     private MemberModel Describe(ITypeSymbol owner, ISymbol member, bool ofFramework, int maxDepth, INamedTypeSymbol[] anonymous)

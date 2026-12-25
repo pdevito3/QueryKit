@@ -1,6 +1,7 @@
 namespace QueryKit.UnitTests;
 
 using System.Collections.ObjectModel;
+using Exceptions;
 using FluentAssertions;
 
 // A filter on a collection property gives the same rows for every type that implements IEnumerable<T>.
@@ -124,6 +125,50 @@ public class CollectionTypeFilterTests
         var result = rows.AsQueryable().ApplyQueryKitFilter(input).ToList();
 
         result.Select(x => x.Name).Should().Equal("second");
+    }
+
+    [Theory]
+    [InlineData("Self.Id == 1", typeof(SelfList))]
+    [InlineData("Self == 1", typeof(SelfList))]
+    [InlineData("Self ^^ [1]", typeof(SelfList))]
+    [InlineData("Lists.Id == 1", typeof(ListOfSelfLists))]
+    [InlineData("Pair.Id == 1", typeof(FirstList))]
+    public void a_collection_of_itself_ends_with_an_error(string input, Type type)
+    {
+        SelfHolder[] rows = [new()];
+
+        var filterMemory = () => rows.ApplyQueryKitFilter(input).ToList();
+        var filterQuery = () => rows.AsQueryable().ApplyQueryKitFilter(input).ToList();
+        var filterItself = () => new[] { new SelfList() }.ApplyQueryKitFilter("Id == 1").ToList();
+        var sort = () => rows.ApplyQueryKitSort("Self.Id").ToList();
+
+        var message = $"The type '{type}' is a collection of itself, so QueryKit cannot read a member of its items.";
+        filterMemory.Should().Throw<QueryKitParsingException>().WithMessage(message);
+        filterQuery.Should().Throw<QueryKitParsingException>().WithMessage(message);
+        filterItself.Should().Throw<QueryKitParsingException>();
+        sort.Should().Throw<QueryKitParsingException>();
+        rows.ApplyQueryKitFilter("Self #== 0").Should().ContainSingle();
+    }
+
+    public class SelfHolder
+    {
+        public SelfList Self { get; } = new();
+        public ListOfSelfLists Lists { get; } = new();
+        public FirstList Pair { get; } = new();
+    }
+
+    public class SelfList : List<SelfList>
+    {
+        public int Id { get; init; }
+    }
+
+    public class ListOfSelfLists : List<SelfList>;
+
+    public class FirstList : List<SecondList>;
+
+    public class SecondList : List<FirstList>
+    {
+        public int Id { get; init; }
     }
 
     private static Tagged[] TaggedRows() =>

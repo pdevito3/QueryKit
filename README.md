@@ -907,7 +907,7 @@ var filterExpression = FilterParser.ParseFilter<Recipe>(input, config);
 
 A filter can have up to 100 levels of nested parentheses. The length of a filter has no limit by default. Two settings change these limits.
 
-**If your app accepts filters from users, set `MaxInputLength`.** When QueryKit itself runs out of stack, it throws a `ParsingException`. EF Core does not have this protection. It reads the expression tree with recursion, so a deep filter or a long filter can overflow the stack there. The overflow stops the process, and your app cannot catch it. A list with `AsQueryable()` has the same risk.
+**If your app accepts filters from users, set `MaxInputLength`.** When a filter or a sort needs more stack than the thread has for the code of QueryKit, QueryKit throws a `ParsingException`. EF Core does not have this protection. It reads the expression tree with recursion, so a deep filter or a long filter can overflow the stack there. The overflow stops the process, and your app cannot catch it. A list with `AsQueryable()` has the same risk.
 
 ```csharp
 var config = new QueryKitConfiguration(config =>
@@ -925,7 +925,9 @@ Before you set a higher `MaxNestingDepth`, check the stack size of the threads t
 
 `MaxNestingDepth` does not limit a flat chain of `&&` or `||` clauses, but a long chain can also overflow the stack in EF Core. The same is true for a chain inside a group. `MaxInputLength` is the only limit on a chain. EF Core overflowed at about 716 clauses on a 1 MB stack, 345 clauses on a 512 KB stack, and 159 clauses on a 256 KB stack. On a 512 KB stack, that was about 3,791 characters. On a 256 KB stack, it was about 1,745 characters. Some hosts, such as IIS in-process hosting, run queries on threads with a small stack.
 
-The limits apply only to filter strings. A sort string has no limit, and the number of items in a list has no limit.
+For rows in memory, LINQ reads the rows after `ApplyQueryKitFilter` returns. If your app reads them on a thread with a smaller stack, QueryKit throws an `InsufficientExecutionStackException` there. For a sort with thousands of keys, LINQ itself can overflow the smaller stack.
+
+The limits apply only to filter strings. A sort string has no limit, and the number of items in a list has no limit. If your app accepts sorts from users, check the length of the sort string.
 
 Both settings come from the `IQueryKitParseLimits` interface. `QueryKitConfiguration` implements this interface, so a custom configuration class can implement `IQueryKitParseLimits` directly instead. A custom configuration class that does not implement it gets the default limits.
 

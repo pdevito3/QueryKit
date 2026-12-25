@@ -151,11 +151,14 @@ internal static class Symbols
         }
     }
 
-    public static bool IsPublic(this ISymbol? symbol)
+    /// <summary>Whether another project can name the symbol.</summary>
+    /// <param name="hasFriends">The assembly shows its internal symbols to another one.</param>
+    public static bool IsVisibleOutside(this ISymbol? symbol, bool hasFriends)
     {
         for (; symbol is not null and not INamespaceSymbol; symbol = symbol.ContainingSymbol)
         {
-            if (symbol.DeclaredAccessibility is not (Accessibility.Public or Accessibility.Protected or Accessibility.ProtectedOrInternal))
+            if (symbol.DeclaredAccessibility is not (Accessibility.Public or Accessibility.Protected or Accessibility.ProtectedOrInternal)
+                && !(hasFriends && symbol.DeclaredAccessibility is Accessibility.Internal or Accessibility.ProtectedAndInternal))
             {
                 return false;
             }

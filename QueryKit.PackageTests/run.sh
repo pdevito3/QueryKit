@@ -50,6 +50,7 @@ for sdk in "$@"; do
     orders=$'1\nTotal > 5 -> 1'
     check "an app that references the package" "$orders" "$(run Direct)"
     check "an app that references a project" "$orders" "$(run ThroughProject)"
+    check "an app that calls the internal code of a project" $'1\n1\nTotal > 5 -> 1\nTotal > 5 -> 1' "$(run Friend)"
     dotnet pack Library -c Release -m:1 -nr:false -o feed -p:QueryKitVersion=$version > pack.log || { cat pack.log; exit 1; }
     check "an app that references a package" "$orders" "$(run ThroughPackage)"
 

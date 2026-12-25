@@ -17,13 +17,18 @@ internal readonly struct ValuePairMaker<V>(Operand<V> left, Operand<V> right, Co
     public Step Make<TComparison>() where TComparison : struct, IComparison<V> => new ValuePairStep<V, TComparison>(left, right, op);
 }
 
-/// <summary>Two values of one type. It reads both sides, as C# does, and only an equality is true for a null.</summary>
+/// <summary>Two values of one type. Only an equality is true for a null.</summary>
 internal sealed class ValuePairStep<V, TComparison>(Operand<V> left, Operand<V> right, ComparisonOperator op) : PairStep
     where V : struct where TComparison : struct, IComparison<V>
 {
     public override bool Is(object? leftRow, object? rightRow)
     {
         var hasLeft = left.TryRead(leftRow, out var a);
+        if (!hasLeft && LiftedCall.SkipsRight<V>() && !op.IsEquality)
+        {
+            return false;
+        }
+
         var hasRight = right.TryRead(rightRow, out var b);
         return hasLeft && hasRight ? TComparison.Is(a, b) : op.IsEquality && hasLeft == hasRight != op.IsNegative;
     }

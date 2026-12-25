@@ -51,7 +51,8 @@ public sealed class QueryKitAnalyzer : DiagnosticAnalyzer
             }
 
             var walk = TypeDescriber.Run(_compilation, roots, context.CancellationToken);
-            ReportTypes(roots, walk);
+            var shapes = Shapes();
+            ReportTypes(roots, walk, shapes);
             ReportConversions(discovery);
             ReportSoundsLike();
 
@@ -59,20 +60,27 @@ public sealed class QueryKitAnalyzer : DiagnosticAnalyzer
             var exported = Carriers.Ids(_compilation.Assembly).ToArray();
             if (exported.Contains(""))
             {
-                var shapes = Shapes();
                 ReportMissingShapes(roots, shapes);
                 ReportMissingMembers(walk, shapes);
                 ReportMissingCarriers(discovery, exported);
             }
         }
 
-        private void ReportTypes(Root[] roots, TypeDescriber walk)
+        private void ReportTypes(Root[] roots, TypeDescriber walk, Dictionary<string, HashSet<string>> shapes)
         {
             foreach (var root in roots)
             {
-                if (_names.Problem(root.Type) is { } problem)
+                // A library can hold the shape of its own private type
+                if (_names.Problem(root.Type) is { } problem && !shapes.ContainsKey(_names.Key(root.Type)))
                 {
-                    Report(root.Kind == RootKind.Call ? Diagnostics.PrivateType : Diagnostics.MaybePrivateType, root.Site, _names.Key(root.Type), problem);
+                    if (root.Kind != RootKind.Call && problem.IsHidden)
+                    {
+                        Report(Diagnostics.MaybeNoShape, root.Site, _names.Key(root.Type), "generated code cannot name it: it is " + problem.Reason, problem.Fix);
+                    }
+                    else
+                    {
+                        Report(root.Kind == RootKind.Call ? Diagnostics.PrivateType : Diagnostics.MaybePrivateType, root.Site, _names.Key(root.Type), problem.Reason, problem.Fix);
+                    }
                 }
             }
 
@@ -107,7 +115,7 @@ public sealed class QueryKitAnalyzer : DiagnosticAnalyzer
                 var type = method.ContainingType;
                 if (_names.Problem(type) is { } problem)
                 {
-                    Report(Diagnostics.UnusableSoundsLike, method, type.Name, problem, "Make it internal or public.");
+                    Report(Diagnostics.UnusableSoundsLike, method, type.Name, problem.Reason, problem.Fix);
                 }
                 else if (type.Variables().Any() && !named.Any(root => root.Type.OriginalDefinition.Is(type)))
                 {
@@ -126,7 +134,14 @@ public sealed class QueryKitAnalyzer : DiagnosticAnalyzer
                     var fix = root.Type.AnonymousTypes().Any() ? "The type is anonymous, so no attribute can name it. Move the call to a .cs file."
                         : IsGenerated(root.Type) ? "Another generator also declares the type. Move the type to a project that this one references."
                         : $"Add this line to a .cs file: [assembly: QueryKit.QueryKitType(typeof({_names.Of(root.Type)}))]";
-                    Report(root.Kind == RootKind.Call ? Diagnostics.NoShape : Diagnostics.MaybeNoShape, root.Site, _names.Key(root.Type), fix);
+                    if (root.Kind == RootKind.Call)
+                    {
+                        Report(Diagnostics.NoShape, root.Site, _names.Key(root.Type), fix);
+                    }
+                    else
+                    {
+                        Report(Diagnostics.MaybeNoShape, root.Site, _names.Key(root.Type), Diagnostics.CannotSee, fix);
+                    }
                 }
             }
         }
@@ -150,7 +165,7 @@ public sealed class QueryKitAnalyzer : DiagnosticAnalyzer
             {
                 if (!exported.Contains(id))
                 {
-                    Report(Diagnostics.MaybeNoShape, trigger, trigger.Name,
+                    Report(Diagnostics.MaybeNoShape, trigger, trigger.Name, Diagnostics.CannotSee,
                         "A project that references this one gets no metadata for the types that it uses here. Add this line to a .cs file: "
                         + $"[assembly: QueryKit.Generated.QueryKitCarrier({ShapeEmitter.Literal(id)})]");
                 }

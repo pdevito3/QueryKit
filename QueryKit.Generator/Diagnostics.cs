@@ -5,9 +5,11 @@ using Microsoft.CodeAnalysis;
 /// <summary>The messages of the analyzer.</summary>
 internal static class Diagnostics
 {
+    public const string CannotSee = "another generator made the code, and the QueryKit generator cannot see such code";
+
     public static readonly DiagnosticDescriptor PrivateType = New("QK001", DiagnosticSeverity.Error,
         "QueryKit cannot read a private type",
-        "QueryKit cannot filter or sort '{0}', because generated code cannot name it: it is {1}. Make it internal or public.");
+        "QueryKit cannot filter or sort '{0}', because generated code cannot name it: it is {1}. {2}");
 
     public static readonly DiagnosticDescriptor NoTextConstructor = New("QK002", DiagnosticSeverity.Warning,
         "HasConversion<string> needs a constructor that takes a string",
@@ -35,7 +37,7 @@ internal static class Diagnostics
 
     public static readonly DiagnosticDescriptor MaybeNoShape = New("QK008", DiagnosticSeverity.Warning,
         "QueryKit can lack the metadata for a type",
-        "This use can filter or sort '{0}' in code that another generator made, and the QueryKit generator cannot see such code. {1}");
+        "This use can filter or sort '{0}', but {1}. {2}");
 
     public static readonly DiagnosticDescriptor MissingMember = New("QK009", DiagnosticSeverity.Warning,
         "QueryKit does not see a generated member",
@@ -43,7 +45,7 @@ internal static class Diagnostics
 
     public static readonly DiagnosticDescriptor MaybePrivateType = New("QK010", DiagnosticSeverity.Info,
         "QueryKit cannot read a private type",
-        "Generated code cannot name '{0}', because it is {1}. If it reaches a QueryKit call, the call throws. Make it internal or public.");
+        "Generated code cannot name '{0}', because it is {1}. If it reaches a QueryKit call, the call throws. {2}");
 
     private static DiagnosticDescriptor New(string id, DiagnosticSeverity severity, string title, string message)
         => new(id, title, message, "QueryKit", severity, isEnabledByDefault: true, customTags: WellKnownDiagnosticTags.CompilationEnd);

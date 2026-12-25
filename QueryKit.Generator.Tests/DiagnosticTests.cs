@@ -96,6 +96,30 @@ public class DiagnosticTests
     }
 
     [Fact]
+    public void QK004_a_collection_whose_item_type_generated_code_cannot_name()
+    {
+        var app = TestApp.Of("""
+            public class Order { public int Id { get; set; } = 1; public History Log { get; set; } = new(); public Inner Inner { get; set; } }
+            public struct Inner { public int Id => 2; public History Log => new(); }
+            public class History : IEnumerable<History.Entry>
+            {
+                public int Id => 3;
+                private class Entry;
+                IEnumerator<Entry> IEnumerable<Entry>.GetEnumerator() => throw new NotImplementedException();
+                System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => throw new NotImplementedException();
+            }
+            """, """
+            Console.WriteLine(new[] { new Order() }.ApplyQueryKitFilter("Id == 1 && Inner.Id == 2").Count());
+            Console.WriteLine(new[] { new History() }.ApplyQueryKitFilter("Id == 3").Count());
+            Console.WriteLine(new[] { new { Log = new History(), Id = 4 } }.ApplyQueryKitFilter("Id == 4").Count());
+            """).Build();
+
+        app.Places.Should().Equal("QK004 App.cs(1): Log", "QK004 App.cs(16): Log", "QK004 App.cs(2): Log");
+        app.Reports[0].GetMessage(null).Should().Be("QueryKit does not serve 'Order.Log', because its item type is private");
+        app.Run().Should().Equal("1", "1", "1");
+    }
+
+    [Fact]
     public void QK005_a_SoundsLike_method_that_generated_code_cannot_call()
     {
         var app = TestApp.Of("""
@@ -188,6 +212,39 @@ public class DiagnosticTests
         repaired.Reports.Should().BeEmpty();
         var app = TestApp.Of("public class Order { public int Id { get; set; } = 1; }", "Console.WriteLine(new Grid<Order>().Run([new()])); Probe.Members<Order>();");
         (app with { References = [repaired] }).Run().Should().Equal("1", "members of Order -> Id");
+    }
+
+    [Theory]
+    [InlineData("public static class Rows { internal class Row<T>", "'Lib.Rows.Row<Order>', but generated code cannot name it: it is internal to another assembly. Make it public, or make it internal and use InternalsVisibleTo.")]
+    [InlineData("public static class Rows { private class Row<T>", "'Lib.Rows.Row<Order>', but generated code cannot name it: it is private. Make it public, or make it internal and use InternalsVisibleTo.")]
+    public void QK008_a_library_that_filters_its_own_hidden_type(string row, string message)
+    {
+        var library = (new TestApp($$"""
+            namespace Lib;
+            {{row}} { public T Value { get; set; } = default!; }
+            public static int Find<T>(IEnumerable<T> rows) => rows.Select(x => new Row<T> { Value = x }).ApplyQueryKitFilter("Value != null").Count(); }
+            """) { Name = "Lib" }).Build();
+        library.Reports.Should().BeEmpty();
+        var app = (TestApp.Of("public class Order;", "_ = Lib.Rows.Find([new Order()]);") with { References = [library] }).Build();
+
+        app.Places.Should().Equal("QK008 App.cs(6): Find");
+        app.Reports[0].GetMessage(null).Should().Contain(message);
+    }
+
+    [Theory]
+    [InlineData("foo")]
+    [InlineData("foo,bar")]
+    public void QK001_a_type_behind_an_extern_alias(string aliases)
+    {
+        var library = (new TestApp("public class Order { public int Id { get; set; } = 1; }") { Name = "Lib", RunsGenerator = false }).Build();
+        TestApp App(string all) => TestApp.Of("extern alias foo;", """Console.WriteLine(new[] { new foo::Order() }.ApplyQueryKitFilter("Id == 1").Count());""")
+            with { References = [library with { Aliases = [.. all.Split(',')] }] };
+
+        var app = App(aliases).Build();
+
+        app.Places.Should().Equal("QK001 App.cs(6): ApplyQueryKitFilter");
+        app.Reports[0].GetMessage(null).Should().Contain($"it is in an assembly that has only an extern alias. Add the alias 'global' to the reference: Aliases=\"global,{aliases}\".");
+        App("global," + aliases).Run().Should().Equal("1");
     }
 
     [Fact]

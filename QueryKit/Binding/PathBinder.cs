@@ -127,11 +127,7 @@ internal readonly struct PathBinder(TypeShape row, IQueryKitConfiguration? confi
         var shape = row;
         for (var depth = 0; ; depth++)
         {
-            while (shape.Item is { } item)
-            {
-                shape = item;
-            }
-
+            shape = OperandType.LastItem(shape);
             var end = path.IndexOf('.');
             var segment = end < 0 ? path : path[..end];
             if (shape.Find(segment) is not { } member)

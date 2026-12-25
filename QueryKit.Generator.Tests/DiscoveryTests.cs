@@ -168,6 +168,32 @@ public class DiscoveryTests
         lines[3].Should().Contain(hasGenerator ? Missing : "members of Unused -> Id");
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void a_library_tells_its_friends_what_its_internal_code_filters(bool hasGenerator)
+    {
+        var library = new TestApp("""
+            [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("App")]
+            namespace Lib;
+            internal static class Ext
+            {
+                internal static int Search<T>(this IEnumerable<T> rows) where T : class => rows.ApplyQueryKitFilter("Id == 1").Count();
+            }
+            internal class Repo<T> where T : class { public int Count(IEnumerable<T> rows) => rows.ApplyQueryKitFilter("Id == 1").Count(); }
+            public class Rows { private protected static int Find<T>(IEnumerable<T> rows) where T : class => rows.ApplyQueryKitFilter("Id == 1").Count(); }
+            """) { Name = "Lib", RunsGenerator = hasGenerator }.Build();
+        library.Reports.Should().BeEmpty();
+
+        var lines = (TestApp.Of("using Lib;\nclass Stats : Lib.Rows { public static int Count() => Find([new Stat()]); }" + Rows, $$"""
+            Console.WriteLine(new List<Order> { new() }.Search() + new Repo<Item>().Count([new()]) + Stats.Count());
+            {{Members}}
+            """) with { References = [library] }).Run();
+
+        lines[..4].Should().Equal("3", "members of Order -> Id", "members of Item -> Id", "members of Stat -> Id");
+        lines[4].Should().Contain(Missing);
+    }
+
     [Fact]
     public void the_types_that_derived_properties_return()
     {
