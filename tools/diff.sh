@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs the corpus through v1 and through the working tree, then compares. Exits non-zero on an unlisted difference,
-# on an allowed difference that is unused, and on a corpus that lost cases.
+# on an allowed difference that is unused, and on a corpus that lost cases. It compares the working tree two times, because a large list
+# runs compiled code.
 set -euo pipefail
 cd "$(dirname "$0")"
 out=${QK_RESULTS:-$PWD/results}
@@ -22,5 +23,17 @@ for side in v1 working; do
     cat "$out/$side-harvest.jsonl" "$out/$side-matrix.jsonl" > "$out/$side.jsonl"
 done
 
-dotnet run --project Compare -- "$out/v1.jsonl" "$out/working.jsonl" Differential/obj/corpus \
-    Differential/expected-counts.json Differential/allowed-differences.json "$out/differences.txt"
+cat "$out/working-harvest.jsonl.large" "$out/working-matrix.jsonl.large" > "$out/working-large.jsonl"
+
+compare() { # <working cases> <report>
+    dotnet run --project Compare -- "$out/v1.jsonl" "$out/$1" Differential/obj/corpus \
+        Differential/expected-counts.json Differential/allowed-differences.json "$out/$2"
+}
+
+echo "Small lists"
+compare working.jsonl differences.txt
+echo "Large lists"
+compare working-large.jsonl differences-large.txt
+compiled=$(grep -c '"compiled":true' "$out/working-large.jsonl" || true)
+echo "$compiled filters ran compiled code"
+[ "$compiled" -eq 6196 ] || { echo "FAIL the number of filters that run compiled code changed"; exit 1; }

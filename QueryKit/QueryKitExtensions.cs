@@ -86,9 +86,7 @@ public static class QueryKitExtensions
         if (string.IsNullOrWhiteSpace(filter))
             return source;
 
-        var row = QueryKitMetadata.Of<TEntity>();
-        var first = FilterBinder<StepRange, StepBuilder>.Bind(filter, row, config, new StepBuilder(row)).Close();
-        return source.Where<TEntity>(new Func<object, bool>(first.Test));
+        return source.Where(RowFilter.Create<TEntity>(filter, config, compile: RowFilter.IsLarge(source)));
     }
 
     public static IOrderedEnumerable<T> ApplyQueryKitSort<T>(

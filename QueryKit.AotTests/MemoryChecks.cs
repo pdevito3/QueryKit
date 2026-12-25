@@ -3,10 +3,13 @@ namespace QueryKit.AotTests;
 using System.Runtime.CompilerServices;
 using Configuration;
 using Exceptions;
+using Generated;
+using Memory;
 
 /// <summary>
 /// Runs filters and sorts on rows in memory, and compares each row with the tree that a database gets. The two must give the same rows,
-/// the same exceptions, and the same order.
+/// the same exceptions, and the same order. A large list runs compiled code on the JIT and steps in the native app, so each filter also
+/// compares a large list with a small one.
 /// </summary>
 internal static class MemoryChecks
 {
@@ -36,6 +39,7 @@ internal static class MemoryChecks
     private static int _cases;
     private static int _withRows;
     private static int _failures;
+    private static int _compiled;
 
     /// <summary>Returns the number of filters and sorts that differ.</summary>
     public static int Run()
@@ -91,6 +95,12 @@ internal static class MemoryChecks
         }
 
         Console.WriteLine($"{_cases} filters and sorts of rows in memory, {_withRows} of them read rows, {_failures} differences from the tree");
+        if (_compiled > 0 != RuntimeFeature.IsDynamicCodeCompiled)
+        {
+            _failures++;
+            Console.WriteLine($"FAIL {_compiled} filters of large lists ran compiled code");
+        }
+
         return _failures;
     }
 
@@ -107,6 +117,18 @@ internal static class MemoryChecks
             };
         });
         Add(inMemory);
+        var large = Results(rows, () =>
+        {
+            var test = RowFilter.Create<T>(filter, config, compile: true);
+            _compiled += test.Target is Step ? 0 : 1;
+            return test;
+        });
+        if (large != inMemory)
+        {
+            _failures++;
+            Console.WriteLine($"FAIL {filter}: a large list gives {large}, and a small list gives {inMemory}");
+        }
+
         if (!hasTree)
         {
             Console.WriteLine($"{filter} in memory -> {inMemory}");

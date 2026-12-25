@@ -13,14 +13,15 @@ Four decisions came with the task and are not argued here:
 
 ```
 text -> FilterReader -> SyntaxNode[] -> FilterBinder -> TreeBuilder -> Expression<Func<T, bool>>   (IQueryable)
-                                             |      \-> StepBuilder -> Step chain                  (IEnumerable)
+                                             |      |-> StepBuilder -> Step chain                  (IEnumerable)
+                                             |      \-> CompiledBuilder -> compiled code           (a large list, on the JIT)
                                         TypeShape<T>
                                    (from the generator)
 ```
 
 1. `FilterReader` turns the text into a flat array of small structs. It knows the grammar and the configured names. It knows nothing about `T`.
 2. `FilterBinder` resolves names against `TypeShape<T>`, converts values, and applies the rules for allow lists, depth, and ignored clauses.
-3. The binder calls one of two builders. `TreeBuilder` makes an expression tree with v1's shape. `StepBuilder` makes a chain of small objects that test rows directly.
+3. The binder calls one of three builders. `TreeBuilder` makes an expression tree with v1's shape. `StepBuilder` makes a chain of small objects that test rows directly. `CompiledBuilder` uses both for a large list (section 6.3).
 
 Three limits hold whatever we build, so they come first.
 
@@ -28,7 +29,7 @@ Three limits hold whatever we build, so they come first.
 
 **A source generator never sees the output of another source generator.** A QueryKit call in a `.razor` file is such output, and so is a property that `[ObservableProperty]` makes from a field. An analyzer sees everything, so the package has one that compares the final compilation with the generated shapes. It turns each gap into a build error or warning that gives the fix (section 3.7).
 
-**"No `Compile()`" and "never slower at any row count" cannot both hold.** v2 was faster than v1 in every measured case up to 20,000 rows. From about 100,000 in-memory rows, a filter with several cheap clauses is slower, by up to about 3 times, and by up to about 5 times when a `Select` follows it. Section 6 has the numbers, and section 10 asks the user to accept the gap. Every time in this document is provisional, because the machine was loaded. The final benchmark (U9) decides what the README can claim.
+**"No `Compile()`" and "never slower at any row count" cannot both hold.** The steps alone are slower than v1 from about 20,000 rows. The user chose to compile the filter of a large list on the JIT. A Native AOT app has no JIT, so it uses only the steps. Section 6.3 has the rule and the numbers. Every time in this document is provisional, because the machine was loaded. The final benchmark (U9) decides what the README can claim.
 
 ## 2. Public API
 
@@ -39,7 +40,7 @@ Every public member of v1.18.0 is in this section. "Same" means the same name, s
 | v1 member | v2 | Reason |
 |---|---|---|
 | `QueryKitExtensions.ApplyQueryKit` (2 overloads) | Same | |
-| `QueryKitExtensions.ApplyQueryKitFilter` (2 overloads) | Same | The in-memory overload no longer compiles a tree |
+| `QueryKitExtensions.ApplyQueryKitFilter` (2 overloads) | Same | The in-memory overload compiles only the filter of a large list |
 | `QueryKitExtensions.ApplyQueryKitSort` (2 overloads) | Same | The in-memory overload no longer compiles a tree |
 | `FilterParser.ParseFilter<T>` | Same | |
 | `FilterParser.LogicalOperatorParser` | Removed | Its type comes from Sprache, and v2 does not use Sprache |
@@ -602,10 +603,10 @@ A deep filter puts loops inside loops. The thread that reads the rows can have a
 The extension method hands the first step to LINQ:
 
 ```csharp
-return source.Where<TEntity>(new Func<object, bool>(first.Test));
+return source.Where(RowFilter.Create<TEntity>(filter, config, compile: RowFilter.IsLarge(source)));
 ```
 
-A `Func<object, bool>` is a valid `Func<TEntity, bool>` for a class, and `ApplyQueryKitFilter` requires a class. LINQ keeps its fast paths for `ToList`, `Count`, and arrays. The filter stays lazy, keeps its order, and throws at the same moment as v1.
+`Step.Test` takes an `object`, so it is a valid `Func<TEntity, bool>` for a class, and `ApplyQueryKitFilter` requires a class. LINQ keeps its fast paths for `ToList`, `Count`, and arrays. The filter stays lazy, keeps its order, and throws at the same moment as v1.
 
 ### 6.2 Null rules, the same as v1
 
@@ -623,7 +624,74 @@ v2 also keeps the exceptions that v1 throws while rows are read: `OverflowExcept
 
 ### 6.3 Large lists
 
-The table below comes from the prototype. The finished steps measured higher on the same loaded machine: 1.12 for one number, 1.18 for the typical filter, and 2.99 for 20 clauses at 100,000 rows. At 1,000,000 rows, 20 clauses and a `Select` measured 4.97.
+`RowFilter` picks one of two tests for the rows. When the source is a `List<T>`, a `T[]`, or a `HashSet<T>` with 20,000 rows or more, and the app has a JIT, the test is compiled code. In every other case it is the linked steps. Both give the same rows, the same order, and the same exceptions at the same moment.
+
+The table shows the time divided by v1's time for parse, filter, and `ToList`, and the bytes of one call. "Now" is the public method. The numbers are provisional until U9. They are medians of 7 to 9 batches of thread CPU time on the same loaded machine, and the sides take turns.
+
+| Filter | Rows | Steps | Now | v1 bytes | Steps bytes | Now bytes |
+|---|---|---|---|---|---|---|
+| One number | 100 | 0.01 | 0.01 | 71,816 | 848 | 848 |
+| One number | 10,000 | 1.04 | 0.96 | 126,872 | 55,136 | 55,136 |
+| One number | 100,000 | 0.95 | 0.94 | 620,960 | 549,928 | 554,568 |
+| One number | 1,000,000 | 1.09 | 0.98 | 5,586,784 | 5,515,080 | 5,519,688 |
+| Typical (4 kinds of clause) | 100 | 0.01 | 0.01 | 218,256 | 592 | 592 |
+| Typical (4 kinds of clause) | 10,000 | 0.42 | 0.39 | 602,552 | 5,040 | 5,040 |
+| Typical (4 kinds of clause) | 100,000 | 0.90 | 0.95 | 4,105,952 | 47,440 | 54,168 |
+| Typical (4 kinds of clause) | 1,000,000 | 0.93 | 0.96 | 39,088,624 | 465,344 | 472,184 |
+| 5 numbers | 100 | 0.01 | 0.01 | 261,000 | 1,312 | 1,312 |
+| 5 numbers | 10,000 | 0.37 | 0.39 | 330,968 | 71,280 | 71,280 |
+| 5 numbers | 100,000 | 1.67 | 0.95 | 965,520 | 705,832 | 713,488 |
+| 5 numbers | 1,000,000 | 1.74 | 0.99 | 7,325,344 | 7,062,632 | 7,070,288 |
+| 20 numbers | 100 | 0.01 | 0.01 | 933,192 | 2,296 | 2,296 |
+| 20 numbers | 10,000 | 0.46 | 0.41 | 1,012,384 | 81,496 | 81,496 |
+| 20 numbers | 100,000 | 1.65 | 0.88 | 1,732,384 | 801,496 | 814,072 |
+| 20 numbers | 1,000,000 | 2.24 | 0.98 | 8,930,960 | 8,001,496 | 8,014,072 |
+| 6 clauses with "or" | 100 | 0.01 | 0.01 | 457,168 | 760 | 760 |
+| 6 clauses with "or" | 10,000 | 0.16 | 0.17 | 462,680 | 6,280 | 6,280 |
+| 6 clauses with "or" | 100,000 | 1.04 | 0.89 | 513,659 | 53,512 | 61,672 |
+| 6 clauses with "or" | 1,000,000 | 1.45 | 0.99 | 992,624 | 535,840 | 544,000 |
+| One text | 100 | 0.02 | 0.02 | 66,496 | 400 | 400 |
+| One text | 10,000 | 0.69 | 0.61 | 70,424 | 4,336 | 4,336 |
+| One text | 100,000 | 1.65 | 0.96 | 107,008 | 40,920 | 45,792 |
+| One text | 1,000,000 | 1.80 | 1.00 | 467,096 | 400,944 | 405,816 |
+| 20 texts | 100 | 0.01 | 0.01 | 818,192 | 2,456 | 2,456 |
+| 20 texts | 10,000 | 0.39 | 0.36 | 897,384 | 81,656 | 81,656 |
+| 20 texts | 100,000 | 1.17 | 0.96 | 1,617,384 | 801,656 | 816,448 |
+| 20 texts | 1,000,000 | 1.38 | 1.00 | 8,818,664 | 8,001,656 | 8,016,448 |
+| 5 texts without case | 100 | 0.01 | 0.01 | 298,723 | 832 | 832 |
+| 5 texts without case | 10,000 | 0.39 | 0.39 | 1,653,851 | 1,024 | 1,024 |
+| 5 texts without case | 100,000 | 0.71 | 0.71 | 13,904,808 | 2,656 | 2,688 |
+| 5 texts without case | 1,000,000 | 0.78 | 0.78 | 136,263,536 | 18,544 | 18,576 |
+| Arithmetic | 100 | 0.02 | 0.02 | 108,096 | 1,680 | 1,680 |
+| Arithmetic | 10,000 | 0.71 | 0.69 | 110,176 | 3,760 | 3,760 |
+| Arithmetic | 100,000 | 2.48 | 0.95 | 129,688 | 23,280 | 30,792 |
+| Arithmetic | 1,000,000 | 3.26 | 0.93 | 322,600 | 216,152 | 223,664 |
+| `^^` with 100 values | 100 | 0.01 | 0.01 | 2,202,964 | 5,824 | 5,824 |
+| `^^` with 100 values | 10,000 | 0.10 | 0.10 | 2,215,560 | 17,744 | 17,744 |
+| `^^` with 100 values | 100,000 | 0.39 | 0.37 | 2,324,416 | 126,592 | 126,624 |
+| `^^` with 100 values | 1,000,000 | 0.62 | 0.62 | 3,408,428 | 1,206,504 | 1,206,536 |
+| Items of a collection | 100 | 0.00 | 0.00 | 114,392 | 512 | 512 |
+| Items of a collection | 10,000 | 0.03 | 0.03 | 2,105,174 | 8,328 | 8,328 |
+| Items of a collection | 100,000 | 0.11 | 0.11 | 20,179,872 | 78,600 | 78,632 |
+| Items of a collection | 1,000,000 | 0.12 | 0.12 | 200,892,368 | 791,032 | 791,064 |
+
+**Which clauses compile.** `CompiledBuilder` binds each clause as a step first. The step decides whether the comparison is valid, so a wrong filter throws the same exception on both paths. For example, `Expression.MakeBinary` throws an `AmbiguousMatchException` for a `BigInteger` and a `byte`, and the step throws a `ParsingException`. The clause then also becomes a tree when compiled code is faster: a comparison of a member with a value or with a member, arithmetic, and a count. Every other clause stays a step, and the compiled code calls it. The steps are faster than compiled code for text without case, lists, and items of a collection, and they allocate nothing for each row. A filter that has only such clauses does not compile.
+
+**When it compiles.** `ApplyQueryKitFilter` compiles at the call, as v1 did. LINQ's own iterator then runs the test, with its fast loops for a list and an array, and an app that reads the result two times pays once. To compile at the first row, QueryKit needs its own iterator or one more call for each row. The cost is that `First()` on a large list also pays for `Compile()`: 0.02 to 0.7 ms, which is less than v1 paid on a list of any size.
+
+**Why 20,000 rows.** At this size the steps took 0.5 to 1.15 times the time of v1 for each kind of filter that we measured. On a smaller list they are further ahead. Above it, filters with number clauses and text clauses are slower than v1. The compiled code repays its cost at about 10,000 rows for 20 number clauses, 20,000 for one or five, and 40,000 for 20 text clauses or an "or" of six. So at 20,000 rows a filter can lose up to about 0.4 ms to the steps, but it does not lose to v1. A larger constant gives some filters a range where they are slower than v1.
+
+**Which sources count.** `TryGetNonEnumeratedCount` calls `ICollection<T>.Count`, and that is code of the app. It can throw, wait for a lock, or load the rows of a lazy collection at the call. So QueryKit asks only three common types whose count is certain to be cheap. For every other source the steps run. A `ReadOnlyCollection<T>`, a `Collection<T>`, and the result of a `Select` were at most about 1.2 times slower than compiled code at 200,000 rows, because the source itself costs more than the filter. A `Queue<T>`, an `ImmutableArray<T>`, and the values of a dictionary were up to about 2.7 times slower. Another type needs one more line in `RowFilter.IsLarge`.
+
+**The stack.** `Compile()` walks the tree with recursion and has no guard, so a deep filter could end the process. A filter of more than 512 characters runs the steps. In addition, `RuntimeHelpers.TryEnsureSufficientExecutionStack` must be true before the compile, and it guarantees about 128 KB on a 64-bit system. The first compile of a process needs the most stack, because .NET also compiles the code of `Compile()` then. With a limit of 1,024 characters, a new process overflowed on `(d+a+a+...) > 0`, where `d` is a `decimal?` and `a` is an `int`. Each `+a` there is a sum and a conversion. With 512 characters, 14 forms with names of one letter ran in 1,540 new processes, with 130 to 240 KB of stack left, on both runtimes, and none overflowed. Measure in a new process for each case when you change the limit. The limit does not depend on `MaxNestingDepth`. A test runs the longest forms on stacks of 256 KB, 512 KB, and 1 MB.
+
+**Native AOT.** The branch asks `RuntimeFeature.IsDynamicCodeCompiled`. The native compiler knows that the answer is false and removes the branch. `QueryKit.AotTests/run.sh` checks that the map of the native app does not have `CompiledBuilder`, and that no filter ran compiled code.
+
+**The proof.** `tools/diff.sh` compares both paths with v1 on the full corpus, and it fails when the number of filters that ran compiled code changes. `QueryKit.AotTests` compares the two paths with each other for each pair of types.
+
+#### The measurements of the prototype
+
+The steps lose on a large list because of one indirect call for each clause and row. These numbers led to the question in section 10. They come from the prototype of the steps, before `RowFilter`.
 
 v1 pays for `Compile()` on every call: 43 to 90 us for one clause, and 430 to 690 us for 20. v2 has no such cost, so it is far ahead on small lists. v1 then runs one compiled method per row, while v2 makes one indirect call per clause.
 
@@ -648,11 +716,11 @@ The gap is a near-constant 5 to 12 ns per row. The limit is the indirect calls: 
 
 A list of 1,000 values in `^^` goes the other way. v2 tests a hash set and is 2.5 to 8 times faster, even at 1,000,000 rows.
 
-We tried five ways to close the gap:
+We tried five ways to close the gap before the decision:
 
 | Alternative | Why it loses |
 |---|---|
-| Call `Compile()` once a filter has seen 16,384 rows | It breaks the "no `Compile()`" rule, and it does not reach v1 either. At 1,000,000 rows it measured 1.42 for one clause, 1.22 for 5, and 1.23 for the "or" filter |
+| Call `Compile()` once a filter has seen 16,384 rows | It does not reach v1. At 1,000,000 rows it measured 1.42 for one clause, 1.22 for 5, and 1.23 for the "or" filter |
 | QueryKit's own iterator that tests a window of rows at a time | LINQ's fast paths work only over its own iterators. `ToList` was up to 3.4 times slower than v1 |
 | A generated `switch` that runs a small program per row | Slower than the steps, up to 2.4 times v1 |
 | One step class per member, with the operator as a field | Slower per row, for 0.6 KB less per member |
@@ -667,9 +735,9 @@ A derived property or custom operation arrives as an `Expression`. Only `Compile
 | What `Compile()` does | Emits machine code, 54 us per lambda | Builds an interpreter, 2.6 us per lambda |
 | 100,000 rows | 2.75 ms, against 0.67 ms for a plain member | 18.7 ms, against 8.2 ms for a plain member |
 
-So the claim is exact this way: QueryKit never compiles a filter, and it compiles a user's lambda once per configuration object.
+QueryKit compiles a user's lambda once per configuration object, also for a small list.
 
-**Best alternative: C# interceptors that replace the `DerivedProperty` call and give the generator the lambda's source.** It would remove the last `Compile()`. It loses because a lambda can capture local variables, which an interceptor cannot reach. It can be added later with no API change.
+**Best alternative: C# interceptors that replace the `DerivedProperty` call and give the generator the lambda's source.** It would remove this `Compile()`. It loses because a lambda can capture local variables, which an interceptor cannot reach. It can be added later with no API change.
 
 `AsQueryable()` over a list is a third case. The .NET library compiles or interprets that tree itself, and v2 cannot change this.
 
@@ -716,7 +784,7 @@ QueryKit/
   Trees/           TreeBuilder.cs  ComparisonTrees.cs  BinaryTrees.cs  TextTrees.cs  ListTrees.cs
                    ValueTrees.cs  PathTrees.cs  SortTrees.cs  OperatorTemplates.cs  CallTemplates.cs
                    ConversionTemplates.cs  FilterValue.cs  InListValues.cs
-  Memory/          StepBuilder.cs  StepRange.cs  ComparisonSteps.cs  ValueSteps.cs  TextSteps.cs  TextTests.cs
+  Memory/          RowFilter.cs  CompiledBuilder.cs  StepBuilder.cs  StepRange.cs  ComparisonSteps.cs  ValueSteps.cs  TextSteps.cs  TextTests.cs
                    Paths.cs  PathSteps.cs  CollectionSteps.cs  PairSteps.cs  Operands.cs  Arithmetic.cs
                    OperatorCalls.cs  UserSteps.cs  TypeSteps.cs  SortKeys.cs
   Generated/       QueryKitMetadata.cs  TypeShape.cs  MemberShape.cs  Members.cs  Getters.cs  ValueKinds.cs
@@ -730,7 +798,7 @@ QueryKit.PackageTests/    builds the package and the consumer apps
 QueryKit.Benchmarks/
 ```
 
-`Syntax` depends on nothing in QueryKit except configuration and exceptions. `Binding` depends on `Syntax` and `Generated`. `Trees` and `Memory` depend on `Binding` and never on each other. The `GetExpression` methods in `Operators` call `Trees`.
+`Syntax` depends on nothing in QueryKit except configuration and exceptions. `Binding` depends on `Syntax` and `Generated`. `Trees` and `Memory` depend on `Binding`. `CompiledBuilder` is the only type of `Memory` that uses `Trees`, and `Trees` never uses `Memory`. The `GetExpression` methods in `Operators` call `Trees`.
 
 `MemberPath.cs` reads the path from a mapping lambda such as `x => x.Address.City`. It reads `MemberExpression.Member.Name`, which is a `System.Reflection` type. `ParsingException.cs` reads `Type.Name` for its message. `QueryKit/.editorconfig` turns the reflection ban off for only these two files and for the files that the SDK writes in `obj`.
 
@@ -832,14 +900,14 @@ Configuration:
 
 Two costs are not breaks, but users will see them. Under AOT, a member adds about 2.7 KB to the app (200 types with 10 members each added 5.3 MB). And hot reload does not pick up a new property until the app restarts.
 
-## 10. Open question for the user
+## 10. Decided question
 
-**Which method runs a filter over a large in-memory list?** The steps are up to about 3 times slower than v1 at 100,000 rows, and up to about 5 times slower at 1,000,000 rows with 20 clauses and a `Select`. Database queries are not affected.
+**Which method runs a filter over a large in-memory list?** The user chose A.
 
-- A, which is the recommendation. `Compile()` runs large lists on the JIT, and the steps run everything else. `Compile()` measured 0.56 to 1.05 of v1's time at 1,000,000 rows. QueryKit's own code gets no reflection, but .NET emits code for `Compile()`. A Native AOT app uses only the steps.
-- B. The steps run everything. QueryKit then has one in-memory path, the same on the JIT and under Native AOT.
+- A, chosen. `Compile()` runs large lists on the JIT, and the steps run everything else. QueryKit's own code gets no reflection, but .NET emits code for `Compile()`. A Native AOT app uses only the steps.
+- B. The steps run everything. QueryKit then has one in-memory path, the same on the JIT and under Native AOT. It was up to about 3 times slower than v1 at 100,000 rows.
 
-Linked steps and a block method without `Compile()` were both measured. Neither reached v1 at 1,000,000 rows in every case.
+Linked steps and a block method without `Compile()` were both measured. Neither reached v1 at 1,000,000 rows in every case. Section 6.3 describes what A became.
 
 ## 11. Evidence
 

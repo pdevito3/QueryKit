@@ -12,6 +12,8 @@ Both assemblies are named `QueryKit`. For that reason each side has its own buil
 - the matching rows, or the row order, in memory
 - the exception type, message, and public data
 
+It compares the rows of the working tree two times. A small list runs linked steps, and a large list runs compiled code. The second comparison calls the method for a large list on the same rows. Its cases are in `results/working-large.jsonl`, and its differences are in `results/differences-large.txt`.
+
 The corpus has two parts:
 
 - `harvest.sh` copies the tests and the README of commit `80fb0df` and records each QueryKit call that they make.
@@ -22,6 +24,7 @@ The exit code is 1 in each of these cases:
 - A difference is not in `Differential/allowed-differences.json`.
 - An entry in that file covers a different number of differences than its `Count`. An unused entry covers 0.
 - The number of cases differs from `Differential/expected-counts.json`.
+- The number of filters that ran compiled code differs from the number in `diff.sh`.
 
 An allowed difference looks like this. `Id` and `Field` are regular expressions. `V1` and `Working` are optional regular expressions for the two values. The case ids and the field names are in `results/differences.txt`.
 
