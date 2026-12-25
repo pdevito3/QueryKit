@@ -34,7 +34,6 @@ public class FilterReaderFuzzTests(ITestOutputHelper output)
         var culture = CultureInfo.CurrentCulture;
         do
         {
-            // An operator alias ignores case with the rules of the current culture
             CultureInfo.CurrentCulture = seed % 2 == 0 ? culture : CultureInfo.GetCultureInfo("tr-TR");
             var generator = new FilterGenerator(seed);
             for (var i = 0; i < CasesForEachSeed; i++)

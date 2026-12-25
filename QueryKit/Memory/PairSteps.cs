@@ -60,14 +60,13 @@ internal sealed class ReferencePairStep(Operand<object> left, Operand<object> ri
 /// <param name="right">The right side.</param>
 /// <param name="op">The operator.</param>
 /// <param name="mode">How an operator that ignores case changes the texts.</param>
-/// <param name="isOnItem">True for an item of a collection. A null item throws, and a null text of the row does not.</param>
-internal sealed class TextPairStep(Operand<object> left, Operand<object> right, ComparisonOperator op, CaseInsensitiveMode mode, bool isOnItem) : PairStep
+internal sealed class TextPairStep(Operand<object> left, Operand<object> right, ComparisonOperator op, CaseInsensitiveMode mode) : PairStep
 {
     public override bool Is(object? leftRow, object? rightRow)
     {
         if (!left.TryRead(leftRow, out var a))
         {
-            return isOnItem ? throw new NullReferenceException() : op.IsNegative;
+            return op.IsNegative;
         }
 
         right.TryRead(rightRow, out var b);

@@ -128,7 +128,7 @@ internal sealed class ItemPath(Operand<object> collection, TypeSteps steps, Item
 
     private IEnumerable<object?> Items(object? row, bool isNested) => collection.TryRead(row, out var items) ? steps.Items(items) : throw NoItems(isNested);
 
-    /// <summary>The exception for a null collection. v1 called LINQ on the first collection, and read a nested one with a foreach.</summary>
+    /// <summary>The exception that LINQ throws for a null collection. LINQ checks the first collection, and reads a nested one with a foreach.</summary>
     public static Exception NoItems(bool isNested) => isNested ? new NullReferenceException() : new ArgumentNullException("source");
 }
 

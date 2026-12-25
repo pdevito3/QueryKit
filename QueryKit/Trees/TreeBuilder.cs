@@ -14,7 +14,7 @@ internal readonly struct TreeBuilder(ParameterExpression row, bool useParameters
     {
         var op = comparison.Operator;
         var left = Read(comparison.Left, comparison.LeftAsText);
-        var type = comparison.LeftAsText ? OperandType.Of(QueryKitMetadata.Of<string>()) : comparison.Left.Type;
+        var type = comparison.Left.Type.WithText(comparison.LeftAsText);
         Expression right;
         if (!comparison.HasRight)
         {
@@ -73,7 +73,7 @@ internal readonly struct TreeBuilder(ParameterExpression row, bool useParameters
     private Expression Read(in BoundPath path, bool asText)
     {
         var value = PathTrees.Read(path, row);
-        return asText ? TextTrees.OfGuid(value) : value;
+        return !asText ? value : path.Type.IsCollection ? TextTrees.OfGuids(value, path.Type.Shape.Type) : TextTrees.OfGuid(value);
     }
 
     private Expression Value(ComparisonOperator op, in BoundValue value, Type left, CaseInsensitiveMode mode)

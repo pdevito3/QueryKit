@@ -1,6 +1,7 @@
 namespace QueryKit.UnitTests;
 
 using System.Collections.ObjectModel;
+using System.Linq.Expressions;
 using Exceptions;
 using FluentAssertions;
 
@@ -70,6 +71,16 @@ public class CollectionTypeFilterTests
         var result = rows.AsQueryable().ApplyQueryKitFilter($"{property} {operation}").ToList();
 
         result.Select(x => x.Name).Should().BeEquivalentTo(expected);
+    }
+
+    [Fact]
+    public void every_collection_on_a_path_is_selected_as_an_enumerable()
+    {
+        var visitor = new SelectManyVisitor();
+
+        visitor.Visit(FilterParser.ParseFilter<Folder>("""Folders.Folders.Folders.Name == "a" """));
+
+        visitor.ResultTypes.Should().Equal(typeof(IEnumerable<Folder>), typeof(IEnumerable<Folder>));
     }
 
     [Theory]
@@ -232,5 +243,23 @@ public class CollectionTypeFilterTests
     public class Child(string? name)
     {
         public string? Name { get; } = name;
+    }
+
+    public class Folder
+    {
+        public string? Name { get; set; }
+        public List<Folder> Folders { get; set; } = [];
+    }
+
+    private sealed class SelectManyVisitor : ExpressionVisitor
+    {
+        public List<Type> ResultTypes { get; } = [];
+
+        protected override Expression VisitMethodCall(MethodCallExpression node)
+        {
+            if (node.Method.Name == nameof(Enumerable.SelectMany))
+                ResultTypes.Add(((LambdaExpression)node.Arguments[1]).ReturnType);
+            return base.VisitMethodCall(node);
+        }
     }
 }

@@ -14,7 +14,6 @@ internal static class PathTrees
         }
 
         Expression value = row;
-        var isFirstCollection = true;
         var readsItems = false;
         foreach (var parent in path.Parents)
         {
@@ -22,20 +21,9 @@ internal static class PathTrees
             readsItems |= parent.Shape.Item is not null;
         }
 
-        value = Next(path.Last);
-        return path.ReadsItemsAsText ? TextTrees.OfGuids(value, path.Last.Shape.Type) : value;
+        return Next(path.Last);
 
-        Expression Next(Generated.MemberShape member)
-        {
-            if (!readsItems)
-            {
-                return member.On(value);
-            }
-
-            var items = isFirstCollection ? member.OnItems(value) : member.OnSelectedItems(value);
-            isFirstCollection = false;
-            return items;
-        }
+        Expression Next(Generated.MemberShape member) => readsItems ? member.OnItems(value) : member.On(value);
     }
 
     /// <summary>

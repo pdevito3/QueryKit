@@ -78,7 +78,7 @@ internal static class ValueTests
     {
         if (typeof(V) == typeof(Guid) && clause.AsText)
         {
-            return TextTests.OfGuid<V, TMaker>(maker, clause);
+            return maker.Make(new GuidTextTest<V>(new TextTest(clause)));
         }
 
         return clause switch
@@ -132,26 +132,11 @@ internal readonly struct ListTest<V>(List<V> items, HashSet<V>? set, bool isNega
 }
 
 /// <summary>What a clause gives for a null.</summary>
-internal enum NullResult : byte
+internal readonly struct NullTest(in BoundClause clause)
 {
-    False,
-    True,
+    private readonly bool _result = clause.Value is null ? clause.Operator.Value == OperatorValue.Equal : clause.Operator.IsNegative;
 
-    /// <summary>The clause calls a method on the item of a collection, and v1 did not look for a null first.</summary>
-    Throws
-}
-
-/// <param name="clause">The clause.</param>
-/// <param name="isText">True when the clause compares texts.</param>
-internal readonly struct NullTest(in BoundClause clause, bool isText)
-{
-    private readonly NullResult _result
-        = clause.Value is null ? clause.Operator.Value == OperatorValue.Equal ? NullResult.True : NullResult.False
-            : isText && clause.IsOnItem && clause.Operator.NeedsText(isText) ? NullResult.Throws
-            : clause.Operator.IsNegative ? NullResult.True
-            : NullResult.False;
-
-    public bool Is() => _result == NullResult.Throws ? throw new NullReferenceException() : _result == NullResult.True;
+    public bool Is() => _result;
 }
 
 internal sealed class NullStep(bool isNegative) : Step

@@ -11,5 +11,5 @@ Expect: FAIL a: reading throws System.IndexOutOfRangeException
 -    public readonly bool IsAt(char c) => Position < _text.Length && _text[Position] == c;
 +    public readonly bool IsAt(char c) => _text[Position] == c;
  
-     public bool SkipWhiteSpace()
+     public void SkipWhiteSpace()
      {

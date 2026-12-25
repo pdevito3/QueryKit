@@ -5,8 +5,6 @@ using Exceptions;
 using FluentAssertions;
 using WebApiTestProject.Entities.Recipes;
 
-// In a culture whose decimal separator is not '.', v1.14.2 read only the part of a '.' number before the '.'.
-// A '.' number that does not convert to the property type gives the same exception type as v1.14.2.
 public class DotNumberCultureTests
 {
     [Theory]
@@ -33,7 +31,7 @@ public class DotNumberCultureTests
     [InlineData("de-DE", "Rating ^^ [\"4.0\"]")]
     [InlineData("de-DE", "Rating > @4.4")]
     [InlineData("de-DE", "HaveMadeItMyself == 4.4")]
-    public void number_that_v1_14_2_also_converted_throws_parsing_exception(string cultureName, string input)
+    public void number_that_does_not_convert_to_the_property_type_throws_parsing_exception(string cultureName, string input)
     {
         var act = () => WithCulture(cultureName, () => FilterParser.ParseFilter<Recipe>(input));
 

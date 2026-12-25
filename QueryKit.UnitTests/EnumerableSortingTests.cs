@@ -1,5 +1,6 @@
 namespace QueryKit.UnitTests;
 
+using Exceptions;
 using FluentAssertions;
 using QueryKit.WebApiTestProject.Entities;
 using SharedTestingHelper.Fakes;
@@ -44,5 +45,34 @@ public class EnumerableSortingTests
         people[1].Id.Should().Be(personThree.Id);
         people[2].Id.Should().Be(personTwo.Id);
         people[3].Id.Should().Be(personOne.Id);
+    }
+
+    [Theory]
+    [InlineData("Age")]
+    [InlineData("Age ASC")]
+    public void a_sort_is_ascending_by_default(string sort) => Ages(sort).Should().Equal(10, 20, 50);
+
+    [Theory]
+    [InlineData("Age desc")]
+    [InlineData("-Age")]
+    [InlineData("-Age desc")]
+    [InlineData("-Age ASC")]
+    public void a_minus_or_desc_makes_a_sort_descending(string sort) => Ages(sort).Should().Equal(50, 20, 10);
+
+    [Theory]
+    [InlineData("Age nonsense")]
+    [InlineData("-Age nonsense")]
+    [InlineData("Title, -Age down")]
+    public void a_word_after_the_name_that_is_no_direction_throws(string sort)
+    {
+        var apply = () => Ages(sort);
+
+        apply.Should().Throw<QueryKitParsingException>().WithMessage("Invalid direction: *. Allowed values are 'asc' and 'desc'.");
+    }
+
+    private static IEnumerable<int?> Ages(string sort)
+    {
+        TestingPerson[] people = [new() { Age = 20 }, new() { Age = 50 }, new() { Age = 10 }];
+        return people.ApplyQueryKitSort(sort).Select(x => x.Age);
     }
 }

@@ -13,6 +13,8 @@ A developer filters on a property of a related object with a dotted path, and on
 - `collection-primitive-null` refuses to compare a list with null when its type is not nullable (`Tags == null`, `Tags != null`).
 - `collection-array` gives the same results on an array property (`Labels`) as on a list property (`Tags`).
 - `collection-in` matches when any value of a list is in the given list (`Tags ^^ ["dinner", "sweet"]`). `%^^` needs all values in the list. `!^^` matches when no value is in the list.
+- `collection-guid` compares a `Guid` of a child as a `Guid`. A text operator reads its text.
+- `collection-null-item` treats a null text in a list as a text that contains nothing (`Notes @=`, `Notes !@=`).
 
 ## How to get to it (user POV)
 
@@ -35,6 +37,8 @@ Preconditions:
 - **Primitive list, null.** Run `qk run collections-null --filter 'Tags != null'`. Exit `2`. Both targets have `error.type` `QueryKit.Exceptions.QueryKitParsingException` with `error.data.Reason` `RefusesNull`. The message names `#== 0` for an empty collection.
 - **Array property.** Run each filter above again with `Labels` in place of `Tags`. Each filter gives the same `titles` as the `Tags` filter. The `sql` reads the `text[]` column `r."Labels"`.
 - **In operator on a collection.** Run `qk run collections-in --filter 'Tags ^^ ["dinner", "sweet"]'`. Both targets give `Pancakes` and `Beef Stew`. The `sql` has `IN ('dinner', 'sweet')` inside `unnest(r."Tags")`. Then run `qk run collections-in-nested --filter 'Ingredients.Name ^^ ["salt"]'`. Both targets give `Beef Stew` and `Salt Bread`.
+- **Guid of a child.** Run `qk run collections-guid --filter 'Ingredients.Id == "{00000000-0000-0000-0000-000000000201}"'`. Both targets give `["Beef Stew"]`. The `sql` compares `i."Id"` with no cast. Then run `qk run collections-guid-text --filter 'Ingredients.Id _-= "201"'`. Both targets give `["Beef Stew"]`, and the `sql` has `i."Id"::text`.
+- **Null text in a list.** Run `qk run collections-null-text --filter 'Notes @= "crisp"'`. Both targets give `["Pancakes"]`. Then run `qk run collections-null-text-all-not --filter 'Notes %!@= "crisp"'`. Both targets give `["Pancakes", "Beef Stew"]`.
 
 ## Gotchas
 

@@ -116,7 +116,7 @@ internal sealed class NullableSteps<V, TKind> : TypeSteps<V?> where V : struct w
     public override Operand Row => new RowOperand<V>(typeof(V?));
 
     public override Step? Test(in BoundClause clause)
-        => ValueTests.Step<V, TKind, InnerNullableStepMaker<V?, V, Same<V?>>>(new(new NullTest(clause, clause.AsText)), clause);
+        => ValueTests.Step<V, TKind, InnerNullableStepMaker<V?, V, Same<V?>>>(new(new NullTest(clause)), clause);
 
     public override PairStep? Compare(ComparisonOperator op, Operand left, Operand right) => ValueSteps<V, TKind>.Instance.Compare(op, left, right);
 

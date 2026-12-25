@@ -21,7 +21,6 @@ internal static class Symbols
     public static ITypeSymbol? NullableValue(this ITypeSymbol type)
         => type is INamedTypeSymbol { ConstructedFrom.SpecialType: SpecialType.System_Nullable_T } nullable ? nullable.TypeArguments[0] : null;
 
-    /// <summary>The first <c>IEnumerable&lt;T&gt;</c> of a type other than a string, as in v1.</summary>
     public static ITypeSymbol? CollectionItem(this ITypeSymbol type)
     {
         if (type.SpecialType == SpecialType.System_String)

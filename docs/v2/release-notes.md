@@ -29,6 +29,10 @@ This version has breaking changes. Read the [migration guide](migration.md) befo
 - An operator, a type, and a value that do not fit together throw a `ParsingException` and not an `ArgumentException`.
 - A value that a `HasConversion<string>` type refuses throws a `ParsingException` before QueryKit reads any row.
 - A grammar error has the position where the text goes wrong, and it has no inner exception. QueryKit reports it before any other error in the text.
+- A `Guid` in a collection compares as a `Guid` and not as text. Uppercase letters do not matter, and a text that is not a `Guid` throws a `ParsingException`. The SQL has no cast to text.
+- Quotes beside arithmetic mean a text. `(Price + 1) > "Stock"` throws a `ParsingException`.
+- In a sort, only `asc` or `desc` can stand after `-Price`. Another word throws a `QueryKitParsingException`.
+- An operator alias ignores case in the same way in each culture.
 - `ComparisonOperator`, `LogicalOperator`, and `ArithmeticOperator` are sealed, and they do not inherit from `SmartEnum`.
 
 ## Removed
@@ -43,6 +47,12 @@ This version has breaking changes. Read the [migration guide](migration.md) befo
 - You can compare a derived property that returns a number or a date.
 - A derived property can contain an inner lambda that has its own parameter.
 - A path through two collections to a collection of values works, such as `Kids.Kids.Tags`.
+- A path through three collections works in EF Core.
+- A word that starts with `n`, such as the property name `nickname`, works on the right side.
+- Spaces after `[`, before `]`, and before a property list do not matter.
+- Two pairs of parentheses around arithmetic work, such as `((Price + Stock)) > 5`.
+- A `Guid?` accepts `null` with each comparison.
+- A null text in a collection does not stop a filter of rows in memory. It does not contain any text.
 - A filter or a sort that reads the items of a type that is a collection of itself, such as a `JObject`, throws a `QueryKitParsingException`. In 1.18.0 it did not end.
 - The texts that you set in `SoundsLikeOperator` and `DoesNotSoundLikeOperator` work.
 - A filter or a sort that is too deep or too long for the stack in QueryKit's own code throws a `ParsingException`. If a thread with a smaller stack reads rows in memory, it throws an `InsufficientExecutionStackException`. Both stopped the process before.

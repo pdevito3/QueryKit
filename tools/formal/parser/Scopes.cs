@@ -123,27 +123,27 @@ internal static class Scopes
         new Sequences("clauses", Default, 12, ["?"], ["a==1", "&&", "||", "(", ")", " "], 8) { Expected = (2_015_539, 1_743) },
 
         // A parenthesis is a list, arithmetic, or a group. "||a==1" is a clause after the parenthesis or inside it.
-        new Sequences("parentheses", Default, 12, ["?"], ["(", ")", "a", "+", ",", "==1", "||a==1"], 8) { Expected = (6_725_601, 131) },
+        new Sequences("parentheses", Default, 12, ["?"], ["(", ")", "a", "+", ",", "==1", "||a==1"], 8) { Expected = (6_725_601, 132) },
 
         // More than one list, sum, and group in a filter, so a decision about one parenthesis can be wrong for a later one
-        new Sequences("nested parentheses", Default, 12, ["?"], ["(", ")", "a", "a==1", "(a+a)", "(a,a)", "==1", "||"], 7) { Expected = (2_396_745, 292) },
+        new Sequences("nested parentheses", Default, 12, ["?"], ["(", ")", "a", "a==1", "(a+a)", "(a,a)", "==1", "||"], 7) { Expected = (2_396_745, 305) },
 
-        // The same question with whitespace at each place, because a space before a parenthesis makes it no list
-        new Sequences("spaces", Default, 12, ["?"], ["(", ")", "a", "+", "==1", " "], 8) { Expected = (2_015_539, 688) },
+        // The same question with whitespace at each place
+        new Sequences("spaces", Default, 12, ["?"], ["(", ")", "a", "+", "==1", " "], 8) { Expected = (2_015_539, 782) },
 
         // Each nesting of sums and products, on the left and on the right of a comparison
-        new Sequences("arithmetic", Default, 12, ["(?)==1", "(a+1)==(?)"], ["a", "1", "+", "-", "*", "(", ")"], 7) { Expected = (1_921_600, 9_033) },
+        new Sequences("arithmetic", Default, 12, ["(?)==1", "(a+1)==(?)"], ["a", "1", "+", "-", "*", "(", ")"], 7) { Expected = (1_921_600, 9_321) },
 
         // Each arithmetic sign, "-5" after a sign, and a decimal point
         new Sequences("signs", Default, 12, ["(a?a)==1"], ["+", "-", "*", "/", "%", " ", "1", ".", "a"], 5) { Expected = (66_430, 5_328) },
 
-        // Each kind of value after a name. "n" starts null and no word, "&&a==1" is a clause after the value.
-        new Sequences("values", Default, 12, ["a==?"], ["a", ".", "1", "-", "\"", "null", "n", "[", "]", ",", "@", " ", "&&a==1"], 6) { Expected = (5_229_043, 42_849) },
+        // Each kind of value after a name. "n" makes a word that starts or ends with null, "&&a==1" is a clause after the value.
+        new Sequences("values", Default, 12, ["a==?"], ["a", ".", "1", "-", "\"", "null", "n", "[", "]", ",", "@", " ", "&&a==1"], 6) { Expected = (5_229_043, 58_090) },
 
         // The value after a list is no path, and the value after arithmetic can be arithmetic
-        new Sequences("values after a parenthesis", Default, 12, ["(a)==?", "(a+1)==?"], ["a", ".", "1", "\"", "null", "[", "]", "@", " ", "(", ")", "+"], 5) { Expected = (542_906, 5_362) },
+        new Sequences("values after a parenthesis", Default, 12, ["(a)==?", "(a+1)==?"], ["a", ".", "1", "\"", "null", "[", "]", "@", " ", "(", ")", "+"], 5) { Expected = (542_906, 6_310) },
 
-        new Sequences("list items", Default, 12, ["a==[?]"], ["a", "1", "null", "\"", ",", ".", " ", "-"], 6) { Expected = (299_593, 5_185) },
+        new Sequences("list items", Default, 12, ["a==[?]"], ["a", "1", "null", "\"", ",", ".", " ", "-"], 6) { Expected = (299_593, 9_947) },
 
         // Three or more quotes, quotes inside them, and the padding
         new Sequences("quotes", Default, 12, ["a==?"], ["\"", " ", "a"], 11) { Expected = (265_720, 4_695) },
@@ -162,12 +162,12 @@ internal static class Scopes
 
         // A query name that holds a comma, a parenthesis, or a sign, beside the same characters as grammar. The longest name wins,
         // and "A" shows that case does not count.
-        new Sequences("query names", QueryNames, 30, ["?"], ["(", ")", "A", " + b", ", b", " (b)", "+a", ",", "==1"], 7) { Expected = (5_380_840, 154) },
+        new Sequences("query names", QueryNames, 30, ["?"], ["(", ")", "A", " + b", ", b", " (b)", "+a", ",", "==1"], 7) { Expected = (5_380_840, 158) },
 
         // An alias is a whole word, the longest one wins, and the default texts stay valid
-        new Sequences("alias operators", Aliases, 30, ["a?1"], [" ", "eq", "EQ", "not", "all", "*", "%", "=="], 6) { Expected = (299_593, 15_912) },
+        new Sequences("alias operators", Aliases, 30, ["a?1"], [" ", "eq", "EQ", "not", "all", "*", "%", "=="], 6) { Expected = (299_593, 19_701) },
         new Sequences("alias logicals", Aliases, 30, ["a==1?a==1"], [" ", "and", "OR", "&&", "||", "a", "==1", "(", ")"], 6) { Expected = (597_871, 3_462) },
-        new Sequences("alias clauses", Aliases, 30, ["?"], ["a", "(", ")", ",", "+", " ", " eq 1", " or "], 7) { Expected = (2_396_745, 678) },
+        new Sequences("alias clauses", Aliases, 30, ["?"], ["a", "(", ")", ",", "+", " ", " eq 1", " or "], 7) { Expected = (2_396_745, 733) },
 
         // An alias that is an arithmetic sign: first for a comparison, then for "and". Both at the same time is out of scope.
         new Sequences("minus compares", MinusCompares, 12, ["?"], ["a", "1", " - ", " > ", "(", ")", "&&", " + "], 7) { Expected = (2_396_745, 540) },
@@ -185,7 +185,7 @@ internal static class Scopes
         new Repeats("repeats when plus joins", PlusJoins, 12, ["a", "1", " - ", " > ", "(", ")", " * ", " + "], 32) { Expected = (383_688, 35) },
 
         // The words of a sort, with "-" and "." inside and before a name
-        new Sequences("sorts", Default, 12, ["?"], ["a", "b", "-", ",", " ", ".", "asc", "DESC"], 7) { IsSort = true, Expected = (2_396_745, 1_800_205) }
+        new Sequences("sorts", Default, 12, ["?"], ["a", "b", "-", ",", " ", ".", "asc", "DESC"], 7) { IsSort = true, Expected = (2_396_745, 1_680_993) }
     ];
 }
 

@@ -17,7 +17,7 @@ internal readonly struct LeftSide
         _row = row;
         _path = path;
         _asText = asText;
-        Type = asText ? OperandType.Of(QueryKitMetadata.Of<string>()) : path.Type;
+        Type = path.Type.WithText(asText);
     }
 
     public LeftSide(Operand result)
@@ -36,7 +36,7 @@ internal readonly struct LeftSide
 
     public Operand Read() => _result ?? Paths.Read(_row!, _path, _asText);
 
-    public ItemPath ReadItems() => Paths.ReadItems(_row!, _path);
+    public ItemPath ReadItems() => Paths.ReadItems(_row!, _path, _asText);
 
     /// <summary>Makes the step for a clause with one value. Returns null when the type does not have the operator.</summary>
     /// <param name="clause">The clause on the value, or on each item.</param>
@@ -48,7 +48,7 @@ internal readonly struct LeftSide
             return null;
         }
 
-        var withText = clause with { AsText = _asText || _path.ReadsItemsAsText };
+        var withText = clause with { AsText = _asText };
         return _path.Body is null ? Paths.Test(_path, withText, all) : Paths.TestLambda(_path, withText, all);
     }
 }
@@ -69,7 +69,7 @@ internal static class Paths
             read = path.Last.Read(Read(row.InMemory.Row, path.Parents));
         }
 
-        return asText ? new GuidTextOperand((Operand<Guid>)read) : read;
+        return asText ? TextOf(read) : read;
     }
 
     /// <summary>Reads the members of an owner one after the other.</summary>
@@ -89,12 +89,12 @@ internal static class Paths
     }
 
     /// <summary>Reads the items of a path that is a collection or that goes through one.</summary>
-    public static ItemPath ReadItems(TypeShape row, in BoundPath path)
+    public static ItemPath ReadItems(TypeShape row, in BoundPath path, bool asText)
     {
         StackGuard.Reserve(path.Parents.Length);
         return path.Body is not null
-            ? new ItemPath((Operand<object>)Read(row, path, asText: false), path.Type.Shape.InMemory)
-            : ReadItems(row.InMemory.Row, [.. path.Parents, path.Last], path.ReadsItemsAsText, level: 1);
+            ? new ItemPath((Operand<object>)Read(row, path, asText: false), path.Type.Shape.InMemory, value: asText ? TextOf(path.Type.Shape.InMemory.Row) : null)
+            : ReadItems(row.InMemory.Row, [.. path.Parents, path.Last], asText, level: 1);
     }
 
     // Each collection reads the one inside it
@@ -117,7 +117,7 @@ internal static class Paths
         var rest = path[(i + 1)..];
         if (rest.IsEmpty)
         {
-            return new ItemPath(collection, items);
+            return new ItemPath(collection, items, value: asText ? TextOf(items.Row) : null);
         }
 
         foreach (var member in rest)
@@ -129,8 +129,10 @@ internal static class Paths
         }
 
         var value = Read(items.Row, rest);
-        return new ItemPath(collection, items, value: asText ? new GuidTextOperand((Operand<Guid>)value) : value);
+        return new ItemPath(collection, items, value: asText ? TextOf(value) : value);
     }
+
+    private static GuidTextOperand TextOf(Operand guid) => new((Operand<Guid>)guid);
 
     public static Step? Test(in BoundPath path, in BoundClause clause, bool all)
     {

@@ -72,13 +72,11 @@ internal ref struct FilterReader
 
     private int ReadClause()
     {
-        var followsSpace = _lexer.SkipWhiteSpace();
+        _lexer.SkipWhiteSpace();
         if (_lexer.IsAt('('))
         {
             ParseError.ThrowIfTooDeep(_depth + 1, _maxDepth);
-
-            // v1 reads a property list only when no whitespace is before the parenthesis inside its clause
-            if (!followsSpace && TryReadComparedList(out var list, out var listOp, out var listFlags))
+            if (TryReadComparedList(out var list, out var listOp, out var listFlags))
             {
                 return AddComparison(list, listOp, listFlags, ReadValue());
             }
@@ -110,10 +108,7 @@ internal ref struct FilterReader
         return clauses;
     }
 
-    /// <summary>
-    /// Reads names in parentheses and the operator after them. One name is also a list, as in <c>(Title) == "a"</c>.
-    /// v1 does not compare a list with a property path or with arithmetic, so that is no list.
-    /// </summary>
+    /// <summary>Reads names in parentheses and the operator after them. One name is also a list, as in <c>(Title) == "a"</c>.</summary>
     private bool TryReadComparedList(out int list, out byte op, out NodeFlags flags)
     {
         var start = _lexer.Position;
@@ -274,27 +269,22 @@ internal ref struct FilterReader
         var start = _lexer.Position;
         var items = new Chain(NodeKind.List);
         _lexer.Position++;
-        while (true)
+        do
         {
-            // v1 reads whitespace around a comma, but not after '[' or before ']'
+            _lexer.SkipWhiteSpace();
             if (!_lexer.TryListItem(out var item))
             {
                 throw Error();
             }
 
             items.Append(_nodes.Add(item), ref _nodes);
-            if (_lexer.TryTake(']'))
-            {
-                break;
-            }
-
             _lexer.SkipWhiteSpace();
-            if (!_lexer.TryTake(','))
-            {
-                throw Error();
-            }
+        }
+        while (_lexer.TryTake(','));
 
-            _lexer.SkipWhiteSpace();
+        if (!_lexer.TryTake(']'))
+        {
+            throw Error();
         }
 
         var list = items.CloseAlways(ref _nodes);

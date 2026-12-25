@@ -36,7 +36,7 @@ public sealed class InnerNullableMember<TOwner, V, TKind, TGet>(string name, Fun
     public override TypeShape Shape { get; } = new NullableShape<V, TKind>();
 
     internal override Step? Test(in BoundClause clause)
-        => ValueTests.Step<V, TKind, InnerNullableStepMaker<TOwner, V, TGet>>(new(new NullTest(clause, clause.AsText)), clause);
+        => ValueTests.Step<V, TKind, InnerNullableStepMaker<TOwner, V, TGet>>(new(new NullTest(clause)), clause);
 
     internal override Step Through(Step next) => new InnerPathStep<TOwner, V?, TGet>((InnerStep<V?>)next);
 
@@ -88,12 +88,6 @@ public sealed class InnerCollectionMember<TOwner, TCollection, TItem, TGet>(
     {
         var item = Expression.Parameter(typeof(TOwner), "y");
         return MemberCalls<TOwner, TItem>.SelectMany(items, On(item), item);
-    }
-
-    internal override MethodCallExpression OnSelectedItems(Expression items)
-    {
-        var item = Expression.Parameter(typeof(TOwner), "y");
-        return MemberCalls<TOwner, TItem>.SelectMany<TCollection>(items, On(item), item);
     }
 
     internal override Step? Test(in BoundClause clause)

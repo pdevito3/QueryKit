@@ -1,14 +1,14 @@
-Breaks: a sum in two parentheses is compared, as in ((a+a))==1
+Breaks: an operator counts only for the parenthesis around it, so ((a+a))==1 is no filter
 Run: real parentheses
-Expect: FAIL c: the reader Reads, and the reference Rejects
+Expect: FAIL c: the reader Rejects, and the reference Reads
 
 --- a/QueryKit/Syntax/ParenthesisScan.cs
 +++ b/QueryKit/Syntax/ParenthesisScan.cs
-@@ -77,7 +77,6 @@ internal struct ParenthesisScan()
+@@ -77,6 +77,7 @@ internal struct ParenthesisScan()
                          _arithmetic = innermostOfRun;
                      }
  
--                    innermostHasOperator = false;
++                    hasOperator = false;
                      innermostOfRun = text[..innermostOfRun].LastIndexOf('(');
                      openOfRun--;
                  }

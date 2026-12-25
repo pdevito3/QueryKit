@@ -79,9 +79,9 @@ internal sealed partial class Reference
     // clause = list | arithmetic | comparison | group
     private Tree? Clause() => Try(PropertyList) ?? Try(Arithmetic) ?? Try(Comparison) ?? Try(Group);
 
-    // list = "(" name { "," name } ")" operator value. No space is before it, and the value is no path with a dot.
+    // list = "(" name { "," name } ")" operator value. The value is no path with a dot.
     private Tree? PropertyList()
-        => InParentheses(Names) is { } names && Operator() is { } op
+        => Spaced(() => InParentheses(Names)) is { } names && Operator() is { } op
             && Value() is { } value && !(value.Kind == "Bare" && TextOf(value).Contains('.'))
                 ? Compare(names, op, value)
                 : null;
@@ -103,12 +103,14 @@ internal sealed partial class Reference
         return new Tree("PropertyList", [.. names]);
     }
 
-    // arithmetic = "(" sum with an operator of its own ")" operator ( "(" sum ")" | value )
+    // arithmetic = "(" sum with an operator in it ")" operator ( "(" sum ")" | value )
     private Tree? Arithmetic()
-        => Spaced(SumInParentheses) is { Kind: not ("Name" or "Number" or "Group") } left && Operator() is { } op
+        => Spaced(SumInParentheses) is { } left && HasOperator(left) && Operator() is { } op
             && (Try(() => Spaced(SumInParentheses)) ?? Value()) is { } right
                 ? Compare(left, op, right)
                 : null;
+
+    private static bool HasOperator(Tree sum) => sum.Kind == "Group" ? HasOperator(sum.Children[0]) : sum.Children.Length > 0;
 
     private Tree? SumInParentheses() => InParentheses(Sum);
 
@@ -182,15 +184,15 @@ internal sealed partial class Reference
         return found;
     }
 
-    // value = [ "@" ] ( list of items | literal | path ). A word that starts with a small n is no value.
+    // value = [ "@" ] ( list of items | literal | path ). The path "null" is null.
     private Tree? Value()
     {
         var hasAt = Take("@");
-        var value = Spaced(() => Try(ItemList) ?? Literal() ?? (IsHere("n") ? null : Match("Bare", Path())));
+        var value = Spaced(() => Try(ItemList) ?? Literal() ?? Word(Path()));
         return value is null ? null : value with { HasAt = hasAt };
     }
 
-    // list of items = "[" item { "," item } "]". A space is right only around a comma.
+    // list of items = "[" item { "," item } "]"
     private Tree? ItemList()
     {
         var start = _at;
@@ -202,20 +204,22 @@ internal sealed partial class Reference
         var items = new List<Tree>();
         do
         {
-            if ((Literal() ?? Match("Bare", Identifier())) is not { } item)
+            if (Spaced(() => Literal() ?? Word(Identifier())) is not { } item)
             {
                 return null;
             }
 
             items.Add(item);
         }
-        while (TakeSpaced(","));
+        while (Take(","));
 
         return Take("]") ? new Tree("List", start, _at - start, [.. items]) : null;
     }
 
+    private Tree? Word(Regex regex) => Match("Bare", regex) is { } word ? TextOf(word) == "null" ? word with { Kind = "Null" } : word : null;
+
     private Tree? Literal()
-        => Match("Null", Null()) ?? Match("Guid", Guid()) ?? Match("Date", Date()) ?? Match("Time", Time()) ?? Match("Number", Number()) ?? Quoted();
+        => Match("Guid", Guid()) ?? Match("Date", Date()) ?? Match("Time", Time()) ?? Match("Number", Number()) ?? Quoted();
 
     // Three or more quotes close with the same number of quotes. The text between them loses one space at each end when both ends have one.
     private Tree? Quoted()
@@ -237,9 +241,6 @@ internal sealed partial class Reference
         var isPadded = raw.Success && content.Value.StartsWith(' ') && content.Value.EndsWith(' ') && content.Value.Trim(' ') != "";
         return isPadded ? new Tree("Text", content.Index + 1, content.Length - 2) : new Tree("Text", content.Index, content.Length);
     }
-
-    [GeneratedRegex(@"\Gnull")]
-    private static partial Regex Null();
 
     [GeneratedRegex(@"\G[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")]
     private static partial Regex Guid();

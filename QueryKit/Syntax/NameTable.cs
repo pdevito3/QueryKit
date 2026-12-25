@@ -9,11 +9,6 @@ using Configuration;
 /// </summary>
 internal readonly struct NameTable
 {
-    // The order in which v1 compares the aliases, which decides between two operators with the same text.
-    // Each number is the value of a comparison operator.
-    private static ReadOnlySpan<byte> AliasOrder =>
-        [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 23, 15, 16, 17, 18, 19, 20, 21, 22, 13, 14];
-
     private static readonly string[] DefaultTexts =
     [
         "==", "!=", ">", "<", ">=", "<=", "@=", "_=", "_-=", "!@=", "!_=", "!_-=", "^^", "~~", "!~",
@@ -22,8 +17,7 @@ internal readonly struct NameTable
 
     private readonly IQueryKitConfiguration? _config;
 
-    // Bit n is set when the operator AliasOrder[n] has a text that is not the default one
-    private readonly uint _aliases;
+    private readonly uint _operatorsWithAlias;
 
     public NameTable(IQueryKitConfiguration? config)
     {
@@ -33,11 +27,11 @@ internal readonly struct NameTable
             return;
         }
 
-        for (var i = 0; i < AliasOrder.Length; i++)
+        for (var op = 0; op < DefaultTexts.Length; op++)
         {
-            if (OperatorText(config, AliasOrder[i]) != DefaultTexts[AliasOrder[i]])
+            if (OperatorText(config, op) != DefaultTexts[op])
             {
-                _aliases |= 1u << i;
+                _operatorsWithAlias |= 1u << op;
             }
         }
 
@@ -57,19 +51,19 @@ internal readonly struct NameTable
         op = 0;
         caseInsensitive = false;
         var longest = 0;
-        for (var left = _aliases; left != 0; left &= left - 1)
+        for (var left = _operatorsWithAlias; left != 0; left &= left - 1)
         {
-            var candidate = AliasOrder[BitOperations.TrailingZeroCount(left)];
+            var candidate = BitOperations.TrailingZeroCount(left);
             var alias = OperatorText(_config!, candidate);
             var appendix = _config!.CaseInsensitiveAppendix;
             if (alias?.Length > longest && MatchAlias(text, alias, "", ref reached))
             {
-                (longest, op, caseInsensitive) = (alias.Length, candidate, false);
+                (longest, op, caseInsensitive) = (alias.Length, (byte)candidate, false);
             }
 
-            if (alias?.Length + appendix?.Length > longest && MatchAlias(text, alias, appendix, ref reached))
+            if (alias?.Length + appendix?.Length > longest && MatchAlias(text, alias!, appendix!, ref reached))
             {
-                (longest, op, caseInsensitive) = (alias!.Length + appendix!.Length, candidate, true);
+                (longest, op, caseInsensitive) = (alias!.Length + appendix!.Length, (byte)candidate, true);
             }
         }
 
@@ -77,7 +71,7 @@ internal readonly struct NameTable
     }
 
     /// <summary>An alias is a whole word: whitespace or the end of the text must follow it.</summary>
-    public static bool MatchAlias(ReadOnlySpan<char> text, ReadOnlySpan<char> alias, ReadOnlySpan<char> appendix, ref int reached)
+    public static bool MatchAlias(ReadOnlySpan<char> text, string alias, string appendix, ref int reached)
     {
         var matched = CommonLength(text, alias);
         if (matched == alias.Length)
@@ -88,19 +82,6 @@ internal readonly struct NameTable
         reached = Math.Max(reached, matched);
         return matched == alias.Length + appendix.Length
             && (matched == text.Length || char.IsWhiteSpace(text[matched]));
-
-        // v1 compares an alias with the rules of the current culture
-        static int CommonLength(ReadOnlySpan<char> text, ReadOnlySpan<char> alias)
-        {
-            var i = 0;
-            while (i < alias.Length && i < text.Length
-                && (text[i] == alias[i] || char.ToLower(text[i]) == char.ToLower(alias[i])))
-            {
-                i++;
-            }
-
-            return i;
-        }
     }
 
     /// <summary>The length of the longest query name that starts the text, or 0.</summary>
@@ -125,13 +106,7 @@ internal readonly struct NameTable
                 continue;
             }
 
-            var matched = 0;
-            while (matched < name.Length && matched < text.Length
-                && (text[matched] == name[matched] || char.ToLowerInvariant(text[matched]) == char.ToLowerInvariant(name[matched])))
-            {
-                matched++;
-            }
-
+            var matched = CommonLength(text, name);
             reached = Math.Max(reached, matched);
             if (matched == name.Length && (matched == text.Length || !ContinuesPath(text[matched])))
             {
@@ -142,9 +117,21 @@ internal readonly struct NameTable
         return longest;
     }
 
+    private static int CommonLength(ReadOnlySpan<char> text, string name)
+    {
+        var i = 0;
+        while (i < name.Length && i < text.Length
+            && (text[i] == name[i] || char.ToLowerInvariant(text[i]) == char.ToLowerInvariant(name[i])))
+        {
+            i++;
+        }
+
+        return i;
+    }
+
     private static bool ContinuesPath(char c) => char.IsLetterOrDigit(c) || c is '_' or '.';
 
-    private static string? OperatorText(IQueryKitConfiguration config, byte op) => op switch
+    private static string? OperatorText(IQueryKitConfiguration config, int op) => op switch
     {
         0 => config.EqualsOperator,
         1 => config.NotEqualsOperator,

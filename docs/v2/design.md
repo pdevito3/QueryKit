@@ -456,22 +456,28 @@ An opening parenthesis can start a group, an arithmetic expression, or a propert
 
 1. The parenthesis holds only names, one or more, and an operator follows it. It is a property list. `(Title) == "a"` is a list of one name.
 2. It holds a comparison operator. It is a group.
-3. Otherwise it is arithmetic, and it needs an arithmetic operator at its own level. `((Age) + 1) > 6` is valid. `((Age + 1)) > 6` and `(5) < Age` are errors, as in v1.
+3. Otherwise it is arithmetic, and it needs an arithmetic operator at its own level. `((Age) + 1) > 6` and `((Age + 1)) > 6` are valid. `(5) < Age` is an error, as in v1.
+
+Whitespace before or inside the parenthesis changes nothing.
 
 One scan classifies every parenthesis nested inside, so the cost stays linear. There is one exception: a configuration that uses arithmetic signs as the text of both a comparison and a logical operator, such as `-` and `+`. Its cost is quadratic, and `MaxInputLength` limits it.
 
-### 4.3 Grammar rules kept from v1
+### 4.3 Grammar rules
 
 - Query names match first, longest first, and ignore case. A query name can contain any character.
-- An operator alias needs whitespace or the end of the text after it. The default operator texts stay valid beside aliases.
+- An operator alias needs whitespace or the end of the text after it. The default operator texts stay valid beside aliases. When two operators have the same alias, the operator with the lower `Value` wins.
 - `*` after an operator ignores case, and `%` before it means "all".
 - `"..."` has no escapes. A raw string has three or more quotes and loses one space at each end when both ends have one.
 - `@` before a value stays part of the value.
+- Only the exact word `null` is null. `nullable` and `new` are bare words, as any other word.
+- Whitespace can stand at each side of a list item, also after `[` and before `]`.
 - Arithmetic needs parentheses. `*`, `/`, and `%` bind tighter than `+` and `-`.
 - A property list joins with "or" for a positive operator and with "and" for a negative one. Its right side is always a value, never a property.
+- Quotes mean a value. Beside arithmetic, `"Rating"` is a text and never the property `Rating`. A quoted number is still a number.
+- In a sort, `-` means descending. A word after the name must be `asc` or `desc`, and it does not change the order.
 - The in operators also read a quoted `"[a, b]"` as a list.
 
-Three grammar changes are planned: a bare word is an error (#111), a quoted list item keeps its spaces (#216), and the SoundsLike aliases work, which v1 left out of its alias table. The bare-word check runs in the binder, because an enum name is valid only for an enum property.
+These rules differ from v1 in breaks 2, 8, 29, 37 to 41, 45, and 46. The bare-word check runs in the binder, because an enum name is valid only for an enum property.
 
 ### 4.4 Errors and positions
 
@@ -503,9 +509,8 @@ The depth does not limit the number of clauses. A long chain of `&&` or `||` is 
 
 ### 4.6 Culture
 
-Numbers, dates, and names use the invariant culture. Five v1 rules look odd and are kept, because they decide results:
+Numbers, dates, names, and operator aliases use the invariant culture. Four v1 rules look odd and are kept, because they decide results:
 
-- An operator alias ignores case by the current culture.
 - `TimeSpan` parses with the current culture.
 - Case-insensitive text uses `ToLower()` or `ToUpper()` with the current culture.
 - The prefix and suffix operators (`_=`, `!_=`, `_-=`, `!_-=`, and their `*` forms) call `StartsWith(string)` and `EndsWith(string)`, which follow the current culture. In Czech, `ch` is one letter, so `chata` does not start with `c`. The operators `==` and `@=` compare ordinally.
@@ -527,13 +532,15 @@ EF Core keys its query cache on the tree. A different shape gives different SQL 
 | `Tags == "a"` | `x.Tags.Any(z => z == "a")`, and `All` with `%` |
 | `Kids.Title == "a"` | `x.Kids.Select(y => y.Title).Any(z => z == "a")` |
 | `Tags #> 2` | `x.Tags.Count() > 2` |
+| `Tags @= "a"` | `x.Tags.Any(z => (z != null) AndAlso z.Contains("a"))`, and `Not(...)` around `Any` for `!@=` |
 | Guid with a text operator | `x.Id.ToString().Contains("a")` |
+| Guids in a collection | `x.Kids.Select(y => y.Id).Any(z => z == ...)`. Only a text operator adds `ToString()` |
 | `Age ^^ [1, 2]` | `Constant(InListValues<int>).Contains(x.Age)` |
 | `HasConversion<string>` | `x.Email == new Email("a")` |
 | `^^` and SoundsLike, custom operations, property lists | As v1, checked by the recorded corpus (section 8) |
 | An ignored clause | `True == True` |
 
-Unit tests in v1 pin these texts, and U5 runs all of them without edits to the expected text.
+Unit tests in v1 pin these texts. U5 ran all of them without edits to the expected text. Break 44 then changed the 11 texts that have a text test in a collection.
 
 One node differs without an effect. `x.Id.ToString()` calls `object.ToString` in the tree, because a compiled lambda does so for a `Guid`. v1 looked up `Guid.ToString`. The text, the rows, and the SQL are the same.
 
@@ -617,13 +624,15 @@ return source.Where(RowFilter.Create<TEntity>(filter, config, compile: RowFilter
 
 `Step.Test` takes an `object`, so it is a valid `Func<TEntity, bool>` for a class, and `ApplyQueryKitFilter` requires a class. LINQ keeps its fast paths for `ToList`, `Count`, and arrays. The filter stays lazy, keeps its order, and throws at the same moment as v1.
 
-### 6.2 Null rules, the same as v1
+### 6.2 Null rules
 
 - A null on the path to a member throws `NullReferenceException`, as v1's compiled code did.
 - A null collection throws `ArgumentNullException` with the parameter name `source`. For a collection inside a collection, such as `Kids.Tags` where a kid has null `Tags`, it is `NullReferenceException`.
 - `.Value` on an empty nullable throws `InvalidOperationException`.
 - A null nullable compares as C# does: false for `<` and `>`, true for `!=` with a value.
-- Text operators treat a null text as "does not contain".
+- Text operators treat a null text as "does not contain", so a negative one is true for it. The rule is the same for a member and for an item of a collection. A tree tests an item with `z != null`, so a database gives the same rows.
+
+All these rules are the same as in v1, except the one for an item of a collection (break 44).
 
 v2 also keeps the exceptions that v1 throws while rows are read: `OverflowException` and `DivideByZeroException` from arithmetic, `InvalidOperationException` from a sort on a type that has no order, and anything that a user's own lambda throws.
 
@@ -901,6 +910,20 @@ Types that generated code cannot serve:
 34. A filter in a module initializer of the same project throws `QueryKitMetadataException`, unless the initializer first calls `QueryKit.Generated.<AssemblyName>Shapes.Load()`.
 
 35. An error about an indexer or a prevented nested property shows the name as the caller wrote it, such as `author.name`. v1 showed `Item` or `Author.Name`.
+
+Rules that copied an odd behavior of v1, and now follow one plain rule:
+
+37. Only the word `null` is null. v1 read each word that starts with a small `n` as the start of `null`, so `Title == nickname` failed where `nickname` is a property. A bare word that is not valid still throws, and the error is now that of any other bare word.
+38. Whitespace after `[` and before `]` does not count. `Age ^^ [ 9, 25 ]` failed in v1.
+39. Whitespace before a property list does not count. ` (Title, Name) == "a"` failed in v1.
+40. Two or more pairs of parentheses around arithmetic are valid, as in `((Age + Rating)) > 5`. v1 failed.
+41. A quoted text beside arithmetic is a value. `(Age + 1) > "Rating"` throws `ParsingException`. v1 compared with the property `Rating`. A quoted name that is not a property throws the same exception, also where unknown names are ignored. A quoted number is still a number.
+42. A `Guid` in a collection compares as a `Guid`, at any depth and in a list. v1 compared its text. A `Guid` in upper case or with braces now matches. A text that is not a `Guid`, `null` for a `Guid` that cannot be null, and a comparison with a text property throw `ParsingException`. A comparison with a `Guid` property, as in `Kids.Id == Ref`, works. v1 threw. The text operators read the text of the `Guid`, now also for a collection of `Guid` values, where v1 threw. The SQL of the other operators has no `::text`.
+43. The value and the `null` for a `Guid?` have the type of the property. `ParentId > null` is false and `ParentId ==* null` finds the empty ones. v1 threw. The tree of `ParentId == "..."` loses a `Convert`, and the SQL is the same.
+44. A null text in a collection follows the rule of a null text of a member. It does not contain a text, and a negative operator is true for it. v1 threw `NullReferenceException` for rows in memory. The tree gains `z != null`. The SQL can gain `IS NOT NULL`, and the rows are the same.
+45. An operator alias ignores case by the invariant culture, and v1 used the current one. When two operators have the same alias, the one with the lower `Value` wins. In v1, `!^^` won over the counting operators, `^$`, and `!^$`.
+46. In a sort, the word after `-Age` must be `asc` or `desc`. v1 ignored any word. The order stays descending with both. In `- Age`, the word `Age` is a direction, so it throws. v1 read it as an empty name and threw another exception type.
+47. Each `SelectMany` in a path has the type `IEnumerable<V>`. v1 used the type of the collection, and EF Core threw `ArgumentException` for a path through three collections.
 
 Configuration:
 

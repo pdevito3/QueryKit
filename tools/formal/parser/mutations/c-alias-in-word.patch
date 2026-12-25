@@ -4,13 +4,13 @@ Expect: FAIL c: the reader Reads, and the reference Rejects
 
 --- a/QueryKit/Syntax/NameTable.cs
 +++ b/QueryKit/Syntax/NameTable.cs
-@@ -86,8 +86,7 @@ internal readonly struct NameTable
+@@ -82,8 +82,7 @@ internal readonly struct NameTable
          }
  
          reached = Math.Max(reached, matched);
 -        return matched == alias.Length + appendix.Length
 -            && (matched == text.Length || char.IsWhiteSpace(text[matched]));
 +        return matched == alias.Length + appendix.Length;
+     }
  
-         // v1 compares an alias with the rules of the current culture
-         static int CommonLength(ReadOnlySpan<char> text, ReadOnlySpan<char> alias)
+     /// <summary>The length of the longest query name that starts the text, or 0.</summary>
