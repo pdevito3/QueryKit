@@ -65,8 +65,8 @@ for sdk in "$@"; do
 
     shop=$'Total > 5 -> 1\nVersion == 3 -> 1\nStatus == Paid -> 1\nSite.HostNameType == Dns -> 1\nEmail == "a@shop.example" -> 1\nlevel == High -> 1'
     check "an app whose types and filters are in several projects" "$shop" "$(run Shop/Web)"
-    check "the report of a type that only a method body of a project names" "error QK013: 'Infrastructure' IRepository<T>" \
-        "$(run Shop/Web -p:HiddenUse=true | sed -nE "s/.*(error [A-Z]+[0-9]+: '[A-Za-z]+').*'Shop\.Application\.([^']+)'.*/\1 \2/p")"
+    check "a type that only a method body of a project names" "QueryKitMetadataException Shop.internal.Models.Order" \
+        "$(run Shop/Web -p:HiddenUse=true | sed -nE "s/^Unhandled exception\..*\.(QueryKitMetadataException): .*'([A-Za-z.]+)'\. .*/\1 \2/p")"
     check "the same app after the repair" "$shop" "$(run Shop/Web -p:HiddenUse=true -p:Repaired=true)"
     build Shop/Web -p:HideKernel=compile -p:TreatWarningsAsErrors=false || true
     check "the reports of an app that lacks a reference" \

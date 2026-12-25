@@ -12,6 +12,9 @@ internal sealed record Carrier(ISymbol Trigger, ITypeSymbol Pattern, IReadOnlyLi
 {
     /// <summary>The pattern that the trigger was found for. The pattern of an extension method has the type parameters of its other form.</summary>
     public ITypeSymbol Source { get; init; } = Pattern;
+
+    /// <summary>The trigger is only a part of a base type or an interface, so its type can go to another place than the filter.</summary>
+    public bool IsMention { get; init; }
 }
 
 /// <summary>Finds the methods and types whose type parameters reach a QueryKit call.</summary>
@@ -76,7 +79,7 @@ internal sealed class Carriers(Compilation compilation)
                 return [];
             }
 
-            var inner = generic.TypeArguments.SelectMany(Mentions);
+            var inner = generic.TypeArguments.SelectMany(Mentions).Select(carrier => carrier with { IsMention = true });
             return !generic.IsFramework(compilation) && generic.Variables().Any(variable => pattern.Variables().Contains(variable, SymbolEqualityComparer.Default))
                 ? inner.Prepend(Named(generic, pattern))
                 : inner;

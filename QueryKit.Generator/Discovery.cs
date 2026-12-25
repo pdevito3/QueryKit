@@ -14,7 +14,10 @@ internal enum RootKind
     Carrier,
 
     /// <summary>A derived property returns the type.</summary>
-    Derived
+    Derived,
+
+    /// <summary>As <see cref="Carrier"/>, but the filter can get another type: for <c>IHandler&lt;ListQuery&lt;T&gt;, Page&lt;T&gt;&gt;</c>, a use of <c>Page&lt;T&gt;</c>.</summary>
+    Mention
 }
 
 /// <param name="Site">The use in the source. Null when an attribute of a reference or the signature in <paramref name="In"/> names the type.</param>
@@ -44,6 +47,7 @@ internal sealed class Discovery
     private readonly HashSet<SyntaxNode> _readCalls = [];
     private readonly HashSet<ITypeSymbol> _patterns = new(SymbolEqualityComparer.Default);
     private readonly Queue<Root> _work = new();
+    private readonly Queue<Root> _mentions = new();
     private readonly Dictionary<ISymbol, List<Carrier>> _carriers = new(SymbolEqualityComparer.Default);
     private readonly Dictionary<ITypeSymbol, IAssemblySymbol> _exporters = new(SymbolEqualityComparer.Default);
     private readonly List<(ITypeSymbol Pattern, ITypeSymbol Type)> _closings = [];
@@ -133,10 +137,11 @@ internal sealed class Discovery
             Read(name);
         }
 
-        while (_work.Count > 0)
+        // A pattern is read once, so one that a mention gives waits until no stronger use can give it.
+        while (_work.Count + _mentions.Count > 0)
         {
             _cancellation.ThrowIfCancellationRequested();
-            var next = _work.Dequeue();
+            var next = (_work.Count > 0 ? _work : _mentions).Dequeue();
             if (next.Type.Unknown() is not null)
             {
                 Unknown.Add(next);
@@ -154,7 +159,7 @@ internal sealed class Discovery
             {
                 foreach (var carrier in _finder.Of(next.Type))
                 {
-                    Add(carrier);
+                    Add(next.Kind == RootKind.Mention ? carrier with { IsMention = true } : carrier);
                 }
             }
         }
@@ -288,7 +293,7 @@ internal sealed class Discovery
         {
             var type = carrier.Pattern.With(map, _compilation);
             _closings.Add((carrier.Source, type));
-            _work.Enqueue(new Root(type, site, RootKind.Carrier, assembly));
+            (carrier.IsMention ? _mentions : _work).Enqueue(new Root(type, site, carrier.IsMention ? RootKind.Mention : RootKind.Carrier, assembly));
             if (site is not null)
             {
                 ReadLambdas(site, name: null);

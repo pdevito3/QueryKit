@@ -55,7 +55,7 @@ internal static class Diagnostics
         "QueryKit cannot see a type",
         "QueryKit cannot see {0}, so a filter can throw. {1}");
 
-    public static readonly DiagnosticDescriptor UnseenUse = New("QK013", DiagnosticSeverity.Warning,
+    public static readonly DiagnosticDescriptor UnseenUse = New("QK013", DiagnosticSeverity.Info,
         "QueryKit sees no use of a generic filter",
         "'{0}' filters or sorts the types that '{1}' gets, and QueryKit sees no use of it. A method body in another assembly is out of sight. Add this line to a .cs file for each type: [assembly: QueryKit.QueryKitType(typeof(YourType))]");
 

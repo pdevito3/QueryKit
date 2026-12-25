@@ -56,7 +56,7 @@ public sealed class QueryKitAnalyzer : DiagnosticAnalyzer
             var shapes = Shapes(_compilation.SourceModule.ReferencedAssemblySymbols.Add(_compilation.Assembly));
             ReportTypes(roots, walk, shapes);
             ReportMembers(walk, imported);
-            ReportUnseenTypes(discovery);
+            ReportUnseenTypes(discovery, imported);
             ReportConversions(discovery);
             ReportSoundsLike();
 
@@ -79,18 +79,18 @@ public sealed class QueryKitAnalyzer : DiagnosticAnalyzer
                 {
                     if (root.Kind != RootKind.Call && problem.IsHidden)
                     {
-                        Report(Diagnostics.MaybeNoShape, root.Site, User(root), _names.Key(root.Type), "generated code cannot name it: it is " + problem.Reason, problem.Fix);
+                        Report(Diagnostics.MaybeNoShape, root, User(root), _names.Key(root.Type), "generated code cannot name it: it is " + problem.Reason, problem.Fix);
                     }
                     else
                     {
-                        Report(root.Kind == RootKind.Call ? Diagnostics.PrivateType : Diagnostics.MaybePrivateType, root.Site, _names.Key(root.Type), problem.Reason, problem.Fix);
+                        Report(root.Kind == RootKind.Call ? Diagnostics.PrivateType : Diagnostics.MaybePrivateType, root, _names.Key(root.Type), problem.Reason, problem.Fix);
                     }
                 }
             }
 
             foreach (var (type, root) in walk.TooDeep)
             {
-                Report(Diagnostics.TooDeep, root.Site, _names.Key(root.Type), _names.Key(type));
+                Report(Diagnostics.TooDeep, root, _names.Key(root.Type), _names.Key(type));
             }
         }
 
@@ -107,18 +107,18 @@ public sealed class QueryKitAnalyzer : DiagnosticAnalyzer
                 {
                     var name = member is ITypeSymbol ? $"the members that '{member.Name}' inherits" : $"'{member.ContainingType.Name}.{member.Name}'";
                     var location = member.Locations.FirstOrDefault(location => location.IsInSource) ?? root.Site?.GetLocation();
-                    context.ReportDiagnostic(Diagnostic.Create(Diagnostics.LostMember, location ?? Location.None, name, reason, fix));
+                    ReportAt(Diagnostics.LostMember, location, Level(Diagnostics.LostMember, root), name, reason, fix);
                 }
             }
         }
 
-        private void ReportUnseenTypes(Discovery discovery)
+        private void ReportUnseenTypes(Discovery discovery, Dictionary<string, HashSet<string>> imported)
         {
             foreach (var root in discovery.Unknown)
             {
-                if (TypeProblem.OfUnknown(root.Type) is { } problem)
+                if (TypeProblem.OfUnknown(root.Type) is { } problem && !imported.ContainsKey(_names.Key(root.Type)))
                 {
-                    Report(Diagnostics.MaybeNoShape, root.Site, User(root), root.Type.ToDisplayString(), "it is " + problem.Reason, problem.Fix);
+                    Report(Diagnostics.MaybeNoShape, root, User(root), root.Type.ToDisplayString(), "it is " + problem.Reason, problem.Fix);
                 }
             }
 
@@ -184,7 +184,7 @@ public sealed class QueryKitAnalyzer : DiagnosticAnalyzer
                     Report(Diagnostics.UnusableSoundsLike, method, type.Name, problem.Reason, problem.Fix);
                     if (problem.LacksReference)
                     {
-                        Hint(Diagnostics.UnusableSoundsLike, site: null, type.Name, problem.Reason, problem.Fix);
+                        ReportAt(Diagnostics.UnusableSoundsLike, location: null, DiagnosticSeverity.Info, type.Name, problem.Reason, problem.Fix);
                     }
                 }
                 else if (type.Variables().Any() && !named.Any(root => root.Type.OriginalDefinition.Is(type)))
@@ -210,7 +210,7 @@ public sealed class QueryKitAnalyzer : DiagnosticAnalyzer
                     }
                     else
                     {
-                        Report(Diagnostics.MaybeNoShape, root.Site, User(root), _names.Key(root.Type), Diagnostics.CannotSee, fix);
+                        Report(Diagnostics.MaybeNoShape, root, User(root), _names.Key(root.Type), Diagnostics.CannotSee, fix);
                     }
                 }
             }
@@ -278,11 +278,17 @@ public sealed class QueryKitAnalyzer : DiagnosticAnalyzer
         }
 
         private void Report(DiagnosticDescriptor diagnostic, SyntaxNode? site, params object[] arguments)
-            => context.ReportDiagnostic(Diagnostic.Create(diagnostic, site?.GetLocation() ?? Location.None, arguments));
+            => ReportAt(diagnostic, site?.GetLocation(), diagnostic.DefaultSeverity, arguments);
 
-        // For a case that can be correct. A build with warnings as errors must accept it.
-        private void Hint(DiagnosticDescriptor diagnostic, SyntaxNode? site, params object[] arguments)
+        private void Report(DiagnosticDescriptor diagnostic, Root root, params object[] arguments)
+            => ReportAt(diagnostic, root.Site?.GetLocation(), Level(diagnostic, root), arguments);
+
+        // A build with warnings as errors must accept a case that can be correct.
+        private static DiagnosticSeverity Level(DiagnosticDescriptor diagnostic, Root root)
+            => root.Kind == RootKind.Mention ? DiagnosticSeverity.Info : diagnostic.DefaultSeverity;
+
+        private void ReportAt(DiagnosticDescriptor diagnostic, Location? location, DiagnosticSeverity level, params object[] arguments)
             => context.ReportDiagnostic(Diagnostic.Create(
-                diagnostic, site?.GetLocation() ?? Location.None, DiagnosticSeverity.Info, additionalLocations: null, properties: null, arguments));
+                diagnostic, location ?? Location.None, level, additionalLocations: null, properties: null, arguments));
     }
 }

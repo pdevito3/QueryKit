@@ -1,5 +1,7 @@
 namespace QueryKit.Generator.Tests;
 
+using Microsoft.CodeAnalysis;
+
 /// <summary>An app whose projects hold the entity, the open interface, its implementation, and the start of the app (section 3.3 of the design).</summary>
 public class ArchitectureTests
 {
@@ -95,6 +97,71 @@ public class ArchitectureTests
         app.Places.Should().Equal("QK008");
         app.Reports[0].GetMessage(null).Should().Be(
             "The assembly 'Application' can filter or sort 'Hidden', but generated code cannot name it: it is internal to another assembly. Make it public, or make it internal and use InternalsVisibleTo.");
+    }
+
+    // A handler gives the page back and filters the rows only.
+    private const string Paged = """
+        public interface IHandler<TRequest, TResponse> { TResponse Handle(TRequest request); }
+        public record Page<T>(List<T> Items);
+        public record ListQuery<T>(string Filter);
+        """;
+
+    private const string PagedHandler = """
+        public class ListHandler<T> : IHandler<ListQuery<T>, Page<T>> where T : class, new()
+        {
+            public Page<T> Handle(ListQuery<T> query) => new([.. new[] { new T() }.ApplyQueryKitFilter(query.Filter)]);
+        }
+        """;
+
+    [Fact]
+    public void a_page_of_a_private_type_that_no_filter_gets()
+    {
+        var app = (TestApp.Of(Paged + PagedHandler + """
+            public static class Endpoint
+            {
+                private record Response(int Id);
+                public static int Map(Page<Order> page) => new Page<Response>([.. page.Items.Select(order => new Response(order.Id))]).Items.Count;
+            }
+            """, """Console.WriteLine(Endpoint.Map(new ListHandler<Order>().Handle(new("Id == 1"))));""") with { References = [Domain] }).Build();
+
+        app.Places.Should().Equal("QK010 App.cs(9): Page<Response>");
+        app.Reports[0].Severity.Should().Be(DiagnosticSeverity.Info);
+        app.Run().Should().Equal("1");
+    }
+
+    [Fact]
+    public void a_page_of_an_internal_type_in_a_signature_of_another_project()
+    {
+        var application = Application(Paged + "internal record Row(int Id); internal class Report { public Page<Row> Build() => new([new(1)]); }");
+        var infrastructure = new TestApp(PagedHandler) { Name = "Infrastructure", References = [application, Domain] }.Build();
+        var app = (TestApp.Of("", """Console.WriteLine(new ListHandler<Order>().Handle(new("Id == 1")).Items.Count);""")
+            with { References = [Domain, application, infrastructure] }).Build();
+
+        app.Reports.Select(report => (report.Id, report.Severity)).Should().Equal(("QK008", DiagnosticSeverity.Info));
+        app.Run().Should().Equal("1");
+    }
+
+    [Fact]
+    public void a_reference_has_the_shape_of_a_type_that_the_app_does_not_reference()
+    {
+        var application = Application(Repository + Service);
+        var infrastructure = new TestApp(Infrastructure + "public static class Setup { public static int Run() => new Service(new Repository<Order>()).Run(); }")
+            { Name = "Infrastructure", References = [application, Domain] }.Build();
+        var app = (TestApp.Of("", "Console.WriteLine(Setup.Run());") with { References = [application, infrastructure] }).Build();
+
+        app.Reports.Should().BeEmpty();
+        app.Run(Domain).Should().Equal("1");
+    }
+
+    [Fact]
+    public void an_app_that_does_not_use_the_repository_of_a_library()
+    {
+        var application = Application(Repository);
+        var infrastructure = new TestApp(Infrastructure + "public class Clock { public int Year => 1970; }") { Name = "Infrastructure", References = [application] }.Build();
+        var app = (TestApp.Of("", "Console.WriteLine(new Clock().Year);") with { References = [application, infrastructure] }).Build();
+
+        app.Reports.Select(report => (report.Id, report.Severity)).Should().Equal(("QK013", DiagnosticSeverity.Info));
+        app.Run().Should().Equal("1970");
     }
 
     [Fact]
