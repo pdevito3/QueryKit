@@ -988,6 +988,7 @@ Rules that copied an odd behavior of v1, and now follow one plain rule:
 59. In a database, a null array has no items when it is compared with another array: `Tags !^^ Author.Tags` and `Tags %^^ Author.Tags` match a row with a null `Tags`. The same is true for a list in a parameter, such as `Tags !^^ ["a"]`. In v1, the SQL gave null for the row, so the filter did not find it. Section 6.2 has the tree.
 60. A computed `bool` works with the in operators in a database. EF Core writes no parentheses around a test before `IN` or `= ANY`, so the SQL threw or gave wrong rows. v1 refused such a filter for a derived `bool`, and gave wrong rows for a derived collection, such as `x.Kids.Select(y => y.Active == (y.Age > 1))`. The tree now compares the `bool` with each value of the list.
 61. Two operands of a derived class use the operator that the base class declares, as in C#. When only `Place` declares `==`, two `Address` values are equal by that operator. v1 compared the references of two properties of one derived class, and threw `ParsingException` for the other operators. An operator that does not accept null throws its own exception, as in C#.
+62. The `Length` of a `string[]` or of an `ImmutableArray<string>` is not a number on the right side or in arithmetic, as for each other member of a collection. `Stock == Tags.Length` throws `UnknownFilterPropertyException`, and `(Tags.Length + 1) > 2` throws `ParsingException`. v1 gave rows in memory and threw in a database. `Tags #> 1` compares the count.
 
 Configuration:
 

@@ -610,6 +610,12 @@ Check the operators of your base classes. If an operator does not accept null, t
 
 To compare the objects themselves, use a custom operation with `ReferenceEquals`.
 
+### Compare the count of a string array with a count operator (break 62)
+
+`Length` of a `string[]` or an `ImmutableArray<string>` does not work on the right side of a comparison or in arithmetic. `Stock == Tags.Length` throws an `UnknownFilterPropertyException`, and `(Tags.Length + 1) > 2` throws a `ParsingException`. QueryKit 1.18.0 gave rows for a list in memory and threw an exception for a database.
+
+To compare the count with a number, use a count operator: `Tags #> 1`. To compare it with a property, add a derived property for the count, such as `x => x.Tags.Length` with the name `tag_count`, and write it on the left side: `tag_count == Stock`.
+
 ## Costs to know about
 
 - In an app that you publish with Native AOT, the generated code adds about 2.7 KB for each member of each type that you filter.
