@@ -47,7 +47,7 @@ var list = products.ApplyQueryKitFilter("""Title ^^ ["salt", "pepper"]""");
 
 These values still work without quotes:
 
-- `null`, `true`, and `false`, in lowercase
+- `null` in lowercase, `true`, and `false`
 - A number, a `Guid`, a date, or a time
 - A name of the enum that the left side has
 - The name of a property, when one property stands on the left side: `Title == Sku`
@@ -352,7 +352,7 @@ If you gave two operators the same alias, the operator with the lower `Value` wi
 
 ### Load each relation that a filter reads (break 51)
 
-This change applies to rows in memory, such as a list. A null on the path of a filter does not throw. The value is null, and the filter gives the same rows as a database.
+This change applies to rows in memory, such as a list. A null on the path of a filter does not throw. The value is null, as in a database. Two filters can still give other rows than PostgreSQL: a text operator on a null `Guid`, such as `Supplier.Key @= ""`, and `Parts == null`. In memory, a null `Guid` does not contain any text, and a null list is equal to null.
 
 | Filter | Row | 1.18.0 | 2.0 |
 | --- | --- | --- | --- |
@@ -399,6 +399,7 @@ dotnet add package Ardalis.SmartEnum
 
 `Name`, `Value`, `List`, `FromName`, `FromValue`, `TryFromName`, `TryFromValue`, `==`, and `<` still work. These things changed:
 
+- The `out` parameter of `TryFromName` and `TryFromValue` can be null. In a project with nullable reference types, write `out var op` or `out ComparisonOperator? op`. `out ComparisonOperator op` gives the warning CS8600.
 - `When` and `Then` do not exist. Use `if` or `switch`.
 - `FromName` and `FromValue` throw a `QueryKitParsingException` for an unknown operator. They threw a `SmartEnumNotFoundException`, or an `ArgumentException` for an empty name.
 - `ComparisonOperator.List` is in the order of `Value`. It was in the order of `Name`.

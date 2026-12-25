@@ -15,6 +15,7 @@ jobs:
             11.0.x
 
       - name: Refuse a source file of more than 400 lines
+        shell: bash # with pipefail, so a missing folder fails the step
         run: |
           find QueryKit QueryKit.Generator -name '*.cs' -not -path '*/obj/*' -exec wc -l {} + | awk '$2 != "total" && $1 > 400 { print; long = 1 } END { exit long }'
       - name: Install dependencies

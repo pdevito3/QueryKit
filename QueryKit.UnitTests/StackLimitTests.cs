@@ -139,8 +139,8 @@ public class StackLimitTests
         return cases;
     }
 
-    // The smallest call uses about 50 bytes
-    private static int TooLong(int stackSize) => stackSize / 25;
+    // The smallest call uses about 50 bytes. On Linux, a new thread can get the stack of a thread that ended, up to 4 times as large.
+    private static int TooLong(int stackSize) => 4 * stackSize / 25;
 
     private static string Repeat(string text, int count) => string.Concat(Enumerable.Repeat(text, count));
 
