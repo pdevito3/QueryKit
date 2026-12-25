@@ -1,5 +1,6 @@
 namespace QueryKit.UnitTests;
 
+using Configuration;
 using FluentAssertions;
 using Memory;
 
@@ -57,6 +58,33 @@ public class InheritedOperatorTests
         Rows.AsQueryable().ApplyQueryKitFilter(filter).Select(x => x.Id).Should().Equal(expected);
     }
 
+    [Theory]
+    [InlineData("Weight == null", 2)]
+    [InlineData("Weight != null", 1, 3)]
+    public void a_check_for_null_does_not_call_an_inherited_operator(string filter, params int[] expected)
+    {
+        var config = new QueryKitConfiguration(x => x.Property<Parcel>(y => y.Weight!).HasConversion<string>());
+
+        Parcels.ApplyQueryKitFilter(filter, config).Select(x => x.Id).Should().Equal(expected);
+        Parcels.Where(RowFilter.Create<Parcel>(filter, config, compile: true)).Select(x => x.Id).Should().Equal(expected);
+        Parcels.AsQueryable().ApplyQueryKitFilter(filter, config).Select(x => x.Id).Should().Equal(expected);
+    }
+
+    [Fact]
+    public void a_sort_does_not_call_an_inherited_operator()
+    {
+        Parcels.ApplyQueryKitSort("Weight.Grams").Select(x => x.Id).Should().Equal(2, 3, 1);
+        Parcels.AsQueryable().ApplyQueryKitSort("Weight.Grams").Select(x => x.Id).Should().Equal(2, 3, 1);
+    }
+
+    private static readonly Parcel[] Parcels = [new() { Id = 1, Weight = new Weight("5") }, new() { Id = 2 }, new() { Id = 3, Weight = new Weight("4") }];
+
+    public class Parcel
+    {
+        public int Id { get; init; }
+        public Weight? Weight { get; init; }
+    }
+
     public class Order
     {
         public int Id { get; init; }
@@ -109,6 +137,17 @@ public class InheritedOperatorTests
     }
 
     public class OrderId(int value) : IdOf<int>(value);
+
+    /// <summary>The operators refuse a null.</summary>
+    public abstract class Measure(int grams)
+    {
+        public int Grams => grams;
+
+        public static bool operator ==(Measure left, Measure right) => left.Grams == right.Grams;
+        public static bool operator !=(Measure left, Measure right) => left.Grams != right.Grams;
+    }
+
+    public class Weight(string grams) : Measure(int.Parse(grams));
 #pragma warning restore CS0660, CS0661
 
     public class Amount(int units)

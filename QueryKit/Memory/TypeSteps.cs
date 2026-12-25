@@ -158,7 +158,7 @@ internal class ObjectSteps<T> : TypeSteps<T>
             return new ObjectListStep<T>((List<T>)clause.Value!, op.IsNegative);
         }
 
-        return clause.Value is null && op.IsEquality && BinaryTrees.UserOperator(op.Kind, typeof(T), typeof(T)) is null
+        return clause.Value is null && op.IsEquality && BinaryTrees.UserOperator(op.Kind, typeof(T), typeof(T), isNullCheck: true) is null
             ? new NullStep(isNegative: op.IsNegative)
             : Pairs.Compare(op, Row, Constant(clause.Value), areSameType: true);
     }

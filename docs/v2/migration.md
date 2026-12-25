@@ -604,9 +604,11 @@ public class Address : Place { }
 
 When `BillTo` and `ShipTo` have the type `Address`, `BillTo == ShipTo` now calls the operator of `Place`, as C# does. For rows in memory, QueryKit 1.18.0 looked if both were the same object. So it did not find two objects with the same city. The other operators of a base class, such as `>` and `+`, work too. QueryKit 1.18.0 threw a `ParsingException` for them.
 
+The same is true for a property with `HasConversion<string>()`. When only the base class of `Email` declares `==`, `Email == "a@x.com"` now finds rows in memory. QueryKit 1.18.0 found none.
+
 The SQL and the rows of a database are the same.
 
-Check the operators of your base classes. If an operator does not accept null, the filter throws the same exception as your operator.
+Check the operators of your base classes. If an operator does not accept null, the filter throws the same exception as your operator. `BillTo == null` and a sort do not call an operator of a base class.
 
 To compare the objects themselves, use a custom operation with `ReferenceEquals`.
 

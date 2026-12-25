@@ -35,11 +35,13 @@ internal static class BinaryTrees
             return Expression.MakeBinary(kind, left, right);
         }
 
-        return OperatorTemplates.Binary(kind, left, right) ?? UserOperator(kind, left.Type, right.Type)?.On(left, right) ?? Expression.MakeBinary(kind, left, right);
+        var isNullCheck = right is ConstantExpression { Value: null };
+        return OperatorTemplates.Binary(kind, left, right) ?? UserOperator(kind, left.Type, right.Type, isNullCheck)?.On(left, right) ?? Expression.MakeBinary(kind, left, right);
     }
 
     /// <summary>Finds the operator that C# picks from the ones that the two types declare or inherit. Null when none of them fits.</summary>
-    public static UserOperator? UserOperator(ExpressionType kind, Type left, Type right)
+    /// <param name="isNullCheck">An inherited operator can refuse a null, so a check for null looks only at the reference, as in v1.</param>
+    public static UserOperator? UserOperator(ExpressionType kind, Type left, Type right, bool isNullCheck = false)
     {
         (left, right) = (NotNullable(left), NotNullable(right));
         if (left == typeof(string) || left.IsPrimitive || right.IsArray)
@@ -54,7 +56,8 @@ internal static class BinaryTrees
             UserOperator? best = null;
             foreach (var op in QueryKitMetadata.Of(owner).Operators)
             {
-                if (op.Kind == kind && Takes(op.Left, left) && Takes(op.Right, right)
+                var isInherited = op.Left != owner && op.Right != owner;
+                if (op.Kind == kind && !(isNullCheck && isInherited) && Takes(op.Left, left) && Takes(op.Right, right)
                     && (best is null || Takes(best.Left, op.Left) && Takes(best.Right, op.Right)))
                 {
                     best = op;
