@@ -59,7 +59,7 @@ internal sealed record TestApp(string Source)
                 Parse(usings + $"[assembly: System.Reflection.AssemblyVersion(\"{Version}\")]", "/app/Usings.cs"),
                 Parse(Source, File)
             ],
-            [.. Framework, .. References.Select(reference => reference.Reference)],
+            [.. Framework, .. References.Select(reference => reference.Reference.WithAliases(reference.Aliases))],
             new CSharpCompilationOptions(
                 isExecutable ? OutputKind.ConsoleApplication : OutputKind.DynamicallyLinkedLibrary,
                 nullableContextOptions: NullableContextOptions.Enable,
@@ -102,6 +102,9 @@ internal sealed record BuiltApp(
     string Name, byte[] Image, ImmutableArray<Diagnostic> Reports, ImmutableArray<BuiltApp> References, Compilation Compilation)
 {
     private static readonly TimeSpan Limit = TimeSpan.FromMinutes(5);
+
+    /// <summary>The extern aliases that a project gives to its reference to this one.</summary>
+    public ImmutableArray<string> Aliases { get; init; } = [];
 
     public MetadataReference Reference { get; } = Image.Length == 0 ? null! : MetadataReference.CreateFromImage(Image);
 

@@ -104,6 +104,12 @@ internal sealed class TypeNames(Compilation compilation)
             return new TypeProblem("an interface with a static abstract member, and C# allows no such type argument", UseOwnType);
         }
 
+        // Generated code starts each name with global::
+        if (compilation.GetMetadataReference(type.ContainingAssembly)?.Properties.Aliases is { IsEmpty: false } aliases && !aliases.Contains("global"))
+        {
+            return new TypeProblem("in an assembly that has only an extern alias", $"Add the alias 'global' to the reference: Aliases=\"global,{string.Join(",", aliases)}\".");
+        }
+
         return type.ContainingAssembly.Is(compilation.Assembly) || compilation.GetTypeByMetadataName(MetadataName(type)).Is(type)
             ? null
             : new TypeProblem("in more than one referenced assembly", UseOwnType);

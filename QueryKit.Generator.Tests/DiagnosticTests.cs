@@ -207,6 +207,22 @@ public class DiagnosticTests
         app.Reports[0].GetMessage(null).Should().Contain(message);
     }
 
+    [Theory]
+    [InlineData("foo")]
+    [InlineData("foo,bar")]
+    public void QK001_a_type_behind_an_extern_alias(string aliases)
+    {
+        var library = (new TestApp("public class Order { public int Id { get; set; } = 1; }") { Name = "Lib", RunsGenerator = false }).Build();
+        TestApp App(string all) => TestApp.Of("extern alias foo;", """Console.WriteLine(new[] { new foo::Order() }.ApplyQueryKitFilter("Id == 1").Count());""")
+            with { References = [library with { Aliases = [.. all.Split(',')] }] };
+
+        var app = App(aliases).Build();
+
+        app.Places.Should().Equal("QK001 App.cs(6): ApplyQueryKitFilter");
+        app.Reports[0].GetMessage(null).Should().Contain($"it is in an assembly that has only an extern alias. Add the alias 'global' to the reference: Aliases=\"global,{aliases}\".");
+        App("global," + aliases).Run().Should().Equal("1");
+    }
+
     [Fact]
     public void QK009_a_member_that_another_generator_makes()
     {
