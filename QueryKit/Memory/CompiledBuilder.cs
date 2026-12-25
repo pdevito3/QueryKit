@@ -87,7 +87,7 @@ internal readonly struct NullChecks(ParameterExpression row)
 
     /// <param name="path">The path that the tree reads.</param>
     /// <param name="withLast">True when the tree also throws for a null at the end of the path.</param>
-    public void Add(in BoundPath path, bool withLast)
+    public void Add(BoundPath path, bool withLast)
     {
         if (path.Body is not null)
         {

@@ -172,11 +172,14 @@ public abstract class MemberShape
     public bool AllowsNull { get; }                      // from the nullable annotation, for #211
     public abstract TypeShape Shape { get; }             // the shape of the member's own type
 
+    internal BoundPath Path { get; }                     // the path of this member alone, kept between filters
     internal abstract Expression On(Expression owner);   // TreeBuilder
     internal abstract Step? Test(in BoundClause clause);  // StepBuilder
     internal abstract SortKey SortKey();                 // in-memory sort
 }
 ```
+
+A `BoundPath` is an object and not a struct, because the copies of such a large struct took much of the time to bind a filter. Each member keeps the path of itself alone, so a name with no `.` allocates nothing. The member makes a new path after a later registration changes the shape of its type.
 
 A filter and a sort read a path through a collection in different ways, as in v1. A filter takes the next name from `Shape.Item`: `Kids.Age` is the age of each kid, and `Tags.Count` is an unknown property. A sort takes the next name from `Shape` itself: `Tags.Count`, `Tags.Capacity`, and `Array.Length` are sort keys, and `Kids.Age` is not recognized. A sort that ends on a collection throws v1's `SortParsingException`, except for `byte[]`. A `CollectionShape` therefore holds the collection type's own members too.
 

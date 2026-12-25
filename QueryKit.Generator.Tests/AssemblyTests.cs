@@ -105,6 +105,45 @@ public class AssemblyTests
     }
 
     [Fact]
+    public void a_filter_sees_what_a_later_registration_adds_to_the_type_of_a_member()
+    {
+        var app = (TestApp.Of("""
+            namespace QueryKit.Generator.Tests;
+            using QueryKit.Generated;
+            public class Order { public Tag Tag { get; set; } = new("a"); }
+            public class Tag(string text) { public string Text => text; }
+            """, """
+            Order[] rows = [new()];
+            var config = new QueryKitConfiguration(settings => settings.Property<Order>(x => x.Tag).HasConversion<string>());
+            QueryKitMetadata.Register<Order>(() => new TypeShape<Order>([new ObjectMember<Order, Tag, GetTag>("Tag", false, () => x => x.Tag)]));
+            QueryKitMetadata.Register<Tag>(() => new TypeShape<Tag>([]));
+            Run();
+            QueryKitMetadata.Register<Tag>(() => new TypeShape<Tag>([], new TextConstructor<Tag>(() => x => new Tag(x), x => new Tag(x))));
+            Run();
+
+            void Run()
+            {
+                try
+                {
+                    Console.WriteLine(rows.ApplyQueryKitFilter("Tag != \"b\"", config).Count());
+                }
+                catch (QueryKit.Exceptions.ParsingException)
+                {
+                    Console.WriteLine("no constructor");
+                }
+            }
+            }
+
+            private readonly struct GetTag : IObjectGet
+            {
+                public static object? Get(object row) => ((Order)row).Tag;
+            """) with { RunsGenerator = false }).Build();
+
+        app.Reports.Should().BeEmpty();
+        app.Run().Should().Equal("no constructor", "1");
+    }
+
+    [Fact]
     public void a_shared_project_holds_the_shapes_and_the_app_calls_nothing_in_it()
     {
         var domain = new TestApp("public class Order { public int Id { get; set; } = 1; } public class Db { public static string SoundsLike(string text) => text; }")

@@ -8,11 +8,11 @@ using Generated;
 internal readonly struct LeftSide
 {
     private readonly TypeShape? _row;
-    private readonly BoundPath _path;
+    private readonly BoundPath? _path;
     private readonly bool _asText;
     private readonly Operand? _result;
 
-    public LeftSide(TypeShape row, in BoundPath path, bool asText)
+    public LeftSide(TypeShape row, BoundPath path, bool asText)
     {
         _row = row;
         _path = path;
@@ -29,21 +29,21 @@ internal readonly struct LeftSide
     public OperandType Type { get; }
 
     /// <summary>The type of the collection itself. Null when the path only reads values from the items of one.</summary>
-    public Type? CollectionType => _path.ReadsItems ? null : _path.Body?.Type ?? _path.Last.Shape.Type;
+    public Type? CollectionType => _path!.ReadsItems ? null : _path.Body?.Type ?? _path.Last.Shape.Type;
 
     /// <summary>True when the selector of a derived property gives an object.</summary>
-    public bool IsObject => _path.Body is { NodeType: ExpressionType.Convert } body && body.Type == typeof(object);
+    public bool IsObject => _path?.Body is { NodeType: ExpressionType.Convert } body && body.Type == typeof(object);
 
-    public Operand Read() => _result ?? Paths.Read(_row!, _path, _asText);
+    public Operand Read() => _result ?? Paths.Read(_row!, _path!, _asText);
 
-    public ItemPath ReadItems() => Paths.ReadItems(_row!, _path, _asText);
+    public ItemPath ReadItems() => Paths.ReadItems(_row!, _path!, _asText);
 
     /// <summary>Makes the step for a clause with one value. Returns null when the type does not have the operator.</summary>
     /// <param name="clause">The clause on the value, or on each item.</param>
     /// <param name="all">True when every item must match.</param>
     public Step? Test(in BoundClause clause, bool all)
     {
-        if (_result is not null)
+        if (_path is null)
         {
             return null;
         }
@@ -56,7 +56,7 @@ internal readonly struct LeftSide
 /// <summary>Reads the members of a path one after the other.</summary>
 internal static class Paths
 {
-    public static Operand Read(TypeShape row, in BoundPath path, bool asText)
+    public static Operand Read(TypeShape row, BoundPath path, bool asText)
     {
         Operand read;
         if (path.Body is { } body)
@@ -89,7 +89,7 @@ internal static class Paths
     }
 
     /// <summary>Reads the items of a path that is a collection or that goes through one.</summary>
-    public static ItemPath ReadItems(TypeShape row, in BoundPath path, bool asText)
+    public static ItemPath ReadItems(TypeShape row, BoundPath path, bool asText)
     {
         StackGuard.Reserve(path.Parents.Length);
         return path.Body is not null
@@ -134,7 +134,7 @@ internal static class Paths
 
     private static GuidTextOperand TextOf(Operand guid) => new((Operand<Guid>)guid);
 
-    public static Step? Test(in BoundPath path, in BoundClause clause, bool all)
+    public static Step? Test(BoundPath path, in BoundClause clause, bool all)
     {
         var last = path.Last;
         var isItems = clause.IsOnItem && last.Shape.Item is not null;
@@ -177,10 +177,10 @@ internal static class Paths
     }
 
     // HasValue of a null is false, and not null
-    private static bool IsHasValue(in BoundPath path)
+    private static bool IsHasValue(BoundPath path)
         => path.Last.Name == "HasValue" && !path.Parents.IsEmpty && path.Parents[^1].Shape is var owner && owner.NotNull != owner;
 
-    public static Step? TestLambda(in BoundPath path, in BoundClause clause, bool all)
+    public static Step? TestLambda(BoundPath path, in BoundClause clause, bool all)
     {
         var steps = path.Type.Shape.InMemory;
         var lambda = UserLambda.Of(path.Body!, path.Row!);

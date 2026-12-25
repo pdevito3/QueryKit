@@ -6,7 +6,7 @@ using Binding;
 /// <summary>Reads the value of a path from a row.</summary>
 internal static class PathTrees
 {
-    public static Expression Read(in BoundPath path, ParameterExpression row)
+    public static Expression Read(BoundPath path, ParameterExpression row)
     {
         if (path.Body is { } body)
         {

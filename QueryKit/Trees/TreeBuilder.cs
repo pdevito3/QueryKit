@@ -70,7 +70,7 @@ internal readonly struct TreeBuilder(ParameterExpression row, bool useParameters
 
     public Expression Join(bool and, Expression left, Expression right) => and ? Expression.AndAlso(left, right) : Expression.OrElse(left, right);
 
-    private Expression Read(in BoundPath path, bool asText)
+    private Expression Read(BoundPath path, bool asText)
     {
         var value = PathTrees.Read(path, row);
         return !asText ? value : path.Type.IsCollection ? TextTrees.OfGuids(value, path.Type.Shape.Type) : TextTrees.OfGuid(value);
