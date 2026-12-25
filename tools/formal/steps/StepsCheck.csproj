@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <AssemblyName>QueryKit.StepsCheck</AssemblyName>
+        <RootNamespace>QueryKit.StepsCheck</RootNamespace>
+        <UsesQueryKit>true</UsesQueryKit>
+        <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+        <InvariantGlobalization>true</InvariantGlobalization>
+    </PropertyGroup>
+
+</Project>
