@@ -50,11 +50,11 @@ internal sealed class RowOperand<V>(Type type) : Operand<V>(type)
     }
 }
 
-internal sealed class ConstantOperand<V>(V value, Type type) : Operand<V>(type)
+internal sealed class ConstantOperand<V>(V constant, Type type) : Operand<V>(type)
 {
-    public override bool TryRead(object? row, [MaybeNullWhen(false)] out V value1)
+    public override bool TryRead(object? row, [MaybeNullWhen(false)] out V value)
     {
-        value1 = value;
+        value = constant;
         return value is not null;
     }
 }
