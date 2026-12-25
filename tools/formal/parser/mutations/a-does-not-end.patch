@@ -1,5 +1,5 @@
 Breaks: the scan does not step over an opening parenthesis
-Run: counted clauses
+Run: counted repeats
 Expect: FAIL a: reading does not end
 
 --- a/QueryKit/Syntax/ParenthesisScan.cs

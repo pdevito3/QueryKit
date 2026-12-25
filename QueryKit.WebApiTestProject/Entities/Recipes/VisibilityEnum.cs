@@ -1,6 +1,6 @@
 namespace QueryKit.WebApiTestProject.Entities.Recipes;
 
-using Ardalis.SmartEnum;
+using LeanEnum;
 
 public abstract class VisibilityEnum : SmartEnum<VisibilityEnum>
 {

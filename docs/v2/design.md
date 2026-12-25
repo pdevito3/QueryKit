@@ -63,7 +63,7 @@ Every public member of v1.18.0 is in this section. "Same" means the same name, s
 | `IQueryKitFilterBehavior` (`ParameterizeFilterValues`, `IgnoredClauseBehavior`) | Same | As above |
 | `IQueryKitParseLimits` (`MaxNestingDepth`, `MaxInputLength`) | Same | As above |
 | `QueryKitConfiguration` (constructor and all properties) | Same | Consumers subclass it |
-| `QueryKitSettings` (all properties, `Property`, `DerivedProperty`, `CustomOperation`, `DefaultMaxNestingDepth`, `DefaultMaxInputLength`) | Same | |
+| `QueryKitSettings` (all properties, `Property`, `DerivedProperty`, `CustomOperation`, `DefaultMaxNestingDepth`, `DefaultMaxInputLength`) | Same | `DefaultMaxNestingDepth` is 100 (break 36) |
 | `QueryKitData` (`Filters`, `SortOrder`, `Configuration`) | Same | |
 
 The settings on both `IQueryKitConfiguration` and `QueryKitSettings` are the operator texts (`EqualsOperator`, `NotEqualsOperator`, `GreaterThanOperator`, `LessThanOperator`, `GreaterThanOrEqualOperator`, `LessThanOrEqualOperator`, `ContainsOperator`, `StartsWithOperator`, `EndsWithOperator`, `NotContainsOperator`, `NotStartsWithOperator`, `NotEndsWithOperator`, `InOperator`, `NotInOperator`, `SoundsLikeOperator`, `DoesNotSoundLikeOperator`, `HasCountEqualToOperator`, `HasCountNotEqualToOperator`, `HasCountGreaterThanOperator`, `HasCountLessThanOperator`, `HasCountGreaterThanOrEqualOperator`, `HasCountLessThanOrEqualOperator`, `HasOperator`, and `DoesNotHaveOperator`), `CaseInsensitiveAppendix`, `AndOperator`, `OrOperator`, `AllowUnknownProperties`, `DbContextType`, `MaxPropertyDepth`, `CaseInsensitiveComparison`, and `PropertyMappings`.
@@ -482,11 +482,21 @@ Three grammar changes are planned: a bare word is an error (#111), a quoted list
 
 ### 4.5 Limits
 
-`MaxInputLength` is checked before the first character is read. `MaxNestingDepth` counts every kind of parenthesis, as in v1, in a field of the reader. Both stay off by default.
+`MaxInputLength` is checked before the first character is read. `MaxNestingDepth` counts every kind of parenthesis, as in v1, in a field of the reader. `MaxInputLength` stays off by default. `MaxNestingDepth` is 100 by default (break 36).
 
-With no limit, a deep filter can overflow the stack, which ends the process. The reader, the binder, and both builders call `RuntimeHelpers.TryEnsureSufficientExecutionStack` at each group, and throw `ParsingException` when it returns false.
+With no limit on the depth, a deep filter can overflow the stack, which ends the process. The reader, the binder, and both builders call `RuntimeHelpers.TryEnsureSufficientExecutionStack` at each group, and throw `ParsingException` when it returns false.
 
-That check protects QueryKit's own code only. EF Core walks the finished tree with its own recursion, and so does `Compile()` behind `AsQueryable()`. Both overflow at a depth that QueryKit can still build. `MaxNestingDepth` is the protection for a database query. The README must tell each app that accepts filters from users to set it.
+That check protects QueryKit's own code only. EF Core walks the finished tree with its own recursion, and so does `Compile()` behind `AsQueryable()`. Both overflow at a depth that QueryKit can still build. `MaxNestingDepth` is the protection for a database query.
+
+The default is 100 because it is below each limit of EF Core that we measured, also on a small stack. With one clause at each level, EF Core still worked at these depths, in 5 filter shapes with EF Core 10 and Npgsql:
+
+| Stack | macOS arm64 | Linux arm64 and x64 |
+|---|---|---|
+| 1 MB | 718 | 703 |
+| 512 KB | 351 to 359 | 338 to 345 |
+| 256 KB | 171 to 179 | 156 to 159 |
+
+The depth does not limit the number of clauses. A long chain of `&&` or `||` is also a deep tree for EF Core, and a chain inside each group multiplies the two. Only `MaxInputLength` limits that, so the README must tell each app that accepts filters from users to set it.
 
 ### 4.6 Culture
 
@@ -746,7 +756,7 @@ Three scripts in `tools/` compare the working tree with the published 1.18.0 pac
 | U4 | `Generated/`, `QueryKit.Generator/`, the package layout. The generator joins `tools/Directory.Build.targets` | The generator tests pass for each row of sections 3.2, 3.3, 3.5, and 3.7, with warnings as errors. A Razor app gives QK007, QK008, and QK009, and no report for a shape from a reference. An F# app filters by the route in section 3.8. An unrelated edit leaves every output cached. The package reaches the three consumer apps on both SDKs. An AOT publish has no warnings, and every operator template runs |
 | U5 | `Binding/`, `Trees/`, the new operator classes. `ParseFilter`, `ParseSort`, and the `IQueryable` methods switch to v2 | `tools/diff.sh` exits 0. All unit tests pass with no edit to an expected tree text, except for section 9. The PostgreSQL tests and the query cache tests pass |
 | U6 | `Memory/`. The `IEnumerable` methods switch to v2 | `tools/diff.sh` and `tools/aot.sh` exit 0. The AOT app has `size ^^ [Large]` and `bigkids #> 0`, whose types only a derived property names. `tools/bench.sh cpu` shows fewer bytes than v1 in every case, and no more CPU time up to 20,000 rows |
-| U7 | Delete v1's parser and expression code and both dependencies. Targets, README, release notes | The public API equals section 2, checked by `Microsoft.CodeAnalysis.PublicApiAnalyzers`. No file passes 400 lines. The reflection ban is an error. The README tells apps to set `MaxNestingDepth`. `verify-querykit` passes against the packed 2.0 package |
+| U7 | Delete v1's parser and expression code and both dependencies. Targets, README, release notes | The public API equals section 2, checked by `Microsoft.CodeAnalysis.PublicApiAnalyzers`. No file passes 400 lines. The reflection ban is an error. The README tells apps to set `MaxInputLength`. `verify-querykit` passes against the packed 2.0 package |
 | U9 | The final benchmark | `tools/bench.sh full` ran on a quiet machine, with the sides interleaved, at least 5 times. The result has a median, a range, and the limit that explains it. No text for users claims a speed before this |
 
 U3 and U4 touch no common file and can run at the same time. U5 needs both. U6 needs U5 for the binder.
@@ -794,7 +804,7 @@ Errors:
 22. A grammar error has a null `InnerException`, and its position is where the text goes wrong.
 23. A grammar error is reported before an unknown property or a bad value in the same text.
 24. An operator, a type, and a value that do not fit together throw `ParsingException`. v1 leaked `ArgumentException` for `null` with a type that cannot be null, for a text operator on a nullable number, for a list with a text operator, and for `~~` on a number. A `BigInteger` property against a `byte`, `char`, `ushort`, or `uint` property also throws `ParsingException` for rows in memory. For an `IQueryable`, .NET still throws `AmbiguousMatchException`, as in v1.
-25. When a filter is so deep that QueryKit's own code runs out of stack, it throws `ParsingException`. In v1 it ended the process. A deep filter that QueryKit can build can still end the process inside EF Core or `Compile()`, as in v1. `MaxNestingDepth` prevents that.
+25. When a filter is so deep that QueryKit's own code runs out of stack, it throws `ParsingException`. In v1 it ended the process. A deep filter that QueryKit can build can still end the process inside EF Core or `Compile()`, as in v1. `MaxNestingDepth` (break 36) and `MaxInputLength` prevent that.
 
 v1 faults that v2 fixes, so results change:
 
@@ -818,6 +828,7 @@ Types that generated code cannot serve:
 Configuration:
 
 31. An operator that is configured as an empty text is ignored. v1 accepted it, and `a % 1` was then a comparison.
+36. A filter with more than 100 levels of parentheses throws `QueryKitNestingDepthExceededException`. v1 had no limit by default. The limit applies with no configuration, with `QueryKitConfiguration`, and with a configuration that does not implement `IQueryKitParseLimits`. `MaxNestingDepth` sets another limit, and `int.MaxValue` turns it off.
 
 Two costs are not breaks, but users will see them. Under AOT, a member adds about 2.7 KB to the app (200 types with 10 members each added 5.3 MB). And hot reload does not pick up a new property until the app restarts.
 
