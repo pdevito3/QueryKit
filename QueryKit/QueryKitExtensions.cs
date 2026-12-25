@@ -102,8 +102,10 @@ public static class QueryKitExtensions
         }
 
         var row = QueryKitMetadata.Of<T>();
+        var sorts = SortBinder.Bind(sortExpression, row, config);
+        StackGuard.ReserveForKeys(sorts.Count);
         IOrderedEnumerable<T>? ordered = null;
-        foreach (var sort in SortBinder.Bind(sortExpression, row, config))
+        foreach (var sort in sorts)
         {
             var key = SortKey.Create(row, sort);
             ordered = ordered is null ? key.First(source, !sort.IsAscending) : key.Then(ordered, !sort.IsAscending);

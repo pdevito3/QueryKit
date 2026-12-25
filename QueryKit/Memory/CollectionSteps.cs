@@ -90,7 +90,7 @@ internal sealed class ItemPath(Operand<object> collection, TypeSteps steps, Item
     /// <summary>The value in an item that <see cref="Read"/> gives.</summary>
     public Operand Value { get; } = nested?.Value ?? value ?? steps.Row;
 
-    public bool IsMemberOfItem => nested?.IsMemberOfItem ?? value is not null;
+    public bool IsMemberOfItem { get; } = nested?.IsMemberOfItem ?? value is not null;
 
     // LINQ asks the innermost collection for its count, and that call throws another exception for a null than a foreach does
     public int Count(object? row, bool isNested = false)

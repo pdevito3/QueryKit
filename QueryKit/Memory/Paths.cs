@@ -66,33 +66,53 @@ internal static class Paths
         }
         else
         {
-            read = row.InMemory.Row;
-            foreach (var parent in path.Parents)
-            {
-                read = parent.Read(read);
-            }
-
-            read = path.Last.Read(read);
+            read = path.Last.Read(Read(row.InMemory.Row, path.Parents));
         }
 
         return asText ? new GuidTextOperand((Operand<Guid>)read) : read;
     }
 
-    /// <summary>Reads the items of a path that is a collection or that goes through one.</summary>
-    public static ItemPath ReadItems(TypeShape row, in BoundPath path)
-        => path.Body is not null
-            ? new ItemPath((Operand<object>)Read(row, path, asText: false), path.Type.Shape.InMemory)
-            : ReadItems(row.InMemory.Row, [.. path.Parents, path.Last], path.ReadsItemsAsText);
-
-    private static ItemPath ReadItems(Operand owner, ReadOnlySpan<MemberShape> path, bool asText)
+    /// <summary>Reads the members of an owner one after the other.</summary>
+    public static Operand Read(Operand owner, ReadOnlySpan<MemberShape> path, bool nullGivesNull = false)
     {
-        var i = 0;
-        for (; path[i].Shape.Item is null; i++)
+        StackGuard.Reserve(path.Length);
+        for (var i = 0; i < path.Length; i++)
         {
-            owner = path[i].Read(owner);
+            owner = path[i].Read(owner, nullGivesNull);
+            if ((i + 1) % StackGuard.Interval == 0)
+            {
+                owner = owner.Guarded();
+            }
         }
 
-        var collection = (Operand<object>)path[i].Read(owner);
+        return owner;
+    }
+
+    /// <summary>Reads the items of a path that is a collection or that goes through one.</summary>
+    public static ItemPath ReadItems(TypeShape row, in BoundPath path)
+    {
+        StackGuard.Reserve(path.Parents.Length);
+        return path.Body is not null
+            ? new ItemPath((Operand<object>)Read(row, path, asText: false), path.Type.Shape.InMemory)
+            : ReadItems(row.InMemory.Row, [.. path.Parents, path.Last], path.ReadsItemsAsText, level: 1);
+    }
+
+    // Each collection reads the one inside it
+    private static ItemPath ReadItems(Operand owner, ReadOnlySpan<MemberShape> path, bool asText, int level)
+    {
+        var i = 0;
+        while (path[i].Shape.Item is null)
+        {
+            i++;
+        }
+
+        var read = path[i].Read(Read(owner, path[..i]));
+        if (level % StackGuard.Interval == 0)
+        {
+            read = read.Guarded();
+        }
+
+        var collection = (Operand<object>)read;
         var items = path[i].Shape.Item!.InMemory;
         var rest = path[(i + 1)..];
         if (rest.IsEmpty)
@@ -104,16 +124,11 @@ internal static class Paths
         {
             if (member.Shape.Item is not null)
             {
-                return new ItemPath(collection, items, ReadItems(items.Row, rest, asText));
+                return new ItemPath(collection, items, ReadItems(items.Row, rest, asText, level + 1));
             }
         }
 
-        var value = items.Row;
-        foreach (var member in rest)
-        {
-            value = member.Read(value);
-        }
-
+        var value = Read(items.Row, rest);
         return new ItemPath(collection, items, value: asText ? new GuidTextOperand((Operand<Guid>)value) : value);
     }
 
@@ -132,9 +147,24 @@ internal static class Paths
             step = last.Through(OverItems(last.Shape.Item!, step, parents));
         }
 
+        StackGuard.Reserve(parents.Length);
+        var unguarded = 0;
         for (var i = parents.Length - 1; i >= 0; i--)
         {
-            step = parents[i].Through(parents[i].Shape.Item is { } item ? OverItems(item, step, parents[..i]) : step);
+            var shape = parents[i].Shape;
+            if (shape.Item is not null)
+            {
+                step = OverItems(shape.Item, step, parents[..i]);
+            }
+
+            // A struct needs an InnerStep, and the next class on the path takes the guard
+            if (++unguarded >= StackGuard.Interval && (shape.Item is not null || !shape.Type.IsValueType))
+            {
+                step = new GuardedStep(step);
+                unguarded = 0;
+            }
+
+            step = parents[i].Through(step);
         }
 
         return step;

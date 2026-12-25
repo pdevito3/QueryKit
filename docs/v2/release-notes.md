@@ -8,7 +8,7 @@ This version has breaking changes. Read the [migration guide](migration.md) befo
 
 - **Move to .NET 10 or .NET 11.** The package has no other targets. It needs C# 11 or later.
 - **Quote text values in filters.** `Title == salt` throws a `ParsingException`. Write `Title == "salt"`.
-- **Set `MaxNestingDepth` and `MaxInputLength` if your app accepts filters from users.** A deep filter can overflow the stack inside EF Core and stop the process.
+- **Set `MaxNestingDepth` and `MaxInputLength` if your app accepts filters from users.** A deep or long filter can overflow the stack inside EF Core and stop the process.
 - **Fix the types that the build reports.** A filter needs types that are `internal` or `public`, and members that are `public`.
 - **Register your types if your app is written in F# or Visual Basic.** This needs a small C# project.
 
@@ -44,4 +44,4 @@ This version has breaking changes. Read the [migration guide](migration.md) befo
 - A path through two collections to a collection of values works, such as `Kids.Kids.Tags`.
 - A filter or a sort that reads the items of a type that is a collection of itself, such as a `JObject`, throws a `QueryKitParsingException`. In 1.18.0 it did not end.
 - The texts that you set in `SoundsLikeOperator` and `DoesNotSoundLikeOperator` work.
-- A filter that is too deep for the stack in QueryKit's own code throws a `ParsingException`. It stopped the process before.
+- A filter or a sort that is too deep or too long for the stack in QueryKit's own code throws a `ParsingException`. If a thread with a smaller stack reads rows in memory, it throws an `InsufficientExecutionStackException`. Both stopped the process before.

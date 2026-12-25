@@ -486,7 +486,7 @@ Three grammar changes are planned: a bare word is an error (#111), a quoted list
 
 `MaxInputLength` is checked before the first character is read. `MaxNestingDepth` counts every kind of parenthesis, as in v1, in a field of the reader. Both stay off by default.
 
-With no limit, a deep filter can overflow the stack, which ends the process. The reader, the binder, and both builders call `RuntimeHelpers.TryEnsureSufficientExecutionStack` at each group, and throw `ParsingException` when it returns false.
+With no limit, a deep filter can overflow the stack, which ends the process. The reader and the binder call `RuntimeHelpers.TryEnsureSufficientExecutionStack` at each group, and throw `ParsingException` when it returns false. For rows in memory, a long path and a long sum are also a deep chain of calls. Section 6.1 describes their guard.
 
 That check protects QueryKit's own code only. EF Core walks the finished tree with its own recursion, and so does `Compile()` behind `AsQueryable()`. Both overflow at a depth that QueryKit can still build. `MaxNestingDepth` is the protection for a database query. The README must tell each app that accepts filters from users to set it.
 
@@ -590,6 +590,13 @@ The other steps are `NullableStep`, `TextStep`, `PathStep` (an object on the way
 For `a && b || c`, the links are `a.Yes = b`, `a.No = c`, `b.No = c`. The JIT turns the last call into a jump, which the disassembly confirmed. AOT compiles the same code, but nothing guarantees the jump there or in debug builds. `StepBuilder` therefore cuts a chain after 32 steps and puts a loop over the parts, so a long filter cannot overflow the stack.
 
 A deep filter puts loops inside loops. The thread that reads the rows can have a smaller stack than the thread that built the filter, so each loop calls `RuntimeHelpers.EnsureSufficientExecutionStack`. It throws `InsufficientExecutionStackException`, and the process continues.
+
+A path and an arithmetic expression are also chains: each `PathStep` calls the next step, and each operand reads the operands inside it. `StackGuard` protects them in two ways:
+
+- While QueryKit builds the filter or the sort, it uses as much stack as the chain needs for a row. When the thread does not have that much, it throws `ParsingException`.
+- After each 32 levels, `GuardedStep` or `GuardedOperand` calls `EnsureSufficientExecutionStack`, for a thread with a smaller stack. A shorter chain has no guard, so it costs nothing for each row.
+
+LINQ calls from each key of a sort to the next one. QueryKit cannot put a guard there, so it only checks the number of keys while it builds the sort.
 
 The extension method hands the first step to LINQ:
 
@@ -710,7 +717,7 @@ QueryKit/
                    ConversionTemplates.cs  FilterValue.cs  InListValues.cs
   Memory/          StepBuilder.cs  StepRange.cs  ComparisonSteps.cs  ValueSteps.cs  TextSteps.cs  TextTests.cs
                    Paths.cs  PathSteps.cs  CollectionSteps.cs  PairSteps.cs  Operands.cs  Arithmetic.cs
-                   OperatorCalls.cs  UserSteps.cs  TypeSteps.cs  SortKeys.cs
+                   OperatorCalls.cs  UserSteps.cs  TypeSteps.cs  SortKeys.cs  StackGuard.cs
   Generated/       QueryKitMetadata.cs  TypeShape.cs  MemberShape.cs  Members.cs  Getters.cs  ValueKinds.cs
                    Step.cs  BuiltInShapes.cs  QueryKitCarrierAttribute.cs  QueryKitShapeAttribute.cs
 QueryKit.Generator/   netstandard2.0
@@ -796,7 +803,7 @@ Errors:
 22. A grammar error has a null `InnerException`, and its position is where the text goes wrong.
 23. A grammar error is reported before an unknown property or a bad value in the same text.
 24. An operator, a type, and a value that do not fit together throw `ParsingException`. v1 leaked `ArgumentException` for `null` with a type that cannot be null, for a text operator on a nullable number, for a list with a text operator, and for `~~` on a number. A `BigInteger` property against a `byte`, `char`, `ushort`, or `uint` property also throws `ParsingException` for rows in memory. For an `IQueryable`, .NET still throws `AmbiguousMatchException`, as in v1.
-25. When a filter is so deep that QueryKit's own code runs out of stack, it throws `ParsingException`. In v1 it ended the process. A deep filter that QueryKit can build can still end the process inside EF Core or `Compile()`, as in v1. `MaxNestingDepth` prevents that.
+25. When a filter or a sort needs more stack than the thread has for QueryKit's own code, it throws `ParsingException`. For rows in memory, it throws `InsufficientExecutionStackException` when a thread with a smaller stack reads the rows. In v1 both ended the process. A deep filter that QueryKit can build can still end the process inside EF Core or `Compile()`, as in v1. `MaxNestingDepth` prevents that.
 
 v1 faults that v2 fixes, so results change:
 

@@ -9,7 +9,7 @@ The methods that you call are the same: `ApplyQueryKitFilter`, `ApplyQueryKitSor
 1. Check the target framework and the C# version of each project that uses QueryKit. See [Target .NET 10 or .NET 11](#target-net-10-or-net-11-break-1).
 2. Update the package, and build. The build reports a type that QueryKit cannot read, and gives the fix.
 3. Search your front end, your saved filters, and your tests for filters with unquoted text. See [Quote text values](#quote-text-values-break-2).
-4. Set `MaxNestingDepth` if your app accepts filters from users. See [Limit the depth of a filter](#limit-the-depth-of-a-filter-break-25).
+4. Set `MaxNestingDepth` and `MaxInputLength` if your app accepts filters from users. See [Limit the depth of a filter](#limit-the-depth-of-a-filter-break-25).
 5. Run your tests. Call each endpoint that takes a filter at least once, because a type that only run-time code picks fails at run time and not in the build.
 6. Read the other sections for the features that your app uses.
 
@@ -101,9 +101,9 @@ catch (QueryKitException e)
 
 ### Limit the depth of a filter (break 25)
 
-QueryKit 1.18.0 stopped the process when a filter was too deep for the stack. When the code of QueryKit 2.0 runs out of stack, it throws a `ParsingException`.
+QueryKit 1.18.0 stopped the process when a filter was too deep or too long for the stack. When a filter or a sort needs more stack than the thread has, QueryKit 2.0 throws a `ParsingException`. For rows in memory, it throws an `InsufficientExecutionStackException` if a thread with a smaller stack reads the rows.
 
-A deep filter can still stop the process inside EF Core, or inside .NET for a list with `AsQueryable()`. Your app cannot catch that. If your app accepts filters from users, set both limits:
+A deep or long filter can still stop the process inside EF Core, or inside .NET for a list with `AsQueryable()`. Your app cannot catch that. If your app accepts filters from users, set both limits:
 
 ```csharp
 var limits = new QueryKitConfiguration(config =>

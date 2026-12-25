@@ -25,6 +25,9 @@ internal abstract class Operand(Type type)
 
     /// <summary>Reads <c>Value</c> of a <c>V?</c>.</summary>
     public abstract Operand Value(bool nullGivesNull);
+
+    /// <summary>Checks the stack before each read.</summary>
+    public abstract Operand Guarded();
 }
 
 /// <typeparam name="V">A struct without its question mark, or <c>object</c> for every other type.</typeparam>
@@ -38,6 +41,8 @@ internal abstract class Operand<V>(Type type) : Operand(type)
     public override Operand HasValue(bool nullGivesNull) => new HasValueOperand<V>(this, nullGivesNull);
 
     public override Operand Value(bool nullGivesNull) => new ValueOperand<V>(this, nullGivesNull);
+
+    public override Operand Guarded() => new GuardedOperand<V>(this);
 }
 
 /// <summary>The row itself, or the item of a collection.</summary>
