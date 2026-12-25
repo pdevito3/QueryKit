@@ -427,7 +427,7 @@ abstract QueryKit.Generated.MemberShape.Shape.get -> QueryKit.Generated.TypeShap
 abstract QueryKit.Generated.Step.Test(object? row) -> bool
 abstract QueryKit.Generated.TypeShape.Type.get -> System.Type!
 const QueryKit.Configuration.QueryKitSettings.DefaultMaxInputLength = 2147483647 -> int
-const QueryKit.Configuration.QueryKitSettings.DefaultMaxNestingDepth = 2147483647 -> int
+const QueryKit.Configuration.QueryKitSettings.DefaultMaxNestingDepth = 100 -> int
 const QueryKit.Operators.ComparisonOperator.AllPrefix = '%' -> char
 const QueryKit.Operators.ComparisonOperator.CaseSensitiveAppendix = '*' -> char
 override QueryKit.Generated.CollectionShape<TCollection, TItem>.Item.get -> QueryKit.Generated.TypeShape!

@@ -15,7 +15,11 @@ using Real = QueryKit.QueryKitExtensions;
 internal static class Recorder
 {
     private const int TooLongToWalk = 100_000;
-    private static readonly StreamWriter Out = new(Environment.GetEnvironmentVariable("QK_OUT") ?? "cases.jsonl") { AutoFlush = true };
+    private static readonly string OutPath = Environment.GetEnvironmentVariable("QK_OUT") ?? "cases.jsonl";
+    private static readonly StreamWriter Out = new(OutPath) { AutoFlush = true };
+#if WORKING
+    private static readonly StreamWriter LargeOut = new($"{OutPath}.large") { AutoFlush = true };
+#endif
     private static readonly JsonSerializerOptions Readable = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     private static readonly Dictionary<string, int> Ids = [];
 
@@ -25,6 +29,8 @@ internal static class Recorder
     {
         var seen = new JsonObject();
         Expression<Func<T, bool>>? filter = null;
+        string? large = null;
+        var compiled = false;
         try
         {
             filter = QueryKit.FilterParser.ParseFilter<T>(input, config);
@@ -51,9 +57,18 @@ internal static class Recorder
             if (filter is not null)
                 seen["rows of the tree"] = EachRow(rows, filter.Compile(preferInterpretation: true));
             seen["rows of ApplyQueryKitFilter"] = Matches(rows, () => Real.ApplyQueryKitFilter(rows.AsEnumerable(), input, config));
+#if WORKING
+            // ApplyQueryKitFilter returns before it asks for a test when the filter is blank
+            large = string.IsNullOrWhiteSpace(input) ? null : Matches(rows, () =>
+            {
+                var test = Memory.RowFilter.Create<T>(input, config, compile: true);
+                compiled = test.Target is not Generated.Step;
+                return rows.Where(test);
+            });
+#endif
         }
 
-        Write<T>(id, "filter", input, seen);
+        Write<T>(id, "filter", input, seen, large, compiled);
     }
 
     public static void Sort<T>(string id, string input, IQueryKitConfiguration? config, IReadOnlyList<T>? rows) where T : class
@@ -141,16 +156,24 @@ internal static class Recorder
         };
     }
 
-    private static void Write<T>(string id, string kind, string input, JsonObject seen)
+    /// <param name="large">What a list that is large enough for compiled code gives, for the second file of the working side.</param>
+    private static void Write<T>(string id, string kind, string input, JsonObject seen, string? large = null, bool compiled = false)
     {
         id = $"{id} <{typeof(T).Name}> {kind}: {(input.Length > 300 ? $"{input[..300]}... ({input.Length})" : input)}";
         lock (Ids)
         {
             var count = Ids[id] = Ids.GetValueOrDefault(id) + 1;
-            Out.WriteLine(new JsonObject
+            var line = new JsonObject
             {
                 ["id"] = count == 1 ? id : $"{id} #{count}", ["type"] = typeof(T).Name, ["kind"] = kind, ["input"] = input, ["seen"] = seen
-            }.ToJsonString(Readable));
+            };
+            Out.WriteLine(line.ToJsonString(Readable));
+#if WORKING
+            if (large is not null)
+                seen["rows of ApplyQueryKitFilter"] = large;
+            line["compiled"] = compiled;
+            LargeOut.WriteLine(line.ToJsonString(Readable));
+#endif
             Written++;
         }
     }

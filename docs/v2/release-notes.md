@@ -8,7 +8,7 @@ This version has breaking changes. Read the [migration guide](migration.md) befo
 
 - **Move to .NET 10 or .NET 11.** The package has no other targets. It needs C# 11 or later.
 - **Quote text values in filters.** `Title == salt` throws a `ParsingException`. Write `Title == "salt"`.
-- **Set `MaxNestingDepth` and `MaxInputLength` if your app accepts filters from users.** A deep or long filter can overflow the stack inside EF Core and stop the process.
+- **Set `MaxInputLength` if your app accepts filters from users.** A filter with many clauses can overflow the stack inside EF Core and stop the process.
 - **Fix the types that the build reports.** A filter needs types that are `internal` or `public`, and members that are `public`.
 - **Register your types if your app is written in F# or Visual Basic.** This needs a small C# project.
 
@@ -22,6 +22,7 @@ This version has breaking changes. Read the [migration guide](migration.md) befo
 
 ## Changed
 
+- A filter with more than 100 levels of parentheses throws a `QueryKitNestingDepthExceededException`. There was no limit by default before. Set `MaxNestingDepth` to change the limit.
 - `null` for a collection that is not nullable throws a `QueryKitParsingException`. Use `Tags #== 0` to find an empty collection.
 - `^$*` and `!^$*` with `null` throw a `QueryKitParsingException`.
 - A quoted list item keeps the spaces at its ends.
