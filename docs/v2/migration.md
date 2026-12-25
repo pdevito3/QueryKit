@@ -1,0 +1,400 @@
+# Upgrade from QueryKit 1.18.0 to 2.0
+
+This guide lists each change that can break an app, and what to do about it. The changes that affect the most apps come first. The number in each heading is the number of the break in [design.md](design.md).
+
+The methods that you call are the same: `ApplyQueryKitFilter`, `ApplyQueryKitSort`, `ApplyQueryKit`, `FilterParser.ParseFilter`, `SortParser.ParseSort`, and `QueryKitConfiguration`.
+
+## Upgrade in this order
+
+1. Check the target framework and the C# version of each project that uses QueryKit. See [Target .NET 10 or .NET 11](#target-net-10-or-net-11-break-1).
+2. Update the package, and build. The build reports a type that QueryKit cannot read, and gives the fix.
+3. Search your front end, your saved filters, and your tests for filters with unquoted text. See [Quote text values](#quote-text-values-break-2).
+4. Set `MaxNestingDepth` if your app accepts filters from users. See [Limit the depth of a filter](#limit-the-depth-of-a-filter-break-25).
+5. Run your tests. Call each endpoint that takes a filter at least once, because a type that only run-time code picks fails at run time and not in the build.
+6. Read the other sections for the features that your app uses.
+
+## Changes that can affect every app
+
+### Target .NET 10 or .NET 11 (break 1)
+
+The package has only the targets `net10.0` and `net11.0`. An app on an older version of .NET cannot install it.
+
+Move the app to .NET 10 or .NET 11 first, or stay on QueryKit 1.18.0.
+
+### Use C# 11 or later (break 21)
+
+QueryKit generates code that needs C# 11. The default C# version of .NET 10 and .NET 11 is newer, so most projects need no change.
+
+If the build reports `QK006`, remove `<LangVersion>` from the project file, or set it to 11 or later.
+
+### Quote text values (break 2)
+
+QueryKit 1.18.0 read an unquoted word as text. QueryKit 2.0 throws a `ParsingException`.
+
+| Filter | 1.18.0 | 2.0 |
+| --- | --- | --- |
+| `Title == salt` | Compares with the text `salt` | Throws |
+| `Title ^^ [salt, pepper]` | Compares with two texts | Throws |
+| `(Title, Sku) == Sku` | Compares with the text `Sku` | Throws |
+| `Title == NULL` | Compares with the text `NULL` | Throws |
+
+Put double quotes around each text value:
+
+```csharp
+var one = products.ApplyQueryKitFilter("""Title == "salt" """);
+var list = products.ApplyQueryKitFilter("""Title ^^ ["salt", "pepper"]""");
+```
+
+These values still work without quotes:
+
+- `null`, `true`, and `false`, in lowercase
+- A number, a `Guid`, a date, or a time
+- A name of the enum that the left side has
+- The name of a property, when one property stands on the left side: `Title == Sku`
+
+An allow list changes the last case. With `UseAllowList`, the name of a property that is not on the list throws too.
+
+### Expect an earlier error position (breaks 22 and 23)
+
+The message, the `Line`, and the `Column` of a grammar error now point at the place where the text goes wrong. The `InnerException` of such a `ParsingException` is `null`. It was a `Sprache.ParseException`.
+
+QueryKit 2.0 also reports a grammar error before any other error in the same text. For example, `Nope == 1 && &&` threw an `UnknownFilterPropertyException`, and it now throws a `ParsingException`. In a sort, a wrong direction is reported before an unknown property.
+
+Read `ParsingException.Line` and `ParsingException.Column`, and do not read the inner exception:
+
+```csharp
+try
+{
+	products.ApplyQueryKitFilter("""Title == "salt" && &&""");
+}
+catch (ParsingException e) when (e.Line is not null)
+{
+	Console.WriteLine($"The filter is wrong at line {e.Line}, column {e.Column}.");
+}
+```
+
+Update each test that expects a position, or a specific exception for a text with two errors.
+
+### Catch `ParsingException` for a value that does not fit (break 24)
+
+QueryKit 1.18.0 let an `ArgumentException` through when an operator, a type, and a value did not fit together. QueryKit 2.0 throws a `ParsingException`. Examples are:
+
+- `Stock == null`, when `Stock` is an `int`
+- `Rating @= 5`, when `Rating` is an `int?`
+- `Rating @= [1, 2]`
+- `Rating ~~ 5`
+
+A comparison of a `BigInteger` property with a `byte`, `char`, `ushort`, or `uint` property also throws a `ParsingException` for rows in memory. For an `IQueryable`, .NET throws an `AmbiguousMatchException`, as before.
+
+If you catch `ArgumentException` around a QueryKit call for this reason, catch `QueryKitException` instead:
+
+```csharp
+try
+{
+	products.ApplyQueryKitFilter("Stock == null");
+}
+catch (QueryKitException e)
+{
+	Console.WriteLine(e.Message);
+}
+```
+
+### Limit the depth of a filter (break 25)
+
+QueryKit 1.18.0 stopped the process when a filter was too deep for the stack. When the code of QueryKit 2.0 runs out of stack, it throws a `ParsingException`.
+
+A deep filter can still stop the process inside EF Core, or inside .NET for a list with `AsQueryable()`. Your app cannot catch that. If your app accepts filters from users, set both limits:
+
+```csharp
+var limits = new QueryKitConfiguration(config =>
+{
+	config.MaxNestingDepth = 5;
+	config.MaxInputLength = 500;
+});
+```
+
+A filter over a limit throws a `QueryKitNestingDepthExceededException` or a `QueryKitInputLengthExceededException`.
+
+## Changes that depend on your types
+
+QueryKit 2.0 reads your types with code that a source generator writes during the build. It uses no reflection. In most C# projects, the generator finds each type without your help.
+
+### Make filtered types internal or public (break 14)
+
+QueryKit cannot filter or sort a type that is `private`, `protected`, or `file`, or that is nested in such a type. If a QueryKit call names one, the build fails with `QK001`. Tests often have such types, as private nested classes.
+
+Make the type `internal` or `public`. Do the same for a type that has a `SoundsLike` method.
+
+### Make filtered members public (break 5)
+
+QueryKit 1.18.0 also found non-public members. In QueryKit 2.0, a filter can use only a public field, or a public property with a public getter. Any other name throws an `UnknownFilterPropertyException`, or a `SortParsingException` in a sort.
+
+Make the member public. If the member must stay non-public, add a public property that returns it.
+
+### Register a type that only run-time code names (break 15)
+
+The generator reads your source code. If no code names a type, a filter on it throws a `QueryKitMetadataException`. Examples are:
+
+- A type that your app passes to `MakeGenericMethod`
+- A type that only a derived property returns, when run-time code builds the lambda of that property
+
+Add one line for each type to any C# file of the project. The exception message has the line:
+
+```csharp
+[assembly: QueryKitType(typeof(Report))]
+```
+
+A closed generic type in `DbContextType`, such as `AppDbContext<Tenant>`, needs the line too. Without it, the sounds-like operators throw a `SoundsLikeNotImplementedException`.
+
+### Register a type that only a Razor file names (break 16)
+
+One source generator cannot read the output of another. A `.razor` file becomes C# code through a generator, so QueryKit does not see the calls in it.
+
+The build reports `QK007` or `QK008`, and the message has the line to add. Add it to a `.cs` file:
+
+```csharp
+[assembly: QueryKitType(typeof(global::Shop.Order))]
+```
+
+Two kinds of types need another fix:
+
+- An anonymous type cannot be filtered in a `.razor` file. Filter it in a `.cs` file, or use a named type.
+- A type that another generator declares must come from a project that this project references.
+
+### Declare a member that another generator makes (break 17)
+
+QueryKit does not see a member that another generator adds in the same project. An example is the property that `[ObservableProperty]` makes from a field. The build reports `QK009`, and a filter on the member throws an `UnknownFilterPropertyException`.
+
+Declare the member in your own code, for example as a partial property. You can also move the type to a project that this project references.
+
+### Register the types of an F# or Visual Basic app (break 18)
+
+A source generator does not run in an F# or a Visual Basic project. Without a registration, each filter throws a `QueryKitMetadataException`.
+
+1. Put the types that you filter in a library project.
+2. Add a C# project that references `QueryKit` and that library.
+3. In the C# project, add one line for each type that you filter:
+
+	```csharp
+	[assembly: QueryKit.QueryKitType(typeof(Domain.Invoice))]
+	```
+
+4. Reference the C# project from your app, and call its `Load` method before the first filter. For a C# project with the name `Shop.Registration`, the F# call is:
+
+	```fsharp
+	QueryKit.Generated.Shop_RegistrationShapes.Load()
+	```
+
+Also add a line for each type that only a derived property returns, and for each `DbContext` with a `SoundsLike` method.
+
+### Load the types before a filter in a module initializer (break 34)
+
+A filter in a `[ModuleInitializer]` method of the same project throws a `QueryKitMetadataException`. **The message tells you to add `QueryKitType`, and that does not help here.** The generator knows the type, but .NET has not loaded the generated code yet.
+
+Call the `Load` method of the project first. For a project with the assembly name `Shop.Api`, add this line:
+
+```csharp
+[ModuleInitializer]
+internal static void Start()
+{
+	QueryKit.Generated.Shop_ApiShapes.Load();
+	Count = Product.Seed.ApplyQueryKitFilter("Stock > 1").Count();
+}
+```
+
+The class name is the assembly name and then `Shapes`. An underscore replaces each character that C# does not allow in a name.
+
+### Register a .NET type in the middle of a path (break 19)
+
+A path can go one member into a .NET type. It can go further only when the next type is a `string`, a number, a date, a time, or a `Guid`.
+
+For example, `Site.Host.Length` works for a `Uri` property. `Culture.NumberFormat.CurrencySymbol` throws a `QueryKitMetadataException` for a `CultureInfo` property, until you register the type in the middle:
+
+```csharp
+[assembly: QueryKitType(typeof(System.Globalization.NumberFormatInfo))]
+```
+
+### Register a generic type that nests deeper than five levels (break 20)
+
+QueryKit generates code for a generic type up to five levels deeper than the type that you filter. The build reports `QK003`, and a deeper path throws.
+
+If a filter needs the deeper type, add the `QueryKitType` line from the message.
+
+### Stop a path before a reflection type (break 33)
+
+A path does not go into a type of `System.Reflection`, or into a member of a `System.Type` property. A filter on `Handler.Name`, where `Handler` is a `System.Type`, throws an `UnknownFilterPropertyException`. The same is true for a member whose type is an interface with a static abstract member that has no body.
+
+Add a property that returns the value, such as `HandlerName`, and filter on that.
+
+## Changes to filters
+
+### Remove spaces from quoted list items (break 8)
+
+QueryKit 1.18.0 removed the spaces at the ends of a quoted list item. QueryKit 2.0 keeps them, so `Title ^^ [" salt "]` does not find `salt`.
+
+Remove the spaces inside the quotes. Spaces next to a comma do not matter: `["salt" , "pepper"]` works.
+
+### Do not compare a non-nullable collection with null (break 6)
+
+`Tags == null` and `Tags != null` throw a `QueryKitParsingException` when `Tags` is declared as a non-nullable collection, such as `List<string>`.
+
+To find an empty collection, use `Tags #== 0`. If the collection can be null, declare it as nullable: `List<string>? Tags`.
+
+### Do not use `^$*` or `!^$*` with null (break 7)
+
+`Tags ^$* null` and `Tags !^$* null` throw a `QueryKitParsingException` whose `Reason` is `RefusesNull`. A null value has no upper or lower case.
+
+Use the operator without `*`: `Tags ^$ null`.
+
+### Expect an error for a value that a `HasConversion<string>` type refuses (break 9)
+
+If your type cannot be made from the text in a filter, QueryKit throws a `ParsingException`. It throws before it reads any row. QueryKit 1.18.0 threw the exception of your constructor, and for rows in memory only when it read a row.
+
+If the type is a struct that is not nullable, `null` also throws a `ParsingException`. QueryKit 1.18.0 passed the text `null` to your constructor.
+
+If you catch the exception of your constructor around a query, catch `ParsingException` around the filter call instead. The exception of the constructor is in `InnerException`:
+
+```csharp
+var emails = new QueryKitConfiguration(config =>
+	config.Property<Product>(x => x.Contact).HasConversion<string>());
+try
+{
+	products.ApplyQueryKitFilter("""Contact == "no at sign" """, emails);
+}
+catch (ParsingException e)
+{
+	Console.WriteLine($"{e.PropertyName}: {e.InnerException?.Message}");
+}
+```
+
+### Give a converted type a constructor that sets its required members (break 32)
+
+`HasConversion<string>` does not make a value of a type that has `required` members. The build reports `QK002`.
+
+If the constructor sets each required member, tell the compiler so:
+
+```csharp
+public sealed class Email
+{
+	[SetsRequiredMembers]
+	public Email(string value)
+	{
+		if (!value.Contains('@'))
+			throw new ArgumentException("An email address has an @.");
+		Value = value;
+	}
+
+	public required string Value { get; init; }
+}
+```
+
+### Catch the base type of the exceptions (break 10)
+
+In two cases, a filter that failed in 1.18.0 also fails in 2.0, but it can throw another type of `QueryKitException`:
+
+- A query name with a space or a hyphen starts with a word that is not a property.
+- A number has a `.`, and the current culture writes a `,` there.
+
+If your app handles these cases, catch `QueryKitException` and not one of its subtypes.
+
+### Compare the property name of an error without case (break 35)
+
+An error about a property that has `PreventFilter` shows the path as the client wrote it. For `author.name`, `PropertyName` is `author.name` and not `Author.Name`. An error about an indexer shows the name from the filter too, and not `Item`.
+
+If you compare `PropertyName` with a name in your code, ignore the case.
+
+## Changes to the API
+
+### Replace the members that came from SmartEnum and Sprache (break 3)
+
+The package no longer depends on `Ardalis.SmartEnum` and `Sprache`. `ComparisonOperator`, `LogicalOperator`, and `ArithmeticOperator` do not inherit from `SmartEnum`.
+
+If your own code uses one of the two packages, and it came only through QueryKit, add a reference to it:
+
+```bash
+dotnet add package Ardalis.SmartEnum
+```
+
+`Name`, `Value`, `List`, `FromName`, `FromValue`, `TryFromName`, `TryFromValue`, `==`, and `<` still work. These things changed:
+
+- `When` and `Then` do not exist. Use `if` or `switch`.
+- `FromName` and `FromValue` throw a `QueryKitParsingException` for an unknown operator. They threw a `SmartEnumNotFoundException`, or an `ArgumentException` for an empty name.
+- `ComparisonOperator.List` is in the order of `Value`. It was in the order of `Name`.
+
+For example, a custom operation can compare the operator directly:
+
+```csharp
+var config = new QueryKitConfiguration(settings =>
+	settings.CustomOperation<Product>((x, op, value) =>
+			op == ComparisonOperator.GreaterThanOperator() && x.Stock * x.Price > Convert.ToDecimal(value))
+		.HasQueryName("stockValue"));
+```
+
+### Do not inherit from an operator class (break 11)
+
+`ComparisonOperator`, `LogicalOperator`, and `ArithmeticOperator` are sealed, and they have no protected constructors. The `CaseSensitive...` fields of `ComparisonOperator` are `readonly`.
+
+To change the text of an operator, set it in the configuration, for example `config.EqualsOperator = "eq"`. For your own comparison, use `CustomOperation`.
+
+### Remove calls to `FilterParser.LogicalOperatorParser` (break 4)
+
+`FilterParser.LogicalOperatorParser` does not exist, because its type came from Sprache. QueryKit has no replacement for it.
+
+To read a filter, call `FilterParser.ParseFilter`. If you used the member in a parser of your own, write that rule in your parser.
+
+### Remove uses of `QueryKit.Expressions` (break 12)
+
+The five public types of the `QueryKit.Expressions` namespace do not exist: `ArithmeticExpression`, `BinaryArithmeticExpression`, `GroupedArithmeticExpression`, `LiteralArithmeticExpression`, and `PropertyArithmeticExpression`.
+
+To get the expression of an arithmetic filter, call `FilterParser.ParseFilter<T>("(Price * Stock) > 100")`.
+
+### Remove calls to `ReplaceAliasesWithPropertyPaths` (break 13)
+
+`QueryKitPropertyMappings.ReplaceAliasesWithPropertyPaths` does not exist. QueryKit does not change the text of a filter to resolve a query name.
+
+Pass the filter with its query names to `ApplyQueryKitFilter` or `ParseFilter`, together with the configuration.
+
+### Set a text for each operator (break 31)
+
+QueryKit ignores an operator that is configured as an empty text. QueryKit 1.18.0 accepted it, and it could then read `a % 1` as a comparison.
+
+Remove the line that sets the empty text. An empty text does not turn an operator off, because the default text still works.
+
+## Faults that are fixed
+
+These filters threw or gave a wrong result in 1.18.0. You need to act only if your app relies on the old result.
+
+### Derived number and date properties work (break 26)
+
+You can compare a derived property whose lambda returns a number or a date. QueryKit 1.18.0 threw a `ParsingException`.
+
+If you used a custom operation only for this reason, you can replace it:
+
+```csharp
+var profit = new QueryKitConfiguration(settings =>
+	settings.DerivedProperty<Product>(x => x.Price - x.Cost).HasQueryName("profit"));
+var profitable = products.ApplyQueryKitFilter("profit > 50", profit);
+```
+
+### Derived properties with an inner lambda work (break 27)
+
+A derived property can contain a lambda, such as `x => x.Parts.Any(part => part.Stock > 0)`. QueryKit 1.18.0 could mix up the parameters. Check the results of such a property after the upgrade.
+
+### Paths through two collections work (break 28)
+
+A path through two collections to a collection of values works, such as `Kids.Kids.Tags ^$ "blue"`. QueryKit 1.18.0 threw when the filter ran. You do not need to do anything.
+
+### Your texts for the sounds-like operators work (break 29)
+
+QueryKit uses the texts that you set in `SoundsLikeOperator` and `DoesNotSoundLikeOperator`. QueryKit 1.18.0 ignored them, and read only `~~` and `!~`.
+
+You do not need to do anything. A filter with `~~` or `!~` still works when you set one of these options.
+
+### The SQL of a derived bool property has no cast (break 30)
+
+The SQL of a derived `bool` property no longer has `CAST(... AS boolean)`. The rows are the same. Update each test that compares the SQL text.
+
+## Costs to know about
+
+- In an app that you publish with Native AOT, the generated code adds about 2.7 KB for each member of each type that you filter.
+- Hot reload does not make a new property available to filters. Restart the app after you add one.
