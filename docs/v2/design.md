@@ -29,7 +29,7 @@ Three limits hold whatever we build, so they come first.
 
 **A source generator never sees the output of another source generator.** A QueryKit call in a `.razor` file is such output, and so is a property that `[ObservableProperty]` makes from a field. An analyzer sees everything, so the package has one that compares the final compilation with the generated shapes. It turns each gap into a build error or warning that gives the fix (section 3.7).
 
-**"No `Compile()`" and "never slower at any row count" cannot both hold.** The steps alone are slower than v1 from about 20,000 rows. The user chose to compile the filter of a large list on the JIT. A Native AOT app has no JIT, so it uses only the steps. Section 6.3 has the rule and the numbers. Every time in this document is provisional, because the machine was loaded. The final benchmark (U9) decides what the README can claim.
+**"No `Compile()`" and "never slower at any row count" cannot both hold.** The steps alone are slower than v1 from about 20,000 rows. The user chose to compile the filter of a large list on the JIT. A Native AOT app has no JIT, so it uses only the steps. Section 6.3 has the rule and the numbers. Section 6.6 has the final benchmark. The other times in this document come from the development on a loaded machine, so use them only to compare designs.
 
 ## 2. Public API
 
@@ -697,7 +697,7 @@ v2 also keeps the exceptions that v1 throws while rows are read: `OverflowExcept
 
 `RowFilter` picks one of two tests for the rows. When the source is a `List<T>`, a `T[]`, or a `HashSet<T>` with 20,000 rows or more, and the app has a JIT, the test is compiled code. In every other case it is the linked steps. Both give the same rows, the same order, and the same exceptions at the same moment.
 
-The table shows the time divided by v1's time for parse, filter, and `ToList`, and the bytes of one call. "Now" is the public method. The numbers are provisional until U9. They are medians of 7 to 9 batches of thread CPU time on the same loaded machine, and the sides take turns.
+The table shows the time divided by v1's time for parse, filter, and `ToList`, and the bytes of one call. "Now" is the public method. The numbers come from the development, and section 6.6 has the final ones. They are medians of 7 to 9 batches of thread CPU time on the same loaded machine, and the sides take turns.
 
 | Filter | Rows | Steps | Now | v1 bytes | Steps bytes | Now bytes |
 |---|---|---|---|---|---|---|
@@ -783,7 +783,7 @@ The table shows v2 time divided by v1 time for parse, filter, and `ToList`. Belo
 
 At 1 and 100 rows, every ratio is 0.02 or less. An earlier version of the same steps, run with `Count` in place of `ToList`, was up to 1.64 at 100,000 rows and 2.02 at 1,000,000.
 
-These numbers are provisional until U9. They are medians of 9 batches of thread CPU time on an Apple M1 Max, with v1 and v2 interleaved. The machine was heavily loaded, so the ranges are wide. Trust the pattern more than the second decimal.
+These numbers are older than the final benchmark in section 6.6. They are medians of 9 batches of thread CPU time on an Apple M1 Max, with v1 and v2 interleaved. The machine was heavily loaded, so the ranges are wide. Trust the pattern more than the second decimal.
 
 The gap is a near-constant 5 to 12 ns per row. The limit is the indirect calls: they stop the processor from working on several rows at once. On 1,000,000 rows and 5 clauses, v1 takes 16.6 ms and v2 takes 25.3 ms.
 
@@ -835,6 +835,44 @@ Each subclass knows its key type, so numbers and dates are not boxed. A null on 
 | `Age, Name desc` | 100,000 | 57.4 ms | 39.3 ms | 6.0 MB | 3.6 MB |
 
 The v2 times use keys that were already built, so they leave out the parse of a short text. The bytes in the table do not depend on the load of the machine.
+
+### 6.6 The final benchmark
+
+`tools/bench.sh full` runs BenchmarkDotNet on .NET 10 and an Apple M1 Max, and compares 1.18.0 with v2. The table shows the median elapsed time and the bytes of one call.
+
+| Filter | First row, v1 | First row, v2 | Gain | Text to expression, v1 | Text to expression, v2 | Gain |
+|---|---|---|---|---|---|---|
+| One text | 147 us, 76,050 B | 0.23 us, 240 B | 645x | 16.4 us, 70,338 B | 0.44 us, 680 B | 37x |
+| Items of a collection | 117 us, 94,632 B | 0.22 us, 304 B | 528x | 21.9 us, 85,957 B | 0.61 us, 952 B | 36x |
+| Typical (4 kinds of clause) | 261 us, 268,038 B | 0.83 us, 576 B | 315x | 64.8 us, 261,805 B | 1.19 us, 1,136 B | 54x |
+| `^^` with 10 values | 117 us, 268,587 B | 0.51 us, 648 B | 231x | 60.6 us, 263,027 B | 0.61 us, 928 B | 99x |
+| 20 numbers | 362 us, 920,524 B | 2.81 us, 1,416 B | 129x | 232 us, 910,847 B | 3.76 us, 3,488 B | 62x |
+| One number | 36.6 us, 70,704 B | 0.39 us, 200 B | 93x | 14.7 us, 66,372 B | 0.30 us, 448 B | 49x |
+
+**The targets.** The target for the typical filter was 50 times less time and 100 times fewer bytes from text to expression. It is reached, with 54 times and 230 times. The target of 500 times to the first row in memory is not reached for the typical filter, which has 315 times. Two other filters reach it.
+
+The next table counts the rows of a list. A gain of 1.0x is the same speed.
+
+| Filter | 1,000 rows | 20,000 rows | 100,000 rows |
+|---|---|---|---|
+| One text | 8.9x | 1.4x | 1.0x |
+| Items of a collection | 43x | 27x | 9.4x |
+| Typical (4 kinds of clause) | 28x | 1.3x | 1.0x |
+| `^^` with 10 values | 24x | 2.3x | 1.1x |
+| 20 numbers | 24x | 2.6x | 1.3x |
+| One number | 16x | 1.3x | 1.2x |
+
+**What limits the gain.** On a small list, v1 pays for the parser and for `Compile()`, and v2 has neither cost. On a large list, both versions run compiled code for each row, so the work on the rows is the limit.
+
+| Sort `Age, Name desc` | v1 | v2 | Gain |
+|---|---|---|---|
+| 10 rows | 43.1 us | 0.43 us | 100x |
+| 1,000 rows | 214 us | 130 us | 1.6x |
+| 20,000 rows | 9.30 ms | 7.11 ms | 1.3x |
+
+**How sure the numbers are.** `tools/bench.sh cpu` measured the processor time in two runs of 9 processes for each side. It gives 303x for the first row and 51x to 52x from text to expression for the typical filter. The computer was not fully quiet, because its processors were idle for 63% of the time (median). The standard deviation is 11% or less of the mean for each result, except 12% for one result of v1.
+
+**Where the two methods differ.** The collection filter on 100,000 rows takes 2.2 ms in BenchmarkDotNet and 0.7 ms in the processor-time run. A test program gives about 2 ms when it runs only this filter, and 0.7 ms when it runs smaller lists first. So the result depends on what the process ran before. The sort of 1,000 rows has a gain of 1.6x in BenchmarkDotNet and 2.8x in the processor-time run. A repeat gave the same two values. Without the profile optimization of the JIT, the processor time of v2 increases from 67 us to 98 us, which explains a part of the difference. The tables have the BenchmarkDotNet values, which are the lower gains in both cases.
 
 ## 7. Files and modules
 
@@ -919,7 +957,7 @@ About 29 private nested types in the tests must become `internal` in U5, because
 7. `^$*` and `!^$*` with `null` throw `QueryKitParsingException` with the reason `RefusesNull` (#212).
 8. A quoted list item keeps the spaces at its ends (#216).
 9. A value that does not convert on a `HasConversion<string>` property throws `ParsingException`, and it throws before any row is read (#219). `null` for a struct that cannot be null does the same. v1 passed the text `null` to the constructor.
-10. v1 repeated the exceptions of v1.14.2 in two cases: a query name that hides an unknown name, and a number with `.` in a culture that writes `,`. A filter that fails in one of these cases can throw another `QueryKitException` type than in v1.
+10. v1 repeated the exceptions of v1.14.2 in two cases: a query name that hides an unknown name, and a number with `.` in a culture that writes `,`. In the first case, a filter that fails can throw another `QueryKitException` type than in v1. In the second case, 28 failing and valid filters in `de-DE` showed no difference that another break does not explain.
 
 ### Found necessary by this design
 
@@ -992,7 +1030,7 @@ Rules that copied an odd behavior of v1, and now follow one plain rule:
 49. An unquoted `null` in a list is a null, as it is outside a list. `Rating ^^ [5, null]` finds the empty ones, and `!^^` leaves them out. In v1 it was the text `null`: wrong rows for a text, and an exception for the other types. A type that cannot be null still throws `ParsingException`. The text `"null"` in quotes is a text.
 50. An item of a collection compares with a property that differs only in null, such as an `int` with an `int?`. `Kids.Age == Rating` works in both directions. v1 threw `ParsingException`. Two different number types still throw.
 51. For rows in memory, a null on the path is a null value, and a null collection has no items. The filter gives the rows of a database (section 6.2). v1 threw `NullReferenceException`, `ArgumentNullException`, or `InvalidOperationException`. A relation that the app did not load is null too, so the filter no longer throws for it. The tree and the SQL are the same.
-58. A signed number compares with an unsigned one by its value, and unsigned arithmetic can give a negative number. In memory, a `ulong` divided by a number can have a fraction, and a product does not lose its high bits: `(Hits * Hits) > 5` is true for each large `Hits`. In v1, -1 beside a `uint` was 4294967295, so rows in memory were wrong. The same is true in SQL for a negative number in the text of the filter beside an unsigned member. One case keeps the v1 number: a filter for an `IQueryable` that has a negative number, a `ulong` member, and a `BigInteger` member. No operator compares a `decimal` with a `BigInteger`.
+58. A signed number compares with an unsigned one by its value, and unsigned arithmetic can give a negative number. In memory, a `ulong` divided by a number can have a fraction, and a product does not lose its high bits: `(Hits * Hits) > 5` is true for each large `Hits`. In v1, -1 beside a `uint` was 4294967295, so rows in memory were wrong for some orders and types: `UInt > Int` skipped the row, and `Int < UInt` found it. The same is true in SQL for a negative number in the text of the filter beside an unsigned member. One case keeps the v1 number: a filter for an `IQueryable` that has a negative number, a `ulong` member, and a `BigInteger` member. No operator compares a `decimal` with a `BigInteger`.
 59. In a database, a null array has no items when it is compared with another array: `Tags !^^ Author.Tags` and `Tags %^^ Author.Tags` match a row with a null `Tags`. The same is true for a list in a parameter, such as `Tags !^^ ["a"]`. In v1, the SQL gave null for the row, so the filter did not find it. Section 6.2 has the tree.
 60. A computed `bool` works with the in operators in a database. EF Core writes no parentheses around a test before `IN` or `= ANY`, so the SQL threw or gave wrong rows. v1 refused such a filter for a derived `bool`, and gave wrong rows for a derived collection, such as `x.Kids.Select(y => y.Active == (y.Age > 1))`. The tree now compares the `bool` with each value of the list.
 61. Two operands of a derived class use the operator that the base class declares, as in C#. When only `Place` declares `==`, two `Address` values are equal by that operator. v1 compared the references of two properties of one derived class, and threw `ParsingException` for the other operators. A value in the filter for a property with `HasConversion<string>()` follows the same rule, so `Email == "a@x.com"` finds rows in memory. An operator that does not accept null throws its own exception, as in C#. A check for null and a sort do not call an inherited operator, as in v1.

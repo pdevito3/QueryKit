@@ -14,6 +14,7 @@ This version has breaking changes. Read the [migration guide](migration.md) befo
 
 ## New
 
+- A filter of a small list in memory is much faster, because QueryKit does not compile it. The first row of a typical filter comes after 0.8 us, and after 261 us with 1.18.0. For 100,000 rows, most filters take about the same time as before. The [design](design.md) has all the numbers and how we measured them.
 - QueryKit works in an app that you publish with Native AOT. The app can parse filters and sorts, and it can filter and sort an `IEnumerable<T>`. EF Core cannot run a QueryKit filter under Native AOT, because EF Core does not support dynamic queries there.
 - The `QueryKitType` attribute registers a type that only run-time code names: `[assembly: QueryKitType(typeof(Order))]`.
 - `QueryKitMetadataException` tells you which type has no metadata, and which line to add.

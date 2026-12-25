@@ -366,16 +366,13 @@ public sealed class Email
 
 ### Catch the base type of the exceptions (break 10)
 
-In two cases, a filter that failed in 1.18.0 also fails in 2.0, but it can throw another type of `QueryKitException`:
+A query name can have a space or a hyphen, such as `full-name`. If the configuration does not have this query name and the first word is not a property, the filter fails in both versions. QueryKit 1.18.0 threw an `UnknownFilterPropertyException`. QueryKit 2.0 throws a `ParsingException`.
 
-- A query name with a space or a hyphen starts with a word that is not a property.
-- A number has a `.`, and the current culture writes a `,` there.
-
-If your app handles these cases, catch `QueryKitException` and not one of its subtypes.
+If your app handles this case, catch `QueryKitException` and not one of its subtypes.
 
 ### Compare the property name of an error without case (break 35)
 
-An error about a property that has `PreventFilter` shows the path as the client wrote it. For `author.name`, `PropertyName` is `author.name` and not `Author.Name`. An error about an indexer shows the name from the filter too, and not `Item`.
+This change applies to `IgnoredClauseBehavior.Throw`. An error about a property that has `PreventFilter` shows the path as the client wrote it. For `author.name`, `PropertyName` is `author.name` and not `Author.Name`. An error about an indexer shows the name from the filter too, and not `Item`.
 
 If you compare `PropertyName` with a name in your code, ignore the case.
 
@@ -501,7 +498,7 @@ Pass the filter with its query names to `ApplyQueryKitFilter` or `ParseFilter`, 
 
 ### Set a text for each operator (break 31)
 
-QueryKit ignores an operator that is configured as an empty text. QueryKit 1.18.0 accepted it, and it could then read `a % 1` as a comparison.
+QueryKit ignores an operator that is configured as an empty text. QueryKit 1.18.0 accepted it, and it then read `Stock % 1` as a comparison. QueryKit 2.0 throws a `ParsingException` for this text.
 
 Remove the line that sets the empty text. An empty text does not turn an operator off, because the default text still works.
 
@@ -523,7 +520,7 @@ var profitable = products.ApplyQueryKitFilter("profit > 50", profit);
 
 ### Derived properties with an inner lambda work (break 27)
 
-A derived property can contain a lambda, such as `x => x.Parts.Any(part => part.Stock > 0)`. QueryKit 1.18.0 could mix up the parameters. Check the results of such a property after the upgrade.
+A derived property can contain a lambda that also reads the row, such as `x => x.Kids.Any(kid => kid.Stock > x.Stock)`. When the item and the row have the same type, QueryKit 1.18.0 mixed up the two parameters. It compared `x.Stock` with itself, so this filter found no rows. Check the results of such a property after the upgrade.
 
 ### Paths through two collections work (break 28)
 
@@ -585,7 +582,7 @@ A text operator changes too. `Id @= ParentId` now looks for the `Guid` in `Paren
 
 ### Signed and unsigned numbers compare by value (break 58)
 
-This change applies to members of the types `ushort`, `uint`, and `ulong`, and to an `sbyte` beside a `byte`. QueryKit 1.18.0 changed a negative number to a large one for these types. In a list in memory, `Balance < Stock` skipped a row with a `Balance` of -1 when `Stock` is a `uint`. Now it finds the row, as a database does.
+This change applies to members of the types `ushort`, `uint`, and `ulong`, and to an `sbyte` beside a `byte`. QueryKit 1.18.0 changed a negative number to a large one for these types. In a list in memory, `Stock > Balance` skipped a row with a `Balance` of -1 when `Stock` is a `uint`. The reversed filter, `Balance < Stock`, found the row. Now it finds the row, as a database does.
 
 Arithmetic on these types can also give a negative number. When `Stock` is 2, `(Stock - 5) > 0` is false. In a list in memory, a `ulong` divided by a number can have a fraction, as in PostgreSQL. A large result is also correct: `(Hits * Hits) > 5` finds each large `Hits`. QueryKit 1.18.0 kept only a part of a result that did not fit in a `ulong`. The largest result is about 7.9e28. A larger one becomes that number, so do not compare it with a larger `double`.
 
