@@ -87,6 +87,18 @@ public class FilterTextRulesTests
         apply.Should().Throw<ParsingException>().WithInnerException<InvalidOperationException>().WithMessage("'Rating' is not a property or a number.");
     }
 
+    [Theory]
+    [InlineData("Title ^^ @[\"a\", \"q\"]")]
+    [InlineData("(Title, Name) ^^ @[\"a\"]")]
+    [InlineData("Title == @nested.name")]
+    [InlineData("(Age + 1) > @nested.name")]
+    public void an_at_sign_belongs_to_one_value(string filter)
+    {
+        var apply = () => Matches(filter);
+
+        apply.Should().Throw<ParsingException>();
+    }
+
     private static int[] Matches(string filter)
     {
         var ids = Rows.ApplyQueryKitFilter(filter).Select(x => x.Id).ToArray();

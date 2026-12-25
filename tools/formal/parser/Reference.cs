@@ -82,7 +82,7 @@ internal sealed partial class Reference
     // list = "(" name { "," name } ")" operator value. The value is no path with a dot.
     private Tree? PropertyList()
         => Spaced(() => InParentheses(Names)) is { } names && Operator() is { } op
-            && Value() is { } value && !(value.Kind == "Bare" && TextOf(value).Contains('.'))
+            && Value() is { } value && !IsDottedPath(value)
                 ? Compare(names, op, value)
                 : null;
 
@@ -184,13 +184,13 @@ internal sealed partial class Reference
         return found;
     }
 
-    // value = [ "@" ] ( list of items | literal | path ). The path "null" is null.
+    // value = list of items | literal | path | "@" ( literal | identifier ). The path "null" is null.
     private Tree? Value()
-    {
-        var hasAt = Take("@");
-        var value = Spaced(() => Try(ItemList) ?? Literal() ?? Word(Path()));
-        return value is null ? null : value with { HasAt = hasAt };
-    }
+        => Take("@")
+            ? Spaced(() => Literal() ?? Word(Path())) is { } value && !IsDottedPath(value) ? value with { HasAt = true } : null
+            : Spaced(() => Try(ItemList) ?? Literal() ?? Word(Path()));
+
+    private bool IsDottedPath(Tree value) => value.Kind == "Bare" && TextOf(value).Contains('.');
 
     // list of items = "[" item { "," item } "]"
     private Tree? ItemList()

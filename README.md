@@ -428,6 +428,7 @@ var input = "((Revenue - Expenses) / Revenue) > 0.1";
 - **Entity Framework Translation**: All arithmetic expressions are translated to efficient SQL queries
 - **Property-to-Property**: Can mix property references with literal values in the same expression
 - **Unknown Properties**: An unknown property in an arithmetic expression throws `UnknownFilterPropertyException`, like any other filter property. When `AllowUnknownProperties` is `true`, QueryKit ignores the clause. Arithmetic supports only entity members, so a derived property or a custom operation name is unknown here
+- **Collections**: Arithmetic cannot read a property through a collection. `(Rating + 1) == Parts.Stock` throws a `ParsingException`, also when `AllowUnknownProperties` is `true`
 
 #### Examples
 

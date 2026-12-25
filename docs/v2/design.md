@@ -468,9 +468,10 @@ One scan classifies every parenthesis nested inside, so the cost stays linear. T
 - An operator alias needs whitespace or the end of the text after it. The default operator texts stay valid beside aliases. When two operators have the same alias, the operator with the lower `Value` wins.
 - `*` after an operator ignores case, and `%` before it means "all".
 - `"..."` has no escapes. A raw string has three or more quotes and loses one space at each end when both ends have one.
-- `@` before a value stays part of the value.
+- `@` before a value stays part of the value. `@` before a list or before a path with a `.` is an error, as in v1.
 - Only the exact word `null` is null, also as an item of a list. `nullable` and `new` are bare words, as any other word.
 - Whitespace can stand at each side of a list item, also after `[` and before `]`.
+- Arithmetic has no path through a collection. `(Age + 1) == Kids.Age` throws `ParsingException`, also with `AllowUnknownProperties`, because `Kids.Age` is known.
 - Arithmetic needs parentheses. `*`, `/`, and `%` bind tighter than `+` and `-`.
 - A property list joins with "or" for a positive operator and with "and" for a negative one. Its right side is always a value, never a property.
 - Quotes mean a value. Beside arithmetic, `"Rating"` is a text and never the property `Rating`. A quoted number is still a number.
@@ -939,7 +940,7 @@ Rules that copied an odd behavior of v1, and now follow one plain rule:
 45. An operator alias ignores case by the invariant culture, and v1 used the current one. When two operators have the same alias, the one with the lower `Value` wins. In v1, `!^^` won over the counting operators, `^$`, and `!^$`.
 46. In a sort, the word after `-Age` must be `asc` or `desc`. v1 ignored any word. The order stays descending with both. In `- Age`, the word `Age` is a direction, so it throws. v1 read it as an empty name and threw another exception type.
 47. Each `SelectMany` in a path has the type `IEnumerable<V>`. v1 used the type of the collection, and EF Core threw `ArgumentException` for a path through three collections.
-48. A bare word beside a `Guid` is the name of a property, as beside any other type. `Id == ParentId` compares two properties. v1 read the name as a value and threw. A property with a type that does not fit still throws `ParsingException`, with another message.
+48. A bare word beside a `Guid` is the name of a property, as beside any other type. `Id == ParentId` compares two properties. v1 read the name as a value and threw. With a text operator, v1 did not throw: `Id @= ParentId` looked for the text `ParentId` in the `Guid`. Now it looks for the text of the property `ParentId`. A property with a type that does not fit still throws `ParsingException`, with another message.
 49. An unquoted `null` in a list is a null, as it is outside a list. `Rating ^^ [5, null]` finds the empty ones, and `!^^` leaves them out. In v1 it was the text `null`: wrong rows for a text, and an exception for the other types. A type that cannot be null still throws `ParsingException`. The text `"null"` in quotes is a text.
 50. An item of a collection compares with a property that differs only in null, such as an `int` with an `int?`. `Kids.Age == Rating` works in both directions. v1 threw `ParsingException`. Two different number types still throw.
 51. For rows in memory, a null on the path is a null value, and a null collection has no items. The filter gives the rows of a database (section 6.2). v1 threw `NullReferenceException`, `ArgumentNullException`, or `InvalidOperationException`. A relation that the app did not load is null too, so the filter no longer throws for it. The tree and the SQL are the same.

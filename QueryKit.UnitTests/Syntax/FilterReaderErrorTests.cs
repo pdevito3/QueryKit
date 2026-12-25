@@ -44,6 +44,16 @@ public class FilterReaderErrorTests
     public void a_value_is_wrong(string filter, string position) => Position(filter).Should().Be(position);
 
     [Theory]
+    [InlineData("a == @[1]", "1:7")]
+    [InlineData("a ^^ @ [\"b\", \"c\"]", "1:8")]
+    [InlineData("a == @b.c", "1:8")]
+    [InlineData("a == @ b.c && d == 1", "1:9")]
+    [InlineData("(a) == @[1]", "1:9")]
+    [InlineData("(a) == @b.c", "1:10")]
+    [InlineData("(a + 1) == @b.c", "1:14")]
+    public void an_at_sign_is_before_a_list_or_a_path(string filter, string position) => Position(filter).Should().Be(position);
+
+    [Theory]
     [InlineData("a == [", "1:7")]
     [InlineData("a == []", "1:7")]
     [InlineData("a == [ ]", "1:8")]

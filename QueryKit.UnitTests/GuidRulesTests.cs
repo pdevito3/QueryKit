@@ -45,6 +45,9 @@ public class GuidRulesTests
     [InlineData("Keys %_= \"aaaa\"", 3)]
     [InlineData("Kids.Id @= Ref", 1, 2)]
     [InlineData("Kids.Key @= Ref")]
+    [InlineData("Key @= Ref", 1)]
+    [InlineData("Key !@= Ref", 2, 3)]
+    [InlineData("Key !@= \"Ref\"", 1, 2, 3)]
     public void a_text_operator_reads_the_text_of_a_guid_at_any_depth(string filter, params int[] expected) => Matches(filter).Should().Equal(expected);
 
     [Theory]

@@ -513,7 +513,9 @@ A path through three collections works in a database query. EF Core threw an `Ar
 
 ### Two `Guid` properties compare (break 48)
 
-`Id == ParentId` compares two properties. QueryKit 1.18.0 threw a `ParsingException`, because it read the name as a `Guid`. You do not need to do anything.
+`Id == ParentId` compares two properties. QueryKit 1.18.0 threw a `ParsingException`, because it read the name as a `Guid`.
+
+A text operator changes too. `Id @= ParentId` now looks for the `Guid` in `ParentId`. QueryKit 1.18.0 looked for the text `ParentId`, which no `Guid` contains. If you need the old filter, put the text in quotes: `Id @= "ParentId"`.
 
 ### An item compares with a property that can be null (break 50)
 

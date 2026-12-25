@@ -113,6 +113,18 @@ public class PropertyResolverTests
             """x => ((x.Title == "a") AndAlso ((True == True) OrElse (x.Age > 100)))""");
     }
 
+    [Theory]
+    [InlineData("(PrepTime + 1) > Ingredients.QualityLevel")]
+    [InlineData("(Ingredients.QualityLevel + 1) > 5")]
+    public void arithmetic_through_a_collection_throws_when_unknown_properties_are_allowed(string input)
+    {
+        var config = new QueryKitConfiguration(config => config.AllowUnknownProperties = true);
+
+        var act = () => FilterParser.ParseFilter<Recipe>(input, config);
+
+        act.Should().Throw<ParsingException>();
+    }
+
     [Fact]
     public void prevented_property_in_arithmetic_is_true_equals_true()
     {
