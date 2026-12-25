@@ -94,7 +94,7 @@ public class InMemoryStepsTests
         }
     }
 
-    // v1 changes the case with the culture of the thread. In tr-TR, the lower case of 'I' is a dotless i.
+    // ToLower() uses the culture of the thread. In tr-TR, the lower case of 'I' is a dotless i.
     [Theory]
     [InlineData("en-US", "Name ==* \"I\"", 2)]
     [InlineData("tr-TR", "Name ==* \"I\"", 1)]

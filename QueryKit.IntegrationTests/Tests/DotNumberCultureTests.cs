@@ -7,8 +7,8 @@ using Microsoft.EntityFrameworkCore;
 using SharedTestingHelper.Fakes;
 using WebApiTestProject.Entities;
 
-// Like v1.14.2, a '.' number on an integer property throws ParsingException in a culture
-// whose decimal separator is not '.', and a '.' number on a decimal property still filters.
+// The decimal separator of a filter is '.' in every culture. So a '.' number on an integer property throws ParsingException,
+// and a '.' number on a decimal property filters, also in a culture whose decimal separator is not '.'.
 public class DotNumberCultureTests : TestBase
 {
     [Fact]
