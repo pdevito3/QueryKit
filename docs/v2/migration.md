@@ -82,7 +82,7 @@ QueryKit 1.18.0 let an `ArgumentException` through when an operator, a type, and
 - `Stock == null`, when `Stock` is an `int`
 - `Rating @= 5`, when `Rating` is an `int?`
 - `Rating @= [1, 2]`
-- `Rating ~~ 5`
+- `Rating ~~ 5`, when you set `DbContextType`
 
 A comparison of a `BigInteger` property with a `byte`, `char`, `ushort`, or `uint` property also throws a `ParsingException` for rows in memory. For an `IQueryable`, .NET throws an `AmbiguousMatchException`, as before.
 
