@@ -568,7 +568,7 @@ This change applies to members of the types `ushort`, `uint`, and `ulong`, and t
 
 Arithmetic on these types can also give a negative number. When `Stock` is 2, `(Stock - 5) > 0` is false. In a list in memory, a `ulong` divided by a number can have a fraction, as in PostgreSQL. A large result is also correct: `(Hits * Hits) > 5` finds each large `Hits`. QueryKit 1.18.0 kept only a part of a result that did not fit in a `ulong`. The largest result is about 7.9e28. A larger one becomes that number, so do not compare it with a larger `double`.
 
-In a database, this changes only a filter with a negative number, such as `(Stock + -1) > 0`. The SQL of QueryKit 1.18.0 had 4294967295 in the place of -1.
+In a database, this changes only a filter with a negative number, such as `(Stock + -1) > 0` or `(Stock + (1 - 5)) > 0`. The SQL of QueryKit 1.18.0 had 4294967295 in the place of -1.
 
 A list with `AsQueryable()` still gives the old result. Call `ApplyQueryKitFilter` on the list itself.
 

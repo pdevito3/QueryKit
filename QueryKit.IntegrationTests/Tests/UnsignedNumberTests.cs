@@ -62,6 +62,10 @@ public class UnsignedNumberTests : TestBase
     }
 
     [Theory]
+    [InlineData("(ULong - (1 - 5)) >= 1", 1, 2, 3, 4)]
+    [InlineData("(UInt + (1 - 5)) >= 1", 3)]
+    [InlineData("(ULong * (2 - 3)) < 0", 1, 2)]
+    [InlineData("(ULong + (1 - 5) + (5 - 1)) == ULong", 1, 2, 3, 4)]
     [InlineData("(UShort + -1) > 0", 2, 3)]
     [InlineData("(UInt + -1) > 0", 3)]
     [InlineData("(ULong + -1) > 0", 2)]
