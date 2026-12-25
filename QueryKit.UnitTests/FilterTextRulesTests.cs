@@ -87,7 +87,6 @@ public class FilterTextRulesTests
         apply.Should().Throw<ParsingException>().WithInnerException<InvalidOperationException>().WithMessage("'Rating' is not a property or a number.");
     }
 
-    // The rows in memory and the expression tree must agree
     private static int[] Matches(string filter)
     {
         var ids = Rows.ApplyQueryKitFilter(filter).Select(x => x.Id).ToArray();

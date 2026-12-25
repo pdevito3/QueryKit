@@ -128,7 +128,7 @@ internal static class Scopes
         // More than one list, sum, and group in a filter, so a decision about one parenthesis can be wrong for a later one
         new Sequences("nested parentheses", Default, 12, ["?"], ["(", ")", "a", "a==1", "(a+a)", "(a,a)", "==1", "||"], 7) { Expected = (2_396_745, 305) },
 
-        // The same question with whitespace at each place, which must change nothing
+        // The same question with whitespace at each place
         new Sequences("spaces", Default, 12, ["?"], ["(", ")", "a", "+", "==1", " "], 8) { Expected = (2_015_539, 782) },
 
         // Each nesting of sums and products, on the left and on the right of a comparison

@@ -5,8 +5,6 @@ using Exceptions;
 using FluentAssertions;
 using WebApiTestProject.Entities.Recipes;
 
-// The decimal separator of a filter is '.' in every culture, so a '.' number is never cut at the '.'.
-// A number that does not convert to the property type throws ParsingException.
 public class DotNumberCultureTests
 {
     [Theory]

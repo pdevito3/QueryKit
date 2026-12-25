@@ -71,7 +71,6 @@ internal sealed class ValueKindFinder(TypeNames names)
                 .OrderBy(symbol => Array.IndexOf(Comparisons, symbol))
             : [];
 
-    /// <summary>The operators that a type itself declares, and none with an <c>in</c> parameter.</summary>
     public IEnumerable<OperatorModel> Operators(INamedTypeSymbol type)
         => type.GetMembers().OfType<IMethodSymbol>()
             .Where(method => method is { MethodKind: MethodKind.UserDefinedOperator, IsAbstract: false, IsVirtual: false, DeclaredAccessibility: Accessibility.Public, Parameters.Length: 2 }

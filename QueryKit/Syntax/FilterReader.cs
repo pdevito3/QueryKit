@@ -108,10 +108,7 @@ internal ref struct FilterReader
         return clauses;
     }
 
-    /// <summary>
-    /// Reads names in parentheses and the operator after them. One name is also a list, as in <c>(Title) == "a"</c>.
-    /// A list compares only with a value, so names before a property path or before arithmetic are no list.
-    /// </summary>
+    /// <summary>Reads names in parentheses and the operator after them. One name is also a list, as in <c>(Title) == "a"</c>.</summary>
     private bool TryReadComparedList(out int list, out byte op, out NodeFlags flags)
     {
         var start = _lexer.Position;

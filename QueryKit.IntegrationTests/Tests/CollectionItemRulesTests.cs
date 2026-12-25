@@ -4,7 +4,6 @@ using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
-// Postgres and rows in memory must agree on a null item, and on a Guid in a collection
 public class CollectionItemRulesTests : TestBase
 {
     private static readonly Guid One = new("aaaaaaaa-0000-0000-0000-000000000001");

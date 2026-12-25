@@ -6,8 +6,6 @@ using Exceptions;
 using FluentAssertions;
 using WebApiTestProject.Entities.Recipes;
 
-// A query name and an operator alias ignore case with the rules of the invariant culture, so the result does not depend on the
-// culture of the parse. Each test uses its own alias, so the result does not depend on the order of the tests.
 public class AliasCultureTests
 {
     [Theory]

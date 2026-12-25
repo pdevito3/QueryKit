@@ -9,7 +9,6 @@ using Configuration;
 /// </summary>
 internal readonly struct NameTable
 {
-    // The place of a text is the value of its comparison operator
     private static readonly string[] DefaultTexts =
     [
         "==", "!=", ">", "<", ">=", "<=", "@=", "_=", "_-=", "!@=", "!_=", "!_-=", "^^", "~~", "!~",
@@ -18,8 +17,7 @@ internal readonly struct NameTable
 
     private readonly IQueryKitConfiguration? _config;
 
-    // Bit n is set when the operator with the value n has a text that is not the default one
-    private readonly uint _aliases;
+    private readonly uint _operatorsWithAlias;
 
     public NameTable(IQueryKitConfiguration? config)
     {
@@ -33,7 +31,7 @@ internal readonly struct NameTable
         {
             if (OperatorText(config, op) != DefaultTexts[op])
             {
-                _aliases |= 1u << op;
+                _operatorsWithAlias |= 1u << op;
             }
         }
 
@@ -53,7 +51,7 @@ internal readonly struct NameTable
         op = 0;
         caseInsensitive = false;
         var longest = 0;
-        for (var left = _aliases; left != 0; left &= left - 1)
+        for (var left = _operatorsWithAlias; left != 0; left &= left - 1)
         {
             var candidate = BitOperations.TrailingZeroCount(left);
             var alias = OperatorText(_config!, candidate);
@@ -119,7 +117,6 @@ internal readonly struct NameTable
         return longest;
     }
 
-    // The number of characters that both texts start with. A name ignores case with the invariant rules, so no culture changes a filter.
     private static int CommonLength(ReadOnlySpan<char> text, string name)
     {
         var i = 0;

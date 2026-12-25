@@ -16,7 +16,6 @@ internal readonly record struct OperandType(TypeShape Shape, bool IsCollection)
             : Of(QueryKitMetadata.Of(type));
     }
 
-    /// <summary>The type of the side when an operator compares the texts of its Guids.</summary>
     public OperandType WithText(bool asText) => asText ? this with { Shape = QueryKitMetadata.Of<string>() } : this;
 
     /// <summary>The items of a collection of collections. A type that is not a collection gives itself.</summary>
