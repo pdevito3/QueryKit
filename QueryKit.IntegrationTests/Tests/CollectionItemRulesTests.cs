@@ -11,8 +11,8 @@ public class CollectionItemRulesTests : TestBase
 
     private static readonly Shelf[] Rows =
     [
-        new() { Id = 1, Other = "x", Key = One, Tags = ["x", null], Keys = [One, null], Books = [new() { Id = One, Title = null }, new() { Id = new("aaaaaaaa-0000-0000-0000-000000000003"), Title = "x", Key = Two, Pages = [new() { Id = Two, Notes = [new() { Text = "n" }] }] }] },
-        new() { Id = 2, Other = "Y", Tags = ["Y"], Keys = [Two], Books = [new() { Id = Two, Title = "Y" }] },
+        new() { Id = 1, Other = "x", Ref = One, Key = One, Tags = ["x", null], Keys = [One, null], Books = [new() { Id = One, Title = null }, new() { Id = new("aaaaaaaa-0000-0000-0000-000000000003"), Title = "x", Key = Two, Pages = [new() { Id = Two, Notes = [new() { Text = "n" }] }] }] },
+        new() { Id = 2, Other = "Y", Ref = Two, Tags = ["Y"], Keys = [Two], Books = [new() { Id = Two, Title = "Y" }] },
         new() { Id = 3, Other = "x", Tags = [null], Keys = [null], Books = [new() { Id = new("cccccccc-0000-0000-0000-000000000004"), Title = null }] },
         new() { Id = 4, Other = "x" },
     ];
@@ -65,6 +65,20 @@ public class CollectionItemRulesTests : TestBase
     [InlineData("""Books.Key !_-= "0002" """, 2, 3, 4)]
     [InlineData("""Keys _= "aaaa" """, 1)]
     public async Task a_guid_in_a_collection_compares_as_a_guid(string filter, params int[] expected)
+    {
+        await using var shelves = await ShelfContext.Create();
+
+        (await shelves.Matches(filter)).Should().Equal(expected);
+    }
+
+    [Theory]
+    [InlineData("Ref == Key", 1)]
+    [InlineData("Key == Ref", 1)]
+    [InlineData("Ref != Key", 2, 3, 4)]
+    [InlineData("Ref >= Key", 1)]
+    [InlineData("Key !@= Ref", 2, 3, 4)]
+    [InlineData("Key ^^ Keys", 1, 3)]
+    public async Task a_guid_property_compares_with_a_guid_property(string filter, params int[] expected)
     {
         await using var shelves = await ShelfContext.Create();
 
@@ -131,6 +145,7 @@ public class CollectionItemRulesTests : TestBase
     {
         public int Id { get; set; }
         public string? Other { get; set; }
+        public Guid Ref { get; set; }
         public Guid? Key { get; set; }
         public List<string?> Tags { get; set; } = [];
         public List<Guid?> Keys { get; set; } = [];

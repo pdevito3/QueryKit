@@ -118,7 +118,7 @@ internal readonly ref struct FilterBinder<TClause, TBuilder> where TBuilder : st
         }
 
         ref readonly var path = ref property.Path;
-        if (value.Kind == NodeKind.Bare && (path.Type.IsCollection || !IsGuid(path.Type)) && IsPropertyName(value))
+        if (value.Kind == NodeKind.Bare && IsPropertyName(value))
         {
             var right = _paths.ResolveOnRight(value.Text.In(_filter));
             if (!right.CanFilter)
