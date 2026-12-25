@@ -4,10 +4,10 @@ Expect: FAIL b
 
 --- a/QueryKit/Memory/StepRange.cs
 +++ b/QueryKit/Memory/StepRange.cs
-@@ -149,14 +149,12 @@ internal sealed class LoopStep : Step
- 
-     private bool Matches(object? row)
+@@ -152,14 +152,12 @@ internal sealed class LoopStep : Step
      {
+         // The thread that reads the rows can have a smaller stack than the thread that built the filter
+         RuntimeHelpers.EnsureSufficientExecutionStack();
 +        var result = IsAnd;
          foreach (var part in _parts)
          {
