@@ -128,6 +128,8 @@ A quoted list item can hold a comma. For example, `Title ^^ ["Warm, with syrup",
 
 The in operators also read a quoted list as a list, so `Title ^^ "[Pancakes, Beef Stew]"` has two items. For every other operator, a quoted `[...]` is text. For example, `Title == "[draft]"` compares `Title` with the text `[draft]`.
 
+An unquoted `null` in a list means null. For example, `Title ^^ [null, "salt"]` finds the recipes with no title and the recipes with the title `salt`. Quote it to find the text: `Title ^^ ["null", "salt"]`.
+
 ### Property List Grouping
 
 Property list grouping allows you to apply a single comparison operation across multiple properties, making it easy to search for a value in any of several fields without writing repetitive conditions.
@@ -1104,6 +1106,10 @@ var input = $"""{nameof(Recipe.Title)} == "{recipeOne.Title}" """;
 
 var filteredRecipes = listOfRecipes.ApplyQueryKitFilter(input).ToList();
 ````
+
+A null on the path of a filter does not throw. It is a null value, and a null collection has no items, so the filter gives the same rows as a database. For example, `Author.Name == "salt"` does not match a recipe with no `Author`, and `Author.Name != "salt"` matches it. Load each relation that a filter reads, because QueryKit cannot see the difference between a relation that is null and one that your app did not load.
+
+A list with `AsQueryable()` runs the expression that a database gets, so a null on the path throws a `NullReferenceException` there.
 
 
 ## How QueryKit Finds Your Types

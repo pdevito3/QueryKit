@@ -350,6 +350,41 @@ An operator alias ignores case in the same way in each culture. In QueryKit 1.18
 
 If you gave two operators the same alias, the operator with the lower `Value` wins. Give each operator its own alias.
 
+### Load each relation that a filter reads (break 51)
+
+This change applies to rows in memory, such as a list. A null on the path of a filter does not throw. The value is null, and the filter gives the same rows as a database.
+
+| Filter | Row | 1.18.0 | 2.0 |
+| --- | --- | --- | --- |
+| `Supplier.Name == "salt"` | `Supplier` is null | Throws a `NullReferenceException` | Does not match |
+| `Supplier.Name != "salt"` | `Supplier` is null | Throws a `NullReferenceException` | Matches |
+| `Discount.Value > 5` | `Discount` is null | Throws an `InvalidOperationException` | Does not match |
+| `Parts.Name == "salt"` | `Parts` is null | Throws an `ArgumentNullException` | Does not match |
+| `Parts.Name %== "salt"` | `Parts` is null | Throws an `ArgumentNullException` | Matches, because no item fails |
+| `Labels #!= 0` | `Labels` is a null `List<string>` | Throws an `ArgumentNullException` | Matches, because the count is null |
+
+**There is no exception for a relation that your app did not load.** If you forget an `Include`, the relation is null, and the filter reads it as null. The filter can then return too few rows or too many rows. Check that your app loads each relation that its filters in memory can read.
+
+These cases still throw:
+
+- A null in the list of rows itself
+- A null inside your own lambda, in a derived property or a custom operation
+- A list with `AsQueryable()`, because it runs the expression that a database gets
+
+If you catch these exceptions around a filter only because of a null, you can delete that code.
+
+### Check lists that contain `null` (break 49)
+
+An unquoted `null` in a list means null. QueryKit 1.18.0 read it as the text `null`.
+
+| Filter | 1.18.0 | 2.0 |
+| --- | --- | --- |
+| `Title ^^ [null, "salt"]` | Finds the texts `null` and `salt` | Finds the rows with no title, and `salt` |
+| `Title !^^ [null, "salt"]` | Leaves out the texts `null` and `salt` | Leaves out the rows with no title, and `salt` |
+| `Rating ^^ [5, null]`, where `Rating` is an `int?` | Throws a `ParsingException` | Finds 5 and the rows with no rating |
+
+To find the text, put it in quotes: `Title ^^ ["null", "salt"]`. A list for a type that cannot be null, such as an `int`, still throws a `ParsingException`.
+
 ## Changes to the API
 
 ### Replace the members that came from SmartEnum and Sprache (break 3)
@@ -466,6 +501,14 @@ If you catch the `NullReferenceException`, or remove the null texts before the f
 ### Paths through three collections work in EF Core (break 47)
 
 A path through three collections works in a database query. EF Core threw an `ArgumentException` for it with QueryKit 1.18.0. You do not need to do anything.
+
+### Two `Guid` properties compare (break 48)
+
+`Id == ParentId` compares two properties. QueryKit 1.18.0 threw a `ParsingException`, because it read the name as a `Guid`. You do not need to do anything.
+
+### An item compares with a property that can be null (break 50)
+
+`Parts.Stock == Rating` works when `Stock` is an `int` and `Rating` is an `int?`, and also in the other direction. The same is true for each other type and its nullable type. QueryKit 1.18.0 threw a `ParsingException`. You do not need to do anything.
 
 ## Costs to know about
 

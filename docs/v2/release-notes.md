@@ -32,6 +32,8 @@ This version has breaking changes. Read the [migration guide](migration.md) befo
 - A `Guid` in a collection compares as a `Guid` and not as text. Uppercase letters do not matter, and a text that is not a `Guid` throws a `ParsingException`. The SQL has no cast to text.
 - Quotes beside arithmetic mean a text. `(Price + 1) > "Stock"` throws a `ParsingException`.
 - In a sort, only `asc` or `desc` can stand after `-Price`. Another word throws a `QueryKitParsingException`.
+- For rows in memory, a null on the path of a filter does not throw. `Author.Name == "salt"` skips a row with no author, and `Author.Name != "salt"` finds it, as in a database. A null collection has no items. **A relation that your app did not load no longer shows as an error**, so make sure that you load it. A list with `AsQueryable()` still throws.
+- An unquoted `null` in a list means null. `Title ^^ [null, "salt"]` finds the rows with no title. Write `"null"` to find the text.
 - An operator alias ignores case in the same way in each culture.
 - `ComparisonOperator`, `LogicalOperator`, and `ArithmeticOperator` are sealed, and they do not inherit from `SmartEnum`.
 
@@ -52,6 +54,8 @@ This version has breaking changes. Read the [migration guide](migration.md) befo
 - Spaces after `[`, before `]`, and before a property list do not matter.
 - Two pairs of parentheses around arithmetic work, such as `((Price + Stock)) > 5`.
 - A `Guid?` accepts `null` with each comparison.
+- Two `Guid` properties compare, such as `Id == ParentId`.
+- An item of a collection compares with a property that differs only in null, such as an `int` with an `int?`.
 - A null text in a collection does not stop a filter of rows in memory. It does not contain any text.
 - A filter or a sort that reads the items of a type that is a collection of itself, such as a `JObject`, throws a `QueryKitParsingException`. In 1.18.0 it did not end.
 - The texts that you set in `SoundsLikeOperator` and `DoesNotSoundLikeOperator` work.
