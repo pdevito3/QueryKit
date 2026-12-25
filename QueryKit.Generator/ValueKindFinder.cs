@@ -99,14 +99,16 @@ internal sealed class ValueKindFinder(TypeNames names)
             twin.Parameters.Length == 2 && twin.Parameters[0].Type.Is(method.Parameters[0].Type) && twin.Parameters[1].Type.Is(method.Parameters[1].Type));
     }
 
-    // To choose an operator, C# reads the base types of an operand, unless the operand declares this one alone.
+    // To choose an operator, C# reads the base types of an operand, unless the operand declares this one alone and the other operand has none.
     // It also reads the base types of each type that another overload takes, or that the operand converts to.
     private static bool IsFound(IMethodSymbol method, ITypeSymbol operand)
         => operand.GetMembers(method.Name) is { Length: 1 } own && own[0].Is(method)
+           && method.Parameters.Select(parameter => parameter.Type).Where(other => !other.Is(operand))
+               .All(other => other.BaseTypes().Prepend(other).All(type => type.GetMembers(method.Name).IsEmpty))
            || operand.BaseTypes().Prepend(operand)
                .SelectMany(type => type.GetMembers().OfType<IMethodSymbol>())
                .Where(other => other.MethodKind == MethodKind.Conversion || other.Name == method.Name)
-               .SelectMany(other => other.Parameters.Select(parameter => parameter.Type).Append(other.ReturnType))
+               .SelectMany(other => other.Parameters.Select(parameter => parameter.Type).Concat(other.MethodKind == MethodKind.Conversion ? [other.ReturnType] : []))
                .Prepend(operand)
                .All(type => type.BaseTypes().All(parent => parent.Unknown() is null));
 

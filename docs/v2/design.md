@@ -398,6 +398,7 @@ The analyzer cannot see everything. These cases have no report. The filter throw
 - A lambda that a caller in another project gives to a method that is not generic, such as `Add(Expression<Func<Order, object>> rule)`. The build of the library can report QK012.
 - `dynamic` rows that a generic method of the project gets.
 - A generic method that calls itself with a larger type, such as `Walk<T>` with a call of `Walk<List<T>>`. The generator follows eight levels.
+- Arithmetic or a comparison with an operator of a type of the app. When C# must read a type of an assembly without a reference to choose the operator, the generator leaves the operator out (break 53). The filter throws a `ParsingException` that does not name the assembly.
 - A filter in an app that does not see QueryKit. This occurs when a library references the package with `PrivateAssets="compile"`. The generator does not run in the app, so the app needs its own reference to the package.
 
 Two cases have no `QueryKitType` line that helps, so QK007 gives another fix. A call in a `.razor` file that filters an anonymous type must move to a `.cs` file. A type that another generator declares must move to a referenced project.
@@ -925,7 +926,7 @@ v1 stays in the tree until U7, so each unit merges with a green build. The new c
 
 Three scripts in `tools/` compare the working tree with the published 1.18.0 package. `tools/README.md` describes them.
 
-- `tools/diff.sh` runs 47,512 filters and sorts through both sides. It compares the tree text, the typed tree, the rows, and each exception's type, message, and data. It fails on each difference that `Differential/allowed-differences.json` does not list, and on each entry whose `Count` is wrong. **Each entry's `Reason` names a number from section 9.** A difference that no break explains is a bug in v2.
+- `tools/diff.sh` runs 69,213 filters and sorts through both sides. It compares the tree text, the typed tree, the rows, and each exception's type, message, and data. It fails on each difference that `Differential/allowed-differences.json` does not list, and on each entry whose `Count` is wrong. **Each entry's `Reason` names a number from section 9.** A difference that no break explains is a bug in v2.
 - `tools/bench.sh cpu` measures thread CPU time and bytes on both sides, and works on a loaded machine. `tools/bench.sh full` measures wall time and needs a quiet one. Bytes per operation are a gate from U3 on, next to time.
 - `tools/aot.sh` runs a smoke app on the JIT and then as a Native AOT binary.
 
@@ -1001,7 +1002,7 @@ SQL text:
 Types that the build of this project cannot see, each with a build report (section 3.7 gives the level and the cases with no report):
 
 52. A type that a filter gets only through a generic interface or base type of another project, when only a method body of another project names it, needs `QueryKitType` (QK013).
-53. A member whose type is in, or is built on a type of, an assembly that the project does not reference does not resolve, and neither do the members of such a base type. `HasConversion<string>` does not build a type when another constructor names such a type (QK011, QK002).
+53. A member whose type is in, or is built on a type of, an assembly that the project does not reference does not resolve, and neither do the members of such a base type. `HasConversion<string>` does not build a type when another constructor names such a type (QK011, QK002). An operator does not work when C# must read such a type to choose it, and the build has no report for this.
 54. A member whose type has the same full name in two referenced assemblies, or in the project and in a reference, does not resolve, when the project can access both types (QK011).
 55. A derived property whose lambda is in another assembly needs `QueryKitType` for the type that the lambda returns, unless a filter reaches the type in another way (QK012).
 56. A library that uses QueryKit and was built without the generator needs a new build, or `QueryKitType` for the types that it filters (QK014).

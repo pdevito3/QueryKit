@@ -196,6 +196,8 @@ Add the `QueryKit` package to your app.
 
 A filter does not find a member when your project does not reference the assembly of its type, or the assembly of a type that it is built on. The same is true for each member that a type inherits from a base type in such an assembly. This occurs when a project sets `DisableTransitiveProjectReferences`, or hides a reference with `PrivateAssets`. The build reports `QK011`, or `QK002` for a constructor of a `HasConversion<string>` type.
 
+An operator of your own type can need such a type too, for example when one overload of `+` takes it. A filter such as `(Price + Tax) > Price` then throws a `ParsingException`, and the build has no report for it. Add the reference to the assembly.
+
 **With `AllowUnknownProperties`, a filter on such a member returns every row.** Add the reference that the message names.
 
 `QK011` also reports a member whose type has the same full name in two assemblies that your project references. Give one of the two references an extern alias.

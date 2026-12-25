@@ -218,12 +218,13 @@ public sealed class QueryKitAnalyzer : DiagnosticAnalyzer
 
         private void ReportMissingMembers(TypeDescriber walk, Dictionary<string, HashSet<string>> shapes)
         {
-            foreach (var (type, _, model) in walk.Types)
+            foreach (var (type, root, model) in walk.Types)
             {
                 if (shapes.TryGetValue(model.Key, out var known) && !type.IsAnonymousType
-                    && model.Members.Select(member => member.Name).Where(name => !known.Contains(name)).ToArray() is { Length: > 0 } missing)
+                    && model.Members.Select(member => member.Name).Where(name => !known.Contains(name)).ToArray() is { Length: > 0 } missing
+                    && type.Locations.FirstOrDefault(location => location.IsInSource) is { } location)
                 {
-                    Report(Diagnostics.MissingMember, type, "'" + string.Join("', '", missing) + "'", model.Key);
+                    ReportAt(Diagnostics.MissingMember, location, Level(Diagnostics.MissingMember, root), "'" + string.Join("', '", missing) + "'", model.Key);
                 }
             }
         }

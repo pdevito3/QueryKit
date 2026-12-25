@@ -313,6 +313,7 @@ public class AssemblyTests
     [InlineData("public class Unit : Base; public class Fee : Money { public static Fee operator +(Fee a, Unit b) => a; public static Fee operator +(Fee a, Fee b) => a; } public class Money { public static Money operator +(Money a, Money b) => a; }", "Fee", "")]
     [InlineData("public class Unit : Base; public class Money { public static Money operator +(Money a, Money b) => a; public static Money operator +(Money a, int b) => a; public static implicit operator Unit(Money a) => null!; }", "Money", "")]
     [InlineData("public struct Sum : IDeep { public static Sum operator +(Sum a, Sum b) => a; public static Sum operator +(Sum a, Extra b) => a; public static implicit operator Sum(Extra o) => default; public static implicit operator Extra(Sum o) => null!; }", "Sum", "")]
+    [InlineData("public class Money { public static Money operator +(Money a, Money b) => a; } public class Fee : Base { public static Money operator +(Money a, Fee b) => a; }", "Fee", "the members that 'Fee' inherits, because its base type 'Base' is in")]
     public void a_member_whose_type_is_built_on_an_assembly_that_the_app_does_not_reference(string types, string part, string report)
     {
         var app = WithoutKernel(types, part);
@@ -321,6 +322,20 @@ public class AssemblyTests
         app.Reports.Select(one => one.GetMessage(null)).Should().Equal(report.Length == 0 ? []
             : [$"A filter cannot find {report} the assembly 'Kernel', which this project does not reference. Add a reference to 'Kernel'."]);
     }
+
+    [Fact]
+    public void keeps_an_operator_beside_one_that_gives_a_type_that_the_app_cannot_read()
+        => WithoutKernel("""
+            public class Fee;
+            public class Receipt : Base;
+            public struct Money
+            {
+                public static Money operator +(Money a, Money b) => a;
+                public static Receipt operator +(Money a, Fee b) => new();
+                public static bool operator >(Money a, Money b) => true;
+                public static bool operator <(Money a, Money b) => false;
+            }
+            """, "Money", "(Part + Part) > Part").Reports.Select(report => $"{report.Severity} {report.Id}").Should().Equal("Info QK011");
 
     [Fact]
     public void a_lost_member_of_a_type_that_an_operator_and_a_path_give_is_a_warning()
@@ -352,7 +367,7 @@ public class AssemblyTests
     }
 
     // Domain is built on Kernel. The app has a reference to Domain, and it gets one to Kernel only for the second build.
-    private static BuiltApp WithoutKernel(string types, string part)
+    private static BuiltApp WithoutKernel(string types, string part, string filter = "Id == 1")
     {
         var kernel = new TestApp("""
             namespace Kernel;
@@ -363,9 +378,9 @@ public class AssemblyTests
             """) { Name = "Kernel", RunsGenerator = false }.Build();
         var domain = new TestApp($"using Kernel; {types} public class Order {{ public int Id {{ get; set; }} = 1; public {part} Part {{ get; set; }} = default!; }}")
             { Name = "Domain", RunsGenerator = false, References = [kernel] }.Build();
-        BuiltApp App(params BuiltApp[] references) => (TestApp.Of("", """
+        BuiltApp App(params BuiltApp[] references) => (TestApp.Of("", $"""
             Order[] rows = [new()];
-            Console.WriteLine(rows.ApplyQueryKitFilter("Id == 1").Count());
+            Console.WriteLine(rows.ApplyQueryKitFilter("{filter}").Count());
             """) with { References = [.. references] }).Build();
 
         App(domain, kernel).Reports.Should().BeEmpty();

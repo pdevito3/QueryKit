@@ -273,6 +273,18 @@ public class DiagnosticTests
     }
 
     [Fact]
+    public void QK009_is_an_information_for_a_type_that_only_an_operator_gives()
+    {
+        var app = (TestApp.Of("""
+            public partial class Total { public int V => 1; }
+            public class Money { public static Total operator +(Money a, Money b) => new(); }
+            public class Order { public int Id { get; set; } = 1; public Money Price { get; set; } = new(); }
+            """, """_ = new List<Order>().ApplyQueryKitFilter("Id == 1");""") with { Generated = "public partial class Total { public int Extra => 1; }" }).Build();
+
+        app.Reports.Select(report => $"{report.Severity} {report.Id}").Should().Equal("Info QK009");
+    }
+
+    [Fact]
     public void QK010_a_carrier_names_a_private_type()
     {
         var app = new TestApp($$"""
