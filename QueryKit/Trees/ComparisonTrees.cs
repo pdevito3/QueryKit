@@ -57,7 +57,7 @@ internal static class ComparisonTrees
     {
         if (op.IsEquality && op.CaseInsensitive && left.Type == typeof(string) && right.Type == typeof(string))
         {
-            return WithNullCheck(op, left, BinaryTrees.Join(op.Kind, TextTrees.WithCase(left, mode), TextTrees.WithCase(right, mode)));
+            return WithNullCheck(op.IsNegative, left, BinaryTrees.Join(op.Kind, TextTrees.WithCase(left, mode), TextTrees.WithCase(right, mode)));
         }
 
         // The selector of a derived property gives an object. Only a bool can compare after the conversion back.
@@ -79,14 +79,19 @@ internal static class ComparisonTrees
         var match = op.CaseInsensitive
             ? TextTrees.Match(op, TextTrees.WithCase(left, mode), TextTrees.WithCase(right, mode))
             : TextTrees.Match(op, left, right);
-        return WithNullCheck(op, left, op.IsNegative ? Expression.Not(match) : match);
+        return WithNullCheck(op.IsNegative, left, op.IsNegative ? Expression.Not(match) : match);
     }
 
     // In SQL, a comparison with null is neither true nor false. A null matches every negative operator, as in C#.
-    private static Expression WithNullCheck(ComparisonOperator op, Expression text, Expression test)
-        => op.IsNegative
-            ? Expression.OrElse(BinaryTrees.Join(ExpressionType.Equal, text, TextTrees.Null), test)
-            : Expression.AndAlso(BinaryTrees.Join(ExpressionType.NotEqual, text, TextTrees.Null), test);
+    private static Expression WithNullCheck(bool nullMatches, Expression value, Expression test)
+    {
+        var none = Expression.Constant(null, value.Type);
+        return nullMatches
+            ? Expression.OrElse(BinaryTrees.Join(ExpressionType.Equal, value, none), test)
+            : Expression.AndAlso(BinaryTrees.Join(ExpressionType.NotEqual, value, none), test);
+    }
+
+    private static bool AllowsNull(Type type) => !type.IsValueType || Nullable.GetUnderlyingType(type) is not null;
 
     private static Expression CompareItems(ComparisonOperator op, Expression items, TypeShape shape, Expression value)
     {
@@ -130,7 +135,10 @@ internal static class ComparisonTrees
         var ignoresCase = op.CaseInsensitive && value.Type == typeof(string);
         var contains = shape.Contains(list, ignoresCase ? TextTrees.WithCase(value, mode) : value);
         Expression test = op.IsNegative ? Expression.Not(contains) : contains;
-        return ignoresCase ? WithNullCheck(op, value, test) : test;
+
+        // On a primitive collection, Npgsql compares the lists with && or <@, and these never match a null
+        var hasNull = AllowsNull(value.Type) && ListTrees.HasNull(list);
+        return ignoresCase || hasNull ? WithNullCheck(nullMatches: op.IsNegative != hasNull, value, test) : test;
     }
 
     private static MethodCallExpression AnyOrAll(ComparisonOperator op, Expression items, TypeShape shape, Expression test, ParameterExpression item)

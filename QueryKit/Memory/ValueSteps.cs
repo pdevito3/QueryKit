@@ -1,5 +1,6 @@
 namespace QueryKit.Memory;
 
+using System.Collections;
 using Binding;
 using Generated;
 using Operators;
@@ -121,7 +122,8 @@ internal readonly struct ListTest<V>(List<V> items, HashSet<V>? set, bool isNega
 
     public static ListTest<V> Create(in BoundClause clause)
     {
-        var items = clause.Value as List<V> ?? ((List<V?>)clause.Value!).ConvertAll(item => item!.Value);
+        // NullTest looks for the null
+        var items = clause.Value as List<V> ?? [.. ((List<V?>)clause.Value!).OfType<V>()];
 
         // A user's type can have an Equals that does not agree with its GetHashCode
         var set = items.Count < MinimumForSet || QueryKitMetadata.Of<V>().HasTextConstructor ? null : new HashSet<V>(items);
@@ -134,7 +136,12 @@ internal readonly struct ListTest<V>(List<V> items, HashSet<V>? set, bool isNega
 /// <summary>What a clause gives for a null.</summary>
 internal readonly struct NullTest(in BoundClause clause)
 {
-    private readonly bool _result = clause.Value is null ? clause.Operator.Value == OperatorValue.Equal : clause.Operator.IsNegative;
+    private readonly bool _result = clause.Value switch
+    {
+        null => clause.Operator.Value == OperatorValue.Equal,
+        IList list when clause.Operator.TakesList => list.Contains(null) != clause.Operator.IsNegative,
+        _ => clause.Operator.IsNegative
+    };
 
     public bool Is() => _result;
 }

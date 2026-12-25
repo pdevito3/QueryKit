@@ -1,5 +1,6 @@
 namespace QueryKit.IntegrationTests.Tests;
 
+using Configuration;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -85,6 +86,30 @@ public class CollectionItemRulesTests : TestBase
         (await shelves.Matches(filter)).Should().Equal(expected);
     }
 
+    [Theory]
+    [InlineData("""Key ^^ [null, "aaaaaaaa-0000-0000-0000-000000000001"]""", 1, 2, 3, 4)]
+    [InlineData("""Key !^^ [null, "aaaaaaaa-0000-0000-0000-000000000001"]""")]
+    [InlineData("""Tags ^^ [null, "Y"]""", 1, 2, 3)]
+    [InlineData("""Tags !^^ [null, "x"]""", 2, 4)]
+    [InlineData("""Tags %^^ [null, "x"]""", 1, 3, 4)]
+    [InlineData("""Tags %!^^ [null, "x"]""", 2)]
+    [InlineData("""Tags ^^* [null, "X"]""", 1, 3)]
+    [InlineData("""Tags !^^* [null, "Y"]""", 4)]
+    [InlineData("""Tags ^^ ["null"]""")]
+    [InlineData("Keys ^^ [null]", 1, 3)]
+    [InlineData("""Keys %^^ [null, "bbbbbbbb-0000-0000-0000-000000000002"]""", 2, 3, 4)]
+    [InlineData("""Books.Title ^^ [null, "Y"]""", 1, 2, 3)]
+    [InlineData("""Books.Title !^^ [null, "x"]""", 2, 4)]
+    [InlineData("""Books.Title %^^* [null, "X"]""", 1, 3, 4)]
+    [InlineData("""Books.Key %^^ [null]""", 2, 3, 4)]
+    public async Task a_null_in_a_list_is_a_null_and_not_a_text(string filter, params int[] expected)
+    {
+        await using var shelves = await ShelfContext.Create();
+
+        (await shelves.Matches(filter)).Should().Equal(expected);
+        (await shelves.Matches(filter, new QueryKitConfiguration(config => config.ParameterizeFilterValues = true))).Should().Equal(expected);
+    }
+
     [Fact]
     public async Task only_a_text_operator_reads_the_text_of_a_guid_in_sql()
     {
@@ -133,10 +158,10 @@ public class CollectionItemRulesTests : TestBase
             return context;
         }
 
-        public async Task<int[]> Matches(string filter)
+        public async Task<int[]> Matches(string filter, IQueryKitConfiguration? config = null)
         {
-            var ids = await Shelves.ApplyQueryKitFilter(filter).OrderBy(x => x.Id).Select(x => x.Id).ToArrayAsync();
-            Rows.ApplyQueryKitFilter(filter).Select(x => x.Id).Should().Equal(ids);
+            var ids = await Shelves.ApplyQueryKitFilter(filter, config).OrderBy(x => x.Id).Select(x => x.Id).ToArrayAsync();
+            Rows.ApplyQueryKitFilter(filter, config).Select(x => x.Id).Should().Equal(ids);
             return ids;
         }
     }
