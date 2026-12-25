@@ -19,15 +19,22 @@ internal static class ListTrees
     /// <param name="asParameter">Sends the list as one SQL parameter.</param>
     public static Expression Create(ComparisonOperator op, TypeShape shape, IList items, CaseInsensitiveMode mode, bool asParameter)
     {
-        if (op.CaseInsensitive && items is List<string> texts)
+        if (op.CaseInsensitive && items is List<string?> texts)
         {
             for (var i = 0; i < texts.Count; i++)
             {
-                texts[i] = mode == CaseInsensitiveMode.Upper ? texts[i].ToUpper() : texts[i].ToLower();
+                texts[i] = mode == CaseInsensitiveMode.Upper ? texts[i]?.ToUpper() : texts[i]?.ToLower();
             }
         }
 
         return shape.ToListExpression(items, asParameter);
+    }
+
+    /// <summary>True when a list from <see cref="Create"/> has a null.</summary>
+    public static bool HasNull(Expression list)
+    {
+        var items = list is MemberExpression { Expression: ConstantExpression { Value: IFilterValue parameter } } ? parameter.Value : (list as ConstantExpression)?.Value;
+        return items is IEnumerable values && values.Cast<object?>().Contains(null);
     }
 
     /// <summary>Reads the list that a caller of <see cref="ComparisonOperator.GetExpression{T}"/> gives as an array or as a constant.</summary>

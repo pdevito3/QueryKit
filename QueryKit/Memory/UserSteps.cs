@@ -61,8 +61,7 @@ internal sealed class UnboxedBoolOperand(Operand<object> inner) : Operand<bool>(
 {
     public override bool TryRead(object? row, out bool value)
     {
-        inner.TryRead(row, out var read);
-        value = (bool)read!;
-        return true;
+        value = inner.TryRead(row, out var read) && (bool)read;
+        return read is not null;
     }
 }

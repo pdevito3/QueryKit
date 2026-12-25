@@ -17,13 +17,13 @@ public sealed class InnerMember<TOwner, V, TKind, TGet>(string name, Func<Expres
     internal override Step? Test(in BoundClause clause)
         => ValueTests.Step<V, TKind, InnerStepMaker<TOwner, V, TGet>>(default, clause);
 
-    internal override Step Through(Step next) => new InnerPathStep<TOwner, V, TGet>((InnerStep<V>)next);
+    internal override Step Through(Step next, bool? ofNull) => new InnerPathStep<TOwner, V, TGet>((InnerStep<V>)next, ofNull);
 
     // A V? owns HasValue and Value, and its operand is an Operand<V>
-    internal override Operand Read(Operand owner, bool nullGivesNull)
+    internal override Operand Read(Operand owner)
         => owner is Operand<TOwner> direct ? new InnerMemberOperand<TOwner, V, TGet>(direct, typeof(V))
-            : Name == "HasValue" ? owner.HasValue(nullGivesNull)
-            : owner.Value(nullGivesNull);
+            : Name == "HasValue" ? owner.HasValue()
+            : owner.Value();
 
     internal override SortKey SortKey() => new InnerKey<TOwner, V, TGet>();
 }
@@ -38,9 +38,9 @@ public sealed class InnerNullableMember<TOwner, V, TKind, TGet>(string name, Fun
     internal override Step? Test(in BoundClause clause)
         => ValueTests.Step<V, TKind, InnerNullableStepMaker<TOwner, V, TGet>>(new(new NullTest(clause)), clause);
 
-    internal override Step Through(Step next) => new InnerPathStep<TOwner, V?, TGet>((InnerStep<V?>)next);
+    internal override Step Through(Step next, bool? ofNull) => new InnerPathStep<TOwner, V?, TGet>((InnerStep<V?>)next, ofNull);
 
-    internal override Operand Read(Operand owner, bool nullGivesNull)
+    internal override Operand Read(Operand owner)
         => new UnwrappedOperand<V>(new InnerMemberOperand<TOwner, V?, TGet>((Operand<TOwner>)owner, typeof(V?)));
 
     internal override SortKey SortKey() => new InnerKey<TOwner, V?, TGet>();
@@ -54,9 +54,9 @@ public sealed class InnerTextMember<TOwner, TGet>(string name, bool allowsNull, 
     internal override Step? Test(in BoundClause clause)
         => TextTests.Step(new InnerTextStepMaker<TOwner, TGet>(), clause);
 
-    internal override Step Through(Step next) => new InnerObjectStep<TOwner, TGet>(next);
+    internal override Step Through(Step next, bool? ofNull) => new InnerObjectStep<TOwner, TGet>(next, ofNull);
 
-    internal override Operand Read(Operand owner, bool nullGivesNull)
+    internal override Operand Read(Operand owner)
         => new InnerMemberOperand<TOwner, object?, TGet>((Operand<TOwner>)owner, typeof(string));
 
     internal override SortKey SortKey() => new InnerKey<TOwner, object?, TGet>();
@@ -68,11 +68,11 @@ public sealed class InnerObjectMember<TOwner, V, TGet>(string name, bool allowsN
     where TGet : struct, IInnerGet<TOwner, object?>
 {
     internal override Step? Test(in BoundClause clause)
-        => Shape.InMemory.Test(clause) is { } step ? new InnerObjectStep<TOwner, TGet>(step) : null;
+        => Shape.InMemory.Test(clause) is { } step ? new InnerObjectStep<TOwner, TGet>(step, ofNull: null) : null;
 
-    internal override Step Through(Step next) => new InnerObjectStep<TOwner, TGet>(next);
+    internal override Step Through(Step next, bool? ofNull) => new InnerObjectStep<TOwner, TGet>(next, ofNull);
 
-    internal override Operand Read(Operand owner, bool nullGivesNull)
+    internal override Operand Read(Operand owner)
         => new InnerMemberOperand<TOwner, object?, TGet>((Operand<TOwner>)owner, typeof(V));
 
     internal override SortKey SortKey() => new InnerKey<TOwner, object?, TGet>();
@@ -91,11 +91,11 @@ public sealed class InnerCollectionMember<TOwner, TCollection, TItem, TGet>(
     }
 
     internal override Step? Test(in BoundClause clause)
-        => Shape.InMemory.Test(clause) is { } step ? new InnerObjectStep<TOwner, TGet>(step) : null;
+        => Shape.InMemory.Test(clause) is { } step ? new InnerObjectStep<TOwner, TGet>(step, ofNull: null) : null;
 
-    internal override Step Through(Step next) => new InnerObjectStep<TOwner, TGet>(next);
+    internal override Step Through(Step next, bool? ofNull) => new InnerObjectStep<TOwner, TGet>(next, ofNull);
 
-    internal override Operand Read(Operand owner, bool nullGivesNull)
+    internal override Operand Read(Operand owner)
         => new InnerMemberOperand<TOwner, object?, TGet>((Operand<TOwner>)owner, typeof(TCollection));
 
     internal override SortKey SortKey() => new InnerKey<TOwner, object?, TGet>();

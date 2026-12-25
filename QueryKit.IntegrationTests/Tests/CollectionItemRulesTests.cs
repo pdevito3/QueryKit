@@ -1,5 +1,6 @@
 namespace QueryKit.IntegrationTests.Tests;
 
+using Configuration;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -11,8 +12,8 @@ public class CollectionItemRulesTests : TestBase
 
     private static readonly Shelf[] Rows =
     [
-        new() { Id = 1, Other = "x", Key = One, Tags = ["x", null], Keys = [One, null], Books = [new() { Id = One, Title = null }, new() { Id = new("aaaaaaaa-0000-0000-0000-000000000003"), Title = "x", Key = Two, Pages = [new() { Id = Two, Notes = [new() { Text = "n" }] }] }] },
-        new() { Id = 2, Other = "Y", Tags = ["Y"], Keys = [Two], Books = [new() { Id = Two, Title = "Y" }] },
+        new() { Id = 1, Other = "x", Ref = One, Key = One, Tags = ["x", null], Keys = [One, null], Books = [new() { Id = One, Title = null }, new() { Id = new("aaaaaaaa-0000-0000-0000-000000000003"), Title = "x", Key = Two, Pages = [new() { Id = Two, Notes = [new() { Text = "n" }] }] }] },
+        new() { Id = 2, Other = "Y", Ref = Two, Tags = ["Y"], Keys = [Two], Books = [new() { Id = Two, Title = "Y" }] },
         new() { Id = 3, Other = "x", Tags = [null], Keys = [null], Books = [new() { Id = new("cccccccc-0000-0000-0000-000000000004"), Title = null }] },
         new() { Id = 4, Other = "x" },
     ];
@@ -56,6 +57,16 @@ public class CollectionItemRulesTests : TestBase
     [InlineData("Books.Key == null", 1, 2, 3)]
     [InlineData("Books.Key != null", 1)]
     [InlineData("Books.Key == Key", 2, 3)]
+    [InlineData("Books.Id == Key", 1)]
+    [InlineData("Books.Id != Key", 1, 2, 3)]
+    [InlineData("Books.Id %== Key", 4)]
+    [InlineData("Books.Id %!= Key", 2, 3, 4)]
+    [InlineData("Books.Id ^$ Key", 1)]
+    [InlineData("Books.Id !^$ Key", 2, 3, 4)]
+    [InlineData("Books.Key == Ref")]
+    [InlineData("Keys == Ref", 1, 2)]
+    [InlineData("Keys %== Ref", 2, 4)]
+    [InlineData("Keys != Ref", 1, 3)]
     [InlineData("Key == null", 2, 3, 4)]
     [InlineData("Key > null")]
     [InlineData("""Keys == "BBBBBBBB-0000-0000-0000-000000000002" """, 2)]
@@ -69,6 +80,44 @@ public class CollectionItemRulesTests : TestBase
         await using var shelves = await ShelfContext.Create();
 
         (await shelves.Matches(filter)).Should().Equal(expected);
+    }
+
+    [Theory]
+    [InlineData("Ref == Key", 1)]
+    [InlineData("Key == Ref", 1)]
+    [InlineData("Ref != Key", 2, 3, 4)]
+    [InlineData("Ref >= Key", 1)]
+    [InlineData("Key !@= Ref", 2, 3, 4)]
+    [InlineData("Key ^^ Keys", 1, 3)]
+    public async Task a_guid_property_compares_with_a_guid_property(string filter, params int[] expected)
+    {
+        await using var shelves = await ShelfContext.Create();
+
+        (await shelves.Matches(filter)).Should().Equal(expected);
+    }
+
+    [Theory]
+    [InlineData("""Key ^^ [null, "aaaaaaaa-0000-0000-0000-000000000001"]""", 1, 2, 3, 4)]
+    [InlineData("""Key !^^ [null, "aaaaaaaa-0000-0000-0000-000000000001"]""")]
+    [InlineData("""Tags ^^ [null, "Y"]""", 1, 2, 3)]
+    [InlineData("""Tags !^^ [null, "x"]""", 2, 4)]
+    [InlineData("""Tags %^^ [null, "x"]""", 1, 3, 4)]
+    [InlineData("""Tags %!^^ [null, "x"]""", 2)]
+    [InlineData("""Tags ^^* [null, "X"]""", 1, 3)]
+    [InlineData("""Tags !^^* [null, "Y"]""", 4)]
+    [InlineData("""Tags ^^ ["null"]""")]
+    [InlineData("Keys ^^ [null]", 1, 3)]
+    [InlineData("""Keys %^^ [null, "bbbbbbbb-0000-0000-0000-000000000002"]""", 2, 3, 4)]
+    [InlineData("""Books.Title ^^ [null, "Y"]""", 1, 2, 3)]
+    [InlineData("""Books.Title !^^ [null, "x"]""", 2, 4)]
+    [InlineData("""Books.Title %^^* [null, "X"]""", 1, 3, 4)]
+    [InlineData("""Books.Key %^^ [null]""", 2, 3, 4)]
+    public async Task a_null_in_a_list_is_a_null_and_not_a_text(string filter, params int[] expected)
+    {
+        await using var shelves = await ShelfContext.Create();
+
+        (await shelves.Matches(filter)).Should().Equal(expected);
+        (await shelves.Matches(filter, new QueryKitConfiguration(config => config.ParameterizeFilterValues = true))).Should().Equal(expected);
     }
 
     [Fact]
@@ -119,10 +168,10 @@ public class CollectionItemRulesTests : TestBase
             return context;
         }
 
-        public async Task<int[]> Matches(string filter)
+        public async Task<int[]> Matches(string filter, IQueryKitConfiguration? config = null)
         {
-            var ids = await Shelves.ApplyQueryKitFilter(filter).OrderBy(x => x.Id).Select(x => x.Id).ToArrayAsync();
-            Rows.ApplyQueryKitFilter(filter).Select(x => x.Id).Should().Equal(ids);
+            var ids = await Shelves.ApplyQueryKitFilter(filter, config).OrderBy(x => x.Id).Select(x => x.Id).ToArrayAsync();
+            Rows.ApplyQueryKitFilter(filter, config).Select(x => x.Id).Should().Equal(ids);
             return ids;
         }
     }
@@ -131,6 +180,7 @@ public class CollectionItemRulesTests : TestBase
     {
         public int Id { get; set; }
         public string? Other { get; set; }
+        public Guid Ref { get; set; }
         public Guid? Key { get; set; }
         public List<string?> Tags { get; set; } = [];
         public List<Guid?> Keys { get; set; } = [];

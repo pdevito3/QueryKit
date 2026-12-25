@@ -32,6 +32,7 @@ Preconditions:
 - **Starts with.** Run `qk run filtering-starts-with --filter 'Title _= "P"'`. Both targets give `["Pancakes", "Plain Water"]`.
 - **Logic and parentheses.** Run `qk run filtering-logic --filter '(IsVegetarian == true && Rating < 2) || Title == "Beef Stew"'`. Both targets give `["Beef Stew", "Plain Water"]`.
 - **In operator.** Run `qk run filtering-in --filter 'Rating ^^ [3, 5]'`. Both targets give `["Pancakes", "Beef Stew"]`.
+- **Null in a list.** Run `qk run filtering-in-null --filter 'Directions ^^ [null, "Whisk and fry"]'`. Both targets give `["Pancakes", "Plain Water"]`. Then run `qk run filtering-not-in-null --filter 'Serving !^^ [null, "Hot"]'`. Both targets give `["Pancakes", "Salt Bread"]`. `Directions ^^ ["null"]` gives `[]`, because quotes mean a text.
 - **In operator with one value.** Run `qk run filtering-in-one-value --filter 'Title ^^ "Pancakes"'`. Both targets give `error.type` `QueryKit.Exceptions.QueryKitParsingException` with `isQueryKitException` true. The message says that the operator needs a list value.
 - **Quoted list form.** Run `qk run filtering-quoted-list --filter 'Title @=* "[a]"'`. Both targets give `[]` with no error, because a quoted `[...]` is a string. Then drive `Title ^^ "[Pancakes, Beef Stew]"`. Both targets give `["Pancakes", "Beef Stew"]`, because the in operators read a quoted `[...]` as a list.
 - **Enum by integer.** Run `qk run filtering-enum --filter 'Visibility == 2'`. Both targets give `["Salt Bread", "Plain Water"]`. The `expression` shows `x.Visibility == Private`.
@@ -41,6 +42,7 @@ Preconditions:
 - **Whitespace and parentheses.** Run `qk run filtering-spaces --filter '( (Title, Directions) @=* "bake" ) || Rating ^^ [ 3 ] || ((Price * 2)) < 1'`. Both targets give `["Beef Stew", "Salt Bread", "Plain Water"]`.
 - **Property grouping.** Run `qk run filtering-group --filter '(Title, Directions) @=* "bake"'`. Both targets give `["Salt Bread"]`.
 - **Property to property.** Run `qk run filtering-property-compare --filter 'Rating > Price'`. Both targets give `["Pancakes", "Salt Bread", "Plain Water"]`.
+- **Guid to Guid.** Run `qk run filtering-guid-compare --filter 'Id == NextId'`. Both targets give `["Plain Water"]`.
 - **Arithmetic.** Run `qk run filtering-arithmetic --filter '(Price * 2) > 10'`. Both targets give `["Beef Stew"]`.
 
 ## Gotchas

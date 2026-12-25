@@ -162,7 +162,7 @@ internal readonly ref struct ValueBinder(ReadOnlySpan<char> filter, ref readonly
         {
             // An in operator finds the left side in the list, so the items have the type of the left side
             var itemShape = op.TakesList ? shape : one;
-            return new BoundValue(BoundValueKind.List, itemShape, ReadItems(node, itemShape.NewList(), one, name));
+            return new BoundValue(BoundValueKind.List, itemShape, ReadItems(node, itemShape, name));
         }
 
         ThrowIfWord(node, one.Type);
@@ -188,7 +188,7 @@ internal readonly ref struct ValueBinder(ReadOnlySpan<char> filter, ref readonly
             var items = shape.NewList();
             foreach (var item in node.Kind == NodeKind.List ? WrittenItems(node) : SplitQuotedList(text))
             {
-                items.Add(Construct(one, item, name));
+                items.Add(item is not null ? Construct(one, item, name) : AllowsNull(shape) ? null : throw NoNull(name, one.Type));
             }
 
             return new BoundValue(BoundValueKind.List, shape, items);
@@ -227,14 +227,16 @@ internal readonly ref struct ValueBinder(ReadOnlySpan<char> filter, ref readonly
     private ParsingException NoNull(TextSpan name, Type type)
         => new(Null, name.In(_filter).ToString(), type, new FormatException($"The type '{type}' has no null."));
 
-    private IList ReadItems(in SyntaxNode node, IList items, TypeShape shape, TextSpan name)
+    private IList ReadItems(in SyntaxNode node, TypeShape shape, TextSpan name)
     {
+        var items = shape.NewList();
+        var one = shape.NotNull;
         if (node.Kind == NodeKind.List)
         {
             for (var i = node.First; i >= 0; i = _nodes[i].Next)
             {
-                ThrowIfWord(_nodes[i], shape.Type);
-                items.Add(Convert(shape, TextOf(_nodes[i]), true, name));
+                ThrowIfWord(_nodes[i], one.Type);
+                items.Add(_nodes[i].Kind == NodeKind.Null && AllowsNull(shape) ? null : Convert(one, TextOf(_nodes[i]), true, name));
             }
 
             return items;
@@ -242,29 +244,31 @@ internal readonly ref struct ValueBinder(ReadOnlySpan<char> filter, ref readonly
 
         foreach (var item in SplitQuotedList(TextOf(node)))
         {
-            var hasQuotes = shape.Type == typeof(string) && item.StartsWith('"') && item.EndsWith('"');
-            items.Add(Convert(shape, hasQuotes ? item.Trim('"') : item, true, name));
+            var hasQuotes = one.Type == typeof(string) && item is ['"', ..] and [.., '"'];
+            items.Add(item is null && AllowsNull(shape) ? null : Convert(one, hasQuotes ? item!.Trim('"') : item ?? Null, true, name));
         }
 
         return items;
     }
 
-    private List<string> WrittenItems(in SyntaxNode list)
+    // An unquoted null is null
+    private List<string?> WrittenItems(in SyntaxNode list)
     {
-        var items = new List<string>();
+        var items = new List<string?>();
         for (var i = list.First; i >= 0; i = _nodes[i].Next)
         {
             ThrowIfWord(_nodes[i], typeof(string));
-            items.Add(TextOf(_nodes[i]).ToString());
+            items.Add(_nodes[i].Kind == NodeKind.Null ? null : TextOf(_nodes[i]).ToString());
         }
 
         return items;
     }
 
     // The in operators also read a quoted text such as "[a, b]" as a list. A backslash keeps the character after it.
-    private static List<string> SplitQuotedList(ReadOnlySpan<char> list)
+    // The word null is null there too.
+    private static List<string?> SplitQuotedList(ReadOnlySpan<char> list)
     {
-        var items = new List<string>();
+        var items = new List<string?>();
         var item = new StringBuilder();
         var content = list[1..^1];
         for (var i = 0; i < content.Length; i++)
@@ -275,7 +279,7 @@ internal readonly ref struct ValueBinder(ReadOnlySpan<char> filter, ref readonly
             }
             else if (content[i] == ',')
             {
-                items.Add(item.ToString().Trim());
+                items.Add(Written(item));
                 item.Clear();
             }
             else
@@ -284,9 +288,11 @@ internal readonly ref struct ValueBinder(ReadOnlySpan<char> filter, ref readonly
             }
         }
 
-        items.Add(item.ToString().Trim());
+        items.Add(Written(item));
         return items;
+
+        static string? Written(StringBuilder item) => item.ToString().Trim() is var text && text == Null ? null : text;
     }
 
-    private string ListText(in SyntaxNode list) => $"[{string.Join(',', WrittenItems(list))}]";
+    private string ListText(in SyntaxNode list) => $"[{string.Join(',', WrittenItems(list).Select(item => item ?? Null))}]";
 }

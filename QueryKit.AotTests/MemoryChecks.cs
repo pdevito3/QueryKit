@@ -8,8 +8,8 @@ using Memory;
 
 /// <summary>
 /// Runs filters and sorts on rows in memory, and compares each row with the tree that a database gets. The two must give the same rows,
-/// the same exceptions, and the same order. A large list runs compiled code on the JIT and steps in the native app, so each filter also
-/// compares a large list with a small one.
+/// the same exceptions, and the same order. Only a null on the path differs, because the compiled tree throws and a database does not.
+/// A large list runs compiled code on the JIT and steps in the native app, so each filter also compares a large list with a small one.
 /// </summary>
 internal static class MemoryChecks
 {
@@ -21,11 +21,13 @@ internal static class MemoryChecks
 
     private static readonly Everything<Money>[] Values = [new(), Samples.Others(), Samples.Nulls()];
 
-    // Each kind of left side with each kind of right side. The path to a null side throws.
+    private static readonly Everything<Money>?[] Rights = [new(), Samples.Nulls(), Samples.Extremes(), null];
+
+    // Each kind of left side with each kind of right side. The path to a null side has a null on it.
     private static readonly Sides[] Pairs =
     [
         .. from a in Values.Append(Samples.Extremes()).Append(null)
-           from b in (Everything<Money>?[])[new(), Samples.Nulls(), Samples.Extremes(), null]
+           from b in Rights
            select new Sides { A = a, B = b }
     ];
 
@@ -43,6 +45,8 @@ internal static class MemoryChecks
         settings.DerivedProperty<Row>(x => x.Email).HasQueryName("mail");
         settings.CustomOperation<Row>((x, op, value) => x.Kids.Sum(kid => kid.Age) > (int)value).HasQueryName("ageOver");
     });
+
+    private const string RowSeparator = "; ";
 
     private static int _cases;
     private static int _withRows;
@@ -81,17 +85,18 @@ internal static class MemoryChecks
         {
             foreach (var right in members)
             {
+                var hasNulls = left.StartsWith("Maybe", StringComparison.Ordinal) && right.StartsWith("Maybe", StringComparison.Ordinal);
                 foreach (var op in Comparisons)
                 {
-                    Filter(Pairs, $"A.{left} {op} B.{right}", hasTree: false);
-                    Filter(Pairs, $"Items.{left} {op} B.{right}", hasTree: false);
+                    Pair($"A.{left} {op} B.{right}", hasNulls);
+                    Pair($"Items.{left} {op} B.{right}", hasNulls);
                 }
 
                 foreach (var op in Arithmetic)
                 {
-                    Filter(Pairs, $"(A.{left} {op} B.{right}) > B.{left}", hasTree: false);
-                    Filter(Pairs, $"(A.{left} {op} B.{right}) > (B.{left} {op} A.{right})", hasTree: false);
-                    Filter(Pairs, $"((A.{left} {op} B.{right}) {op} A.{right}) <= (B.{left} {op} A.{left})", hasTree: false);
+                    Pair($"(A.{left} {op} B.{right}) > B.{left}", hasNulls);
+                    Pair($"(A.{left} {op} B.{right}) > (B.{left} {op} A.{right})", hasNulls);
+                    Pair($"((A.{left} {op} B.{right}) {op} A.{right}) <= (B.{left} {op} A.{left})", hasNulls);
                 }
             }
         }
@@ -132,7 +137,28 @@ internal static class MemoryChecks
         return _failures;
     }
 
-    private static void Filter<T>(T[] rows, string filter, QueryKitConfiguration? config = null, bool hasTree = true) where T : class
+    // A side that is null gives the result of a side whose members are null
+    private static void Pair(string filter, bool hasNulls)
+    {
+        var results = Filter(Pairs, filter, hasTree: false).Split(RowSeparator);
+        if (!hasNulls || results.Length == 1)
+        {
+            return;
+        }
+
+        for (var i = 0; i < Pairs.Length; i++)
+        {
+            var (a, b) = (Pairs[i].A ?? Values[^1], Pairs[i].B ?? Rights[1]);
+            var same = Array.FindIndex(Pairs, pair => pair.A == a && pair.B == b);
+            if (results[i] != results[same])
+            {
+                _failures++;
+                Console.WriteLine($"FAIL {filter}: a null side gives {results[i]}, and a side with null members gives {results[same]}");
+            }
+        }
+    }
+
+    private static string Filter<T>(T[] rows, string filter, QueryKitConfiguration? config = null, bool hasTree = true) where T : class
     {
         var inMemory = Results(rows, () =>
         {
@@ -162,18 +188,31 @@ internal static class MemoryChecks
             Console.WriteLine($"{filter} in memory -> {inMemory}");
             if (!RuntimeFeature.IsDynamicCodeSupported)
             {
-                return;
+                return inMemory;
             }
         }
 
-        Same(filter, Results(rows, () => FilterParser.ParseFilter<T>(filter, config).Compile()), inMemory);
+        var inTree = Results(rows, () => FilterParser.ParseFilter<T>(filter, config).Compile());
+        var differsOnlyByNull = inTree.Split(RowSeparator) is var ofTree && inMemory.Split(RowSeparator) is var ofSteps && ofTree.Length == ofSteps.Length
+            && ofTree.Zip(ofSteps).All(row => row.First == row.Second || IsNullOnPath(row.First, row.Second));
+        if (!differsOnlyByNull)
+        {
+            Same(filter, inTree, inMemory);
+        }
+
+        return inMemory;
 
         static string Results(T[] rows, Func<Func<T, bool>> build) => Try(() =>
         {
             var read = build();
-            return string.Join(' ', rows.Select(row => Try(() => read(row).ToString())));
+            return string.Join(RowSeparator, rows.Select(row => Try(() => read(row).ToString())));
         });
     }
+
+    // The other side of a comparison can still throw for its own value
+    private static bool IsNullOnPath(string inTree, string inMemory)
+        => inTree.Split(' ')[0] is "NullReferenceException" or "ArgumentNullException" or "InvalidOperationException"
+            && inMemory.Split(' ')[0] is "True" or "False" or "OverflowException" or "DivideByZeroException";
 
     private static void Sort<T>(T[] rows, string sort, QueryKitConfiguration? config = null)
     {

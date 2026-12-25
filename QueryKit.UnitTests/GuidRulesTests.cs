@@ -59,6 +59,29 @@ public class GuidRulesTests
     public void null_is_a_value_of_a_nullable_guid(string filter, params int[] expected) => Matches(filter).Should().Equal(expected);
 
     [Theory]
+    [InlineData("Ref == Key", 1)]
+    [InlineData("Key == ref", 1)]
+    [InlineData("Ref != Key", 2, 3)]
+    [InlineData("Ref == Ref", 1, 2, 3)]
+    [InlineData("Ref >= Key", 1)]
+    [InlineData("Key @= Ref", 1)]
+    [InlineData("Key !@= Ref", 2, 3)]
+    [InlineData("Ref ^^ Refs", 1, 2)]
+    [InlineData("Ref == First.Id", 1, 2)]
+    [InlineData("Ref == aaaaaaaa-0000-0000-0000-000000000001", 1)]
+    public void a_word_beside_a_guid_is_a_property(string filter, params int[] expected) => Matches(filter).Should().Equal(expected);
+
+    [Fact]
+    public void an_unknown_name_beside_a_guid_throws()
+    {
+        var word = () => Matches("Ref == Nope");
+        var path = () => Matches("Ref == Nope.Id");
+
+        word.Should().Throw<ParsingException>().WithMessage("*'Nope'*Guid*'Ref'*");
+        path.Should().Throw<UnknownFilterPropertyException>().WithMessage("*'Nope'*");
+    }
+
+    [Theory]
     [InlineData("Ref == null")]
     [InlineData("Kids.Id == null")]
     [InlineData("Kids.Kids.Id == null")]
@@ -84,6 +107,7 @@ public class GuidRulesTests
         public Guid? Key { get; set; }
         public List<Guid> Refs { get; set; } = [];
         public Guid?[] Keys { get; set; } = [];
+        public Kid First => Kids.FirstOrDefault() ?? new() { Id = new("cccccccc-0000-0000-0000-000000000003") };
         public List<Kid> Kids { get; set; } = [];
     }
 

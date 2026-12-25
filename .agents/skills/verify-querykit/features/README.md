@@ -12,14 +12,14 @@ In the commands below, `qk` means `.agents/skills/verify-querykit/qk`.
 
 ## Seed data
 
-The driver model is `Recipe`. Every recipe has one `Author` and zero or more `Ingredients`. `Labels` is a `string[]` (a Postgres `text[]` column) with the same values as `Tags`, which is a `List<string>`. `Notes` is a `List<string?>`, and `NextId` is a `Guid?`. The seed data is fixed in `harness/Driver/Model.cs`.
+The driver model is `Recipe`. Every recipe has one `Author`, zero or one `Reviewer`, and zero or more `Ingredients`. `Labels` is a `string[]` (a Postgres `text[]` column) with the same values as `Tags`, which is a `List<string>`. `Notes` is a `List<string?>`, and `NextId` is a `Guid?`. The seed data is fixed in `harness/Driver/Model.cs`.
 
-| Title | Author.Name | Rating | Price | IsVegetarian | Visibility | CreatedAt (UTC) | DateOfOrigin | Sku | Serving | ServeTime | Directions | Tags | Ingredients (Name:Stock) | Notes | NextId | Number |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Pancakes | Julia Child | 5 | 4.50 | true | Public (1) | 2024-01-15 08:00 | 1900-01-01 | 001 | Warm, with syrup | 08:30:00.5 | Whisk and fry | breakfast, sweet | flour:10, egg:0 | crispy, null | null | 1 |
-| Beef Stew | Gordon Ramsay | 3 | 12.00 | false | Public (1) | 2024-03-01 18:30 | null | 002 | Hot | 18:00:00 | Simmer for hours | dinner | beef:2, salt:50 | null | null | 2 |
-| Salt Bread | Julia Child | 4 | 3.25 | true | Private (2) | 2024-06-10 12:00 | 1950-05-20 | 003 | Sliced | 12:15:30.25 | Knead and bake | bread, Winner | salt:5, flour:3 | (none) | the id of Pancakes | 3 |
-| Plain Water | Anonymous | 1 | 0.00 | true | Private (2) | 2023-12-31 23:59 | null | 004 | null | null | null | (none) | (none) | (none) | its own id | 4 |
+| Title | Author.Name | Reviewer.Name | Rating | Price | IsVegetarian | Visibility | CreatedAt (UTC) | DateOfOrigin | Sku | Serving | ServeTime | Directions | Tags | Ingredients (Name:Stock) | Notes | NextId | Number |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Pancakes | Julia Child | Gordon Ramsay | 5 | 4.50 | true | Public (1) | 2024-01-15 08:00 | 1900-01-01 | 001 | Warm, with syrup | 08:30:00.5 | Whisk and fry | breakfast, sweet | flour:10, egg:0 | crispy, null | null | 1 |
+| Beef Stew | Gordon Ramsay | null | 3 | 12.00 | false | Public (1) | 2024-03-01 18:30 | null | 002 | Hot | 18:00:00 | Simmer for hours | dinner | beef:2, salt:50 | null | null | 2 |
+| Salt Bread | Julia Child | Anonymous | 4 | 3.25 | true | Private (2) | 2024-06-10 12:00 | 1950-05-20 | 003 | Sliced | 12:15:30.25 | Knead and bake | bread, Winner | salt:5, flour:3 | (none) | the id of Pancakes | 3 |
+| Plain Water | Anonymous | null | 1 | 0.00 | true | Private (2) | 2023-12-31 23:59 | null | 004 | null | null | null | (none) | (none) | (none) | its own id | 4 |
 
 ## Driving conventions
 

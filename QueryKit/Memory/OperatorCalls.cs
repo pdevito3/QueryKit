@@ -35,25 +35,23 @@ internal sealed class OperatorCall<TLeft, TRight, TResult>(ExpressionType kind, 
     : OperatorCall(kind, typeof(TLeft), typeof(TRight))
 {
     public override Operand On(Operand left, Operand right)
-        => QueryKitMetadata.Of<TResult>().InMemory.Normalize(new CalledOperand<TLeft, TRight, TResult>(Kind, call, left, right, IsLifted(left, right)));
+        => IsDefined(left, right)
+            ? QueryKitMetadata.Of<TResult>().InMemory.Normalize(new CalledOperand<TLeft, TRight, TResult>(Kind, call, left, right))
+            : throw OperatorErrors.NotDefined(Kind, left.Type, right.Type);
 
     public override PairStep Compare(Operand left, Operand right)
-        => call is Func<TLeft, TRight, bool> test
-            ? new CalledPairStep<TLeft, TRight>(Kind, test, left, right, IsLifted(left, right))
+        => IsDefined(left, right) && call is Func<TLeft, TRight, bool> test
+            ? new CalledPairStep<TLeft, TRight>(Kind, test, left, right)
             : throw OperatorErrors.NotDefined(Kind, left.Type, right.Type);
 
-    // C# calls the operator of a struct with two V? operands only when both have a value. A V? and a V fit together only when they
-    // are the same V.
-    private bool IsLifted(Operand left, Operand right)
-        => left.IsNullable == right.IsNullable || Left == Right
-            ? left.IsNullable || right.IsNullable
-            : throw OperatorErrors.NotDefined(Kind, left.Type, right.Type);
+    // A V? and a V fit together only when they are the same V
+    private bool IsDefined(Operand left, Operand right) => left.IsNullable == right.IsNullable || Left == Right;
 }
 
-/// <summary>Reads the operands of an operator call. An operator of a class also takes null.</summary>
-internal readonly struct OperandPair<TLeft, TRight>(ExpressionType kind, Operand left, Operand right, bool isLifted)
+/// <summary>Reads the operands of an operator call. Only an operator of a class takes null.</summary>
+internal readonly struct OperandPair<TLeft, TRight>(ExpressionType kind, Operand left, Operand right)
 {
-    private readonly bool _skipsRight = isLifted && kind is not (ExpressionType.Equal or ExpressionType.NotEqual);
+    private readonly bool _skipsRight = typeof(TLeft).IsValueType && kind is not (ExpressionType.Equal or ExpressionType.NotEqual);
 
     /// <summary>Returns false when C# does not call the operator. <paramref name="areBothNull"/> then gives the result of an equality.</summary>
     public bool TryRead(object? leftRow, object? rightRow, out TLeft a, out TRight b, out bool areBothNull)
@@ -68,7 +66,7 @@ internal readonly struct OperandPair<TLeft, TRight>(ExpressionType kind, Operand
 
         var hasRight = TryRead(right, rightRow, out b);
         areBothNull = !hasLeft && !hasRight;
-        return !isLifted || hasLeft && hasRight;
+        return (hasLeft || !typeof(TLeft).IsValueType) && (hasRight || !typeof(TRight).IsValueType);
     }
 
     private static bool TryRead<T>(Operand operand, object? row, out T value)
@@ -84,10 +82,10 @@ internal readonly struct OperandPair<TLeft, TRight>(ExpressionType kind, Operand
     }
 }
 
-internal sealed class CalledOperand<TLeft, TRight, TResult>(ExpressionType kind, Func<TLeft, TRight, TResult> call, Operand left, Operand right, bool isLifted)
-    : Operand<TResult>(isLifted ? QueryKitMetadata.Of<TResult>().OrNull : typeof(TResult))
+internal sealed class CalledOperand<TLeft, TRight, TResult>(ExpressionType kind, Func<TLeft, TRight, TResult> call, Operand left, Operand right)
+    : Operand<TResult>(left.IsNullable || right.IsNullable ? QueryKitMetadata.Of<TResult>().OrNull : typeof(TResult))
 {
-    private readonly OperandPair<TLeft, TRight> _operands = new(kind, left, right, isLifted);
+    private readonly OperandPair<TLeft, TRight> _operands = new(kind, left, right);
 
     public override bool TryRead(object? row, [MaybeNullWhen(false)] out TResult value)
     {
@@ -97,9 +95,9 @@ internal sealed class CalledOperand<TLeft, TRight, TResult>(ExpressionType kind,
     }
 }
 
-internal sealed class CalledPairStep<TLeft, TRight>(ExpressionType kind, Func<TLeft, TRight, bool> call, Operand left, Operand right, bool isLifted) : PairStep
+internal sealed class CalledPairStep<TLeft, TRight>(ExpressionType kind, Func<TLeft, TRight, bool> call, Operand left, Operand right) : PairStep
 {
-    private readonly OperandPair<TLeft, TRight> _operands = new(kind, left, right, isLifted);
+    private readonly OperandPair<TLeft, TRight> _operands = new(kind, left, right);
 
     public override bool Is(object? leftRow, object? rightRow)
         => _operands.TryRead(leftRow, rightRow, out var a, out var b, out var areBothNull) ? call(a, b)

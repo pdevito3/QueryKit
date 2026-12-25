@@ -17,9 +17,9 @@ public sealed class ValueMember<TOwner, V, TKind, TGet>(string name, Func<Expres
     internal override Step? Test(in BoundClause clause)
         => ValueTests.Step<V, TKind, ValueStepMaker<V, TGet>>(default, clause);
 
-    internal override Step Through(Step next) => new ValuePathStep<V, TGet>((InnerStep<V>)next);
+    internal override Step Through(Step next, bool? _) => new ValuePathStep<V, TGet>((InnerStep<V>)next);
 
-    internal override Operand Read(Operand owner, bool nullGivesNull) => new ValueMemberOperand<V, TGet>((Operand<object>)owner, nullGivesNull);
+    internal override Operand Read(Operand owner) => new ValueMemberOperand<V, TGet>((Operand<object>)owner);
 
     internal override SortKey SortKey() => new ValueKey<V, TGet>();
 }
@@ -35,9 +35,9 @@ public sealed class NullableMember<TOwner, V, TKind, TGet>(string name, Func<Exp
     internal override Step? Test(in BoundClause clause)
         => ValueTests.Step<V, TKind, NullableStepMaker<V, TGet>>(new(new NullTest(clause)), clause);
 
-    internal override Step Through(Step next) => new NullablePathStep<V, TGet>((InnerStep<V?>)next);
+    internal override Step Through(Step next, bool? ofNull) => new NullablePathStep<V, TGet>((InnerStep<V?>)next, ofNull);
 
-    internal override Operand Read(Operand owner, bool nullGivesNull) => new NullableMemberOperand<V, TGet>((Operand<object>)owner, nullGivesNull);
+    internal override Operand Read(Operand owner) => new NullableMemberOperand<V, TGet>((Operand<object>)owner);
 
     internal override SortKey SortKey() => new NullableKey<V, TGet>();
 }
@@ -51,9 +51,9 @@ public sealed class TextMember<TOwner, TGet>(string name, bool allowsNull, Func<
     internal override Step? Test(in BoundClause clause)
         => TextTests.Step(new TextStepMaker<TGet>(), clause);
 
-    internal override Step Through(Step next) => new PathStep<TGet>(next);
+    internal override Step Through(Step next, bool? ofNull) => new PathStep<TGet>(next, ofNull);
 
-    internal override Operand Read(Operand owner, bool nullGivesNull) => new ObjectMemberOperand<TGet>((Operand<object>)owner, nullGivesNull, typeof(string));
+    internal override Operand Read(Operand owner) => new ObjectMemberOperand<TGet>((Operand<object>)owner, typeof(string));
 
     internal override SortKey SortKey() => new ObjectKey<TGet>();
 }
@@ -65,11 +65,11 @@ public sealed class ObjectMember<TOwner, V, TGet>(string name, bool allowsNull, 
     where TGet : struct, IObjectGet
 {
     internal override Step? Test(in BoundClause clause)
-        => Shape.InMemory.Test(clause) is { } step ? new PathStep<TGet>(step) : null;
+        => Shape.InMemory.Test(clause) is { } step ? new PathStep<TGet>(step, ofNull: null) : null;
 
-    internal override Step Through(Step next) => new PathStep<TGet>(next);
+    internal override Step Through(Step next, bool? ofNull) => new PathStep<TGet>(next, ofNull);
 
-    internal override Operand Read(Operand owner, bool nullGivesNull) => new ObjectMemberOperand<TGet>((Operand<object>)owner, nullGivesNull, typeof(V));
+    internal override Operand Read(Operand owner) => new ObjectMemberOperand<TGet>((Operand<object>)owner, typeof(V));
 
     internal override SortKey SortKey() => new ObjectKey<TGet>();
 }
@@ -88,11 +88,11 @@ public sealed class CollectionMember<TOwner, TCollection, TItem, TGet>(
     }
 
     internal override Step? Test(in BoundClause clause)
-        => Shape.InMemory.Test(clause) is { } step ? new PathStep<TGet>(step) : null;
+        => Shape.InMemory.Test(clause) is { } step ? new PathStep<TGet>(step, ofNull: null) : null;
 
-    internal override Step Through(Step next) => new PathStep<TGet>(next);
+    internal override Step Through(Step next, bool? ofNull) => new PathStep<TGet>(next, ofNull);
 
-    internal override Operand Read(Operand owner, bool nullGivesNull) => new ObjectMemberOperand<TGet>((Operand<object>)owner, nullGivesNull, typeof(TCollection));
+    internal override Operand Read(Operand owner) => new ObjectMemberOperand<TGet>((Operand<object>)owner, typeof(TCollection));
 
     internal override SortKey SortKey() => new ObjectKey<TGet>();
 }

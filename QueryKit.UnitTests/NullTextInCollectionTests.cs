@@ -46,14 +46,6 @@ public class NullTextInCollectionTests
     [InlineData("Kids.Title %@= Other", 2, 4)]
     public void a_null_text_beside_a_property_follows_the_same_rule(string filter, params int[] expected) => Matches(filter).Should().Equal(expected);
 
-    [Fact]
-    public void a_null_collection_still_throws()
-    {
-        var apply = () => new[] { new Row { Tags = null! } }.ApplyQueryKitFilter("Tags @= \"x\"").ToList();
-
-        apply.Should().Throw<ArgumentNullException>();
-    }
-
     private static int[] Matches(string filter, IQueryKitConfiguration? config = null)
     {
         var ids = Rows.ApplyQueryKitFilter(filter, config).Select(x => x.Id).ToArray();

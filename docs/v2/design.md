@@ -469,7 +469,7 @@ One scan classifies every parenthesis nested inside, so the cost stays linear. T
 - `*` after an operator ignores case, and `%` before it means "all".
 - `"..."` has no escapes. A raw string has three or more quotes and loses one space at each end when both ends have one.
 - `@` before a value stays part of the value.
-- Only the exact word `null` is null. `nullable` and `new` are bare words, as any other word.
+- Only the exact word `null` is null, also as an item of a list. `nullable` and `new` are bare words, as any other word.
 - Whitespace can stand at each side of a list item, also after `[` and before `]`.
 - Arithmetic needs parentheses. `*`, `/`, and `%` bind tighter than `+` and `-`.
 - A property list joins with "or" for a positive operator and with "and" for a negative one. Its right side is always a value, never a property.
@@ -477,7 +477,7 @@ One scan classifies every parenthesis nested inside, so the cost stays linear. T
 - In a sort, `-` means descending. A word after the name must be `asc` or `desc`, and it does not change the order.
 - The in operators also read a quoted `"[a, b]"` as a list.
 
-These rules differ from v1 in breaks 2, 8, 29, 37 to 41, 45, and 46. The bare-word check runs in the binder, because an enum name is valid only for an enum property.
+These rules differ from v1 in breaks 2, 8, 29, 37 to 41, 45, 46, 48, and 49. The bare-word check runs in the binder, because an enum name is valid only for an enum property.
 
 ### 4.4 Errors and positions
 
@@ -626,13 +626,20 @@ return source.Where(RowFilter.Create<TEntity>(filter, config, compile: RowFilter
 
 ### 6.2 Null rules
 
-- A null on the path to a member throws `NullReferenceException`, as v1's compiled code did.
-- A null collection throws `ArgumentNullException` with the parameter name `source`. For a collection inside a collection, such as `Kids.Tags` where a kid has null `Tags`, it is `NullReferenceException`.
-- `.Value` on an empty nullable throws `InvalidOperationException`.
-- A null nullable compares as C# does: false for `<` and `>`, true for `!=` with a value.
+A filter over rows in memory gives the rows that PostgreSQL gives for the same data through EF Core. `NullOnThePathTests` in the integration tests runs each kind of clause on both.
+
+- A null on the path makes the value null, also when the type of the member cannot be null. This is true for a null object, a null item, and an empty nullable before `.Value`. The clause then follows the rules for a null value.
+- `HasValue` of a null is false.
+- A null collection has no items, so "any" is false and "all" is true. The count of a null collection of entities is 0. The count of a null list of numbers, texts, or other plain values is null, as the length of a null array column is.
+- Nothing is in a null list: `Name ^^ Tags` is false, and `Name !^^ Tags` is true.
+- A null compares as a null nullable does in C#: false for `<` and `>`, true for `!=` with a value, and equal to another null.
 - Text operators treat a null text as "does not contain", so a negative one is true for it. The rule is the same for a member and for an item of a collection. A tree tests an item with `z != null`, so a database gives the same rows.
 
-All these rules are the same as in v1, except the one for an item of a collection (break 44).
+v1 threw for a null on the path and for a null collection (break 51), and for a null text in a collection (break 44). A null in the list of rows itself still throws `NullReferenceException`, because it is not a value of a row.
+
+**The tree still throws.** A database needs the short tree, so `ParseFilter` and an `IQueryable` have no check for a null on the path. A list with `AsQueryable()` runs that tree, so a null on the path throws there.
+
+**Where memory and PostgreSQL differ.** EF Core reads the text of a `Guid` as `COALESCE(key::text, '')`. A null `Guid` on a path is then an empty text, so `Author.Key @= ""` matches a row with no author, and `Author.Key @= Editor.Key` matches when `Editor` is null. In memory, a null text does not contain any text. `Books == null` is false for each row in SQL, because a table has no null collection of entities. In memory, it finds a null list.
 
 v2 also keeps the exceptions that v1 throws while rows are read: `OverflowException` and `DivideByZeroException` from arithmetic, `InvalidOperationException` from a sort on a type that has no order, and anything that a user's own lambda throws.
 
@@ -694,6 +701,8 @@ The table shows the time divided by v1's time for parse, filter, and `ToList`, a
 | Items of a collection | 1,000,000 | 0.12 | 0.12 | 200,892,368 | 791,032 | 791,064 |
 
 **Which clauses compile.** `CompiledBuilder` binds each clause as a step first. The step decides whether the comparison is valid, so a wrong filter throws the same exception on both paths. For example, `Expression.MakeBinary` throws an `AmbiguousMatchException` for a `BigInteger` and a `byte`, and the step throws a `ParsingException`. The clause then also becomes a tree when compiled code is faster: a comparison of a member with a value or with a member, arithmetic, and a count. Every other clause stays a step, and the compiled code calls it. The steps are faster than compiled code for text without case, lists, and items of a collection, and they allocate nothing for each row. A filter that has only such clauses does not compile.
+
+**A null on the path in compiled code.** The tree of a clause reads a path as EF Core needs it, so it throws for a null. The compiled code first reads each object on the path into a local variable. When one is null, it calls the step of the clause, and the step has the null rules. A clause with a path of one member has no such check.
 
 **When it compiles.** `ApplyQueryKitFilter` compiles at the call, as v1 did. LINQ's own iterator then runs the test, with its fast loops for a list and an array, and an app that reads the result two times pays once. To compile at the first row, QueryKit needs its own iterator or one more call for each row. The cost is that `First()` on a large list also pays for `Compile()`: 0.02 to 0.7 ms, which is less than v1 paid on a list of any size.
 
@@ -924,6 +933,10 @@ Rules that copied an odd behavior of v1, and now follow one plain rule:
 45. An operator alias ignores case by the invariant culture, and v1 used the current one. When two operators have the same alias, the one with the lower `Value` wins. In v1, `!^^` won over the counting operators, `^$`, and `!^$`.
 46. In a sort, the word after `-Age` must be `asc` or `desc`. v1 ignored any word. The order stays descending with both. In `- Age`, the word `Age` is a direction, so it throws. v1 read it as an empty name and threw another exception type.
 47. Each `SelectMany` in a path has the type `IEnumerable<V>`. v1 used the type of the collection, and EF Core threw `ArgumentException` for a path through three collections.
+48. A bare word beside a `Guid` is the name of a property, as beside any other type. `Id == ParentId` compares two properties. v1 read the name as a value and threw. A property with a type that does not fit still throws `ParsingException`, with another message.
+49. An unquoted `null` in a list is a null, as it is outside a list. `Rating ^^ [5, null]` finds the empty ones, and `!^^` leaves them out. In v1 it was the text `null`: wrong rows for a text, and an exception for the other types. A type that cannot be null still throws `ParsingException`. The text `"null"` in quotes is a text.
+50. An item of a collection compares with a property that differs only in null, such as an `int` with an `int?`. `Kids.Age == Rating` works in both directions. v1 threw `ParsingException`. Two different number types still throw.
+51. For rows in memory, a null on the path is a null value, and a null collection has no items. The filter gives the rows of a database (section 6.2). v1 threw `NullReferenceException`, `ArgumentNullException`, or `InvalidOperationException`. A relation that the app did not load is null too, so the filter no longer throws for it. The tree and the SQL are the same.
 
 Configuration:
 

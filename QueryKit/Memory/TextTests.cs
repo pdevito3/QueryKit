@@ -83,6 +83,7 @@ internal readonly struct TextListTest : ITest<string?>
 
     private readonly ComparisonOperator _op;
     private readonly CaseInsensitiveMode _mode;
+    private readonly NullTest _ofNull;
     private readonly List<string> _items;
     private readonly HashSet<string>.AlternateLookup<ReadOnlySpan<char>> _set;
 
@@ -90,7 +91,14 @@ internal readonly struct TextListTest : ITest<string?>
     {
         _op = clause.Operator;
         _mode = clause.CaseMode;
+        _ofNull = new NullTest(clause);
         _items = (List<string>)clause.Value!;
+        if (_items.Contains(null!))
+        {
+            // The null has no characters, so an empty text would match it
+            _items = [.. _items.OfType<string>()];
+        }
+
         if (_op.CaseInsensitive)
         {
             for (var i = 0; i < _items.Count; i++)
@@ -105,7 +113,7 @@ internal readonly struct TextListTest : ITest<string?>
         }
     }
 
-    public bool Is(string? value) => value is null ? _op.IsNegative : Is(value.AsSpan());
+    public bool Is(string? value) => value is null ? _ofNull.Is() : Is(value.AsSpan());
 
     public bool Is(ReadOnlySpan<char> text) => (_op.CaseInsensitive ? ContainsWithoutCase(text) : Contains(text)) != _op.IsNegative;
 
