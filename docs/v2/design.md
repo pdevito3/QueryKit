@@ -388,7 +388,8 @@ The analyzer cannot see everything. These cases have no report. The filter throw
 - A type that only `MakeGenericMethod` or `MakeGenericType` picks (break 15).
 - A path that goes two members into a .NET type (break 19), or into a member that `System.Type` gets from a reflection type, such as `Handler.Name` (break 33).
 - A type that only a method body of a project without QueryKit gives to `IRepository<T>`, when another use of `IRepository<T>` is in sight (break 60).
-- A lambda from a loop over a list of another assembly, when the project has another lambda with the same row type.
+- A derived property whose lambda run-time code builds, or comes from a loop over a list of another assembly, when the project has another lambda with the same row type.
+- A lambda that a generic method of the project passes on to `DerivedProperty`, when the analyzer cannot find the lambda.
 
 Two cases have no `QueryKitType` line that helps, so QK007 gives another fix. A call in a `.razor` file that filters an anonymous type must move to a `.cs` file. A type that another generator declares must move to a referenced project.
 
