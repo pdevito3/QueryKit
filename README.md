@@ -302,7 +302,7 @@ Property list grouping is particularly useful for:
 
 QueryKit accepts a word without quotes on the right side only when the word is one of these values:
 
-* `null`, `true`, or `false`, in lowercase.
+* `null` in lowercase, `true`, or `false`.
 * A number, a `Guid`, a date, or a time.
 * A name of the enum that the left side has, such as `BirthMonth == January`.
 * The name of a property that the filter can use. See [Property-to-Property Comparisons](#property-to-property-comparisons).
@@ -446,7 +446,7 @@ var expensiveShipping = _dbContext.Orders
 var qualifiedCustomers = _dbContext.Customers
     .ApplyQueryKitFilter("""
         (TotalPurchases / NumberOfOrders) > 500 && 
-        ((LastOrderDate - FirstOrderDate) / 365) >= 2
+        (TotalPurchases - TotalRefunds) >= 1000
     """)
     .ToList();
 ```
@@ -1107,7 +1107,7 @@ var input = $"""{nameof(Recipe.Title)} == "{recipeOne.Title}" """;
 var filteredRecipes = listOfRecipes.ApplyQueryKitFilter(input).ToList();
 ````
 
-A null on the path of a filter does not throw. It is a null value, and a null collection has no items, so the filter gives the same rows as a database. For example, `Author.Name == "salt"` does not match a recipe with no `Author`, and `Author.Name != "salt"` matches it. Load each relation that a filter reads, because QueryKit cannot see the difference between a relation that is null and one that your app did not load.
+A null on the path of a filter does not throw. It is a null value, and a null collection has no items, as in a database. For example, `Author.Name == "salt"` does not match a recipe with no `Author`, and `Author.Name != "salt"` matches it. Load each relation that a filter reads, because QueryKit cannot see the difference between a relation that is null and one that your app did not load.
 
 A list with `AsQueryable()` runs the expression that a database gets, so a null on the path throws a `NullReferenceException` there.
 

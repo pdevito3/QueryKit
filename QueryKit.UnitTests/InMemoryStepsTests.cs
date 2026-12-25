@@ -74,16 +74,24 @@ public class InMemoryStepsTests
     [Fact]
     public void a_deep_filter_throws_when_the_thread_that_reads_the_rows_has_too_little_stack()
     {
-        const int depth = 4_000;
+        // On Linux, a new thread can get the stack of a thread that ended, up to 4 times as large
+        const int depth = 16_000;
         var levels = Enumerable.Range(0, depth).Select(i => i % 2 == 0 ? "(Age >= 0 && " : "(Age < 0 || ");
         var filter = string.Concat(levels) + "Age == 7" + new string(')', depth);
         IEnumerable<Person>? rows = null;
+        List<Person>? found = null;
         Exception? error = null;
 
-        Run(() => rows = People(10).ApplyQueryKitFilter(filter, NoDepthLimit), stackSize: 16 * 1024 * 1024);
+        Run(
+            () =>
+            {
+                rows = People(10).ApplyQueryKitFilter(filter, NoDepthLimit);
+                found = rows.ToList();
+            },
+            stackSize: 64 * 1024 * 1024);
         Run(() => error = Record.Exception(() => rows!.Count()), stackSize: 256 * 1024);
 
-        rows!.Single().Age.Should().Be(7);
+        found!.Single().Age.Should().Be(7);
         error.Should().BeOfType<InsufficientExecutionStackException>();
 
         static void Run(Action action, int stackSize)
