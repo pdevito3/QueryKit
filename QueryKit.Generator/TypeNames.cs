@@ -131,16 +131,20 @@ internal sealed class TypeNames(Compilation compilation)
             return new TypeProblem("an interface with a static abstract member, and C# allows no such type argument", UseOwnType);
         }
 
+        // The first lookup is fast, and it finds nothing when two assemblies have the name.
+        var twin = type.ContainingAssembly.Is(compilation.Assembly) || compilation.GetTypeByMetadataName(MetadataName(type)).Is(type) ? null
+            : compilation.GetTypesByMetadataName(MetadataName(type)).FirstOrDefault(other => !other.Is(type) && HidesName(other));
+
         // Generated code starts each name with global::
         if (Aliases(type) is { IsEmpty: false } aliases && !aliases.Contains("global"))
         {
-            return new TypeProblem("in an assembly that has only an extern alias", $"Add the alias 'global' to the reference: Aliases=\"global,{string.Join(",", aliases)}\".");
+            return twin is null
+                ? new TypeProblem("in an assembly that has only an extern alias", $"Add the alias 'global' to the reference: Aliases=\"global,{string.Join(",", aliases)}\".")
+                : new TypeProblem("in an assembly that has only an extern alias, and another assembly has a type with this name", "Give one of the two another name.");
         }
 
-        // The first lookup is fast, and it finds nothing when two assemblies have the name.
-        return type.ContainingAssembly.Is(compilation.Assembly) || compilation.GetTypeByMetadataName(MetadataName(type)).Is(type)
-               || !compilation.GetTypesByMetadataName(MetadataName(type)).Any(other => !other.Is(type) && HidesName(other))
-            ? null
+        return twin is null ? null
+            : twin.ContainingAssembly.Is(compilation.Assembly) ? new TypeProblem("also declared in this project", "Remove it from this project, or give one of the two another name.")
             : new TypeProblem("in more than one referenced assembly", "Give the reference to the other assembly an extern alias.");
     }
 

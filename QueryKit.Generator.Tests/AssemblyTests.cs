@@ -193,6 +193,38 @@ public class AssemblyTests
         repaired.Run().Should().Equal("members of Holder -> Id Order");
     }
 
+    [Fact]
+    public void a_file_that_the_app_and_a_reference_both_compile()
+    {
+        const string file = "public enum Status { New } ";
+        var domain = new TestApp(file + "public class Order { public int Id { get; set; } = 1; public Status Status { get; set; } }") { Name = "Domain", RunsGenerator = false }.Build();
+        BuiltApp App(string types) => (TestApp.Of(types, """
+            _ = new List<Order>().ApplyQueryKitFilter("Id == 1");
+            Probe.Members<Order>();
+            """) with { References = [domain] }).Build();
+
+        var app = App(file);
+        app.Reports.Select(report => report.GetMessage(null)).Should().Equal(
+            "A filter cannot find 'Order.Status', because its type is also declared in this project. Remove it from this project, or give one of the two another name.");
+        app.Run().Should().Equal("members of Order -> Id");
+
+        var repaired = App("");
+        repaired.Reports.Should().BeEmpty();
+        repaired.Run().Should().Equal("members of Order -> Id Status");
+    }
+
+    [Fact]
+    public void a_type_behind_an_extern_alias_whose_name_another_assembly_has()
+    {
+        BuiltApp Library(string name) => new TestApp($"public enum Status {{ New }} public class {name} {{ public int Id {{ get; set; }} = 1; public Status Status {{ get; set; }} }}")
+            { Name = "Lib" + name, RunsGenerator = false }.Build();
+        var app = (TestApp.Of("extern alias other; public class Row { public int Id { get; set; } public other::Status Status { get; set; } }", """_ = new List<Row>().ApplyQueryKitFilter("Id == 1");""")
+            with { References = [Library("A"), Library("B") with { Aliases = ["other"] }] }).Build();
+
+        app.Reports.Select(report => report.GetMessage(null)).Should().Equal(
+            "A filter cannot find 'Row.Status', because its type is in an assembly that has only an extern alias, and another assembly has a type with this name. Give one of the two another name.");
+    }
+
     [Theory]
     [InlineData("App")]
     [InlineData("Other")]
