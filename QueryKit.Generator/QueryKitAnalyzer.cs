@@ -179,9 +179,13 @@ public sealed class QueryKitAnalyzer : DiagnosticAnalyzer
             foreach (var method in SoundsLikeTypes.Of(_compilation, named, context.CancellationToken))
             {
                 var type = method.ContainingType;
-                if ((_names.Problem(type) ?? _names.Problem(method.ReturnType)) is { } problem)
+                if (SoundsLikeTypes.Problem(method, _names) is { } problem)
                 {
                     Report(Diagnostics.UnusableSoundsLike, method, type.Name, problem.Reason, problem.Fix);
+                    if (problem.LacksReference)
+                    {
+                        Hint(Diagnostics.UnusableSoundsLike, site: null, type.Name, problem.Reason, problem.Fix);
+                    }
                 }
                 else if (type.Variables().Any() && !named.Any(root => root.Type.OriginalDefinition.Is(type)))
                 {
@@ -275,5 +279,10 @@ public sealed class QueryKitAnalyzer : DiagnosticAnalyzer
 
         private void Report(DiagnosticDescriptor diagnostic, SyntaxNode? site, params object[] arguments)
             => context.ReportDiagnostic(Diagnostic.Create(diagnostic, site?.GetLocation() ?? Location.None, arguments));
+
+        // For a case that can be correct. A build with warnings as errors must accept it.
+        private void Hint(DiagnosticDescriptor diagnostic, SyntaxNode? site, params object[] arguments)
+            => context.ReportDiagnostic(Diagnostic.Create(
+                diagnostic, site?.GetLocation() ?? Location.None, DiagnosticSeverity.Info, additionalLocations: null, properties: null, arguments));
     }
 }

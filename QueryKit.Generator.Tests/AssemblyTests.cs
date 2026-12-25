@@ -286,6 +286,20 @@ public class AssemblyTests
             : [$"A filter cannot find {report} the assembly 'Kernel', which this project does not reference. Add a reference to 'Kernel'."]);
     }
 
+    [Theory]
+    [InlineData("public static class Db { public static string SoundsLike(string s) => s; public static string SoundsLike(Extra e) => null!; }", "Extra")]
+    [InlineData("public static class Db { public static string SoundsLike(string s) => s; public static string SoundsLike(string s, Extra? e = null) => null!; }", "Extra")]
+    [InlineData("public static class Db { public static string SoundsLike(string s) => s; public static Extra SoundsLike(int i) => null!; }", "Extra")]
+    [InlineData("public class Db : Base { public static string SoundsLike(string s) => s; }", "Base")]
+    [InlineData("public class Db : IDeep { public static string SoundsLike(string s) => s; public static string SoundsLike(string s, Extra e) => null!; }", null)]
+    public void a_SoundsLike_method_beside_a_type_that_the_app_does_not_reference(string db, string? needed)
+    {
+        var app = WithoutKernel(db, "int");
+
+        app.Reports.Select(report => $"{report.Severity} {report.Id}: {report.GetMessage(null)}").Should().Equal(needed is null ? []
+            : [$"Info QK005: QueryKit cannot call 'Db.SoundsLike', because the type is built on '{needed}' from the assembly 'Kernel', which this project does not reference. Add a reference to 'Kernel'."]);
+    }
+
     // Domain is built on Kernel. The app has a reference to Domain, and it gets one to Kernel only for the second build.
     private static BuiltApp WithoutKernel(string types, string part)
     {

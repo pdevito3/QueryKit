@@ -11,6 +11,9 @@ internal sealed record TypeProblem(string Reason, string Fix = "Make it internal
     /// <summary>The type belongs to another assembly, which does not show it.</summary>
     public bool IsHidden { get; init; }
 
+    /// <summary>The user corrects it in this project, also for a type of another assembly.</summary>
+    public bool LacksReference { get; init; }
+
     /// <summary>No filter can compare such a type, with or without generated code.</summary>
     public bool IsUnfilterable { get; init; }
 
@@ -20,7 +23,7 @@ internal sealed record TypeProblem(string Reason, string Fix = "Make it internal
         : unknown.ContainingAssembly is not { } assembly ? new TypeProblem("unknown")
         : new TypeProblem(
             (isPart ? $"built on '{unknown.Name}' from the assembly '" : "in the assembly '") + assembly.Name + "', which this project does not reference",
-            $"Add a reference to '{assembly.Name}'.");
+            $"Add a reference to '{assembly.Name}'.") { LacksReference = true };
 }
 
 /// <summary>Writes the names of types, and says which types generated code cannot name.</summary>
