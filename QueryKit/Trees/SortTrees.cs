@@ -30,7 +30,7 @@ internal static class SortTrees
         for (var i = members.Length - 2; i >= 0; i--)
         {
             var owner = members[i].Shape;
-            if (owner.OrNull != owner.Type)
+            if (owner.Type.IsValueType && owner.NotNull == owner)
             {
                 continue;
             }

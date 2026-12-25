@@ -21,7 +21,7 @@ public sealed class InnerMember<TOwner, V, TKind, TGet>(string name, Func<Expres
 
     // A V? owns HasValue and Value, and its operand is an Operand<V>
     internal override Operand Read(Operand owner)
-        => owner is Operand<TOwner> direct ? new InnerMemberOperand<TOwner, V, TGet>(direct, typeof(V))
+        => owner is Operand<TOwner> or Operand<object> ? new InnerMemberOperand<TOwner, V, TGet>(UnboxedOperand<TOwner>.Of(owner), typeof(V))
             : Name == "HasValue" ? owner.HasValue()
             : owner.Value();
 
@@ -41,7 +41,7 @@ public sealed class InnerNullableMember<TOwner, V, TKind, TGet>(string name, Fun
     internal override Step Through(Step next, bool? ofNull) => new InnerPathStep<TOwner, V?, TGet>((InnerStep<V?>)next, ofNull);
 
     internal override Operand Read(Operand owner)
-        => new UnwrappedOperand<V>(new InnerMemberOperand<TOwner, V?, TGet>((Operand<TOwner>)owner, typeof(V?)));
+        => new UnwrappedOperand<V>(new InnerMemberOperand<TOwner, V?, TGet>(UnboxedOperand<TOwner>.Of(owner), typeof(V?)));
 
     internal override SortKey SortKey() => new InnerKey<TOwner, V?, TGet>();
 }
@@ -57,7 +57,7 @@ public sealed class InnerTextMember<TOwner, TGet>(string name, bool allowsNull, 
     internal override Step Through(Step next, bool? ofNull) => new InnerObjectStep<TOwner, TGet>(next, ofNull);
 
     internal override Operand Read(Operand owner)
-        => new InnerMemberOperand<TOwner, object?, TGet>((Operand<TOwner>)owner, typeof(string));
+        => new InnerMemberOperand<TOwner, object?, TGet>(UnboxedOperand<TOwner>.Of(owner), typeof(string));
 
     internal override SortKey SortKey() => new InnerKey<TOwner, object?, TGet>();
 }
@@ -73,7 +73,7 @@ public sealed class InnerObjectMember<TOwner, V, TGet>(string name, bool allowsN
     internal override Step Through(Step next, bool? ofNull) => new InnerObjectStep<TOwner, TGet>(next, ofNull);
 
     internal override Operand Read(Operand owner)
-        => new InnerMemberOperand<TOwner, object?, TGet>((Operand<TOwner>)owner, typeof(V));
+        => new InnerMemberOperand<TOwner, object?, TGet>(UnboxedOperand<TOwner>.Of(owner), typeof(V));
 
     internal override SortKey SortKey() => new InnerKey<TOwner, object?, TGet>();
 }
@@ -96,7 +96,7 @@ public sealed class InnerCollectionMember<TOwner, TCollection, TItem, TGet>(
     internal override Step Through(Step next, bool? ofNull) => new InnerObjectStep<TOwner, TGet>(next, ofNull);
 
     internal override Operand Read(Operand owner)
-        => new InnerMemberOperand<TOwner, object?, TGet>((Operand<TOwner>)owner, typeof(TCollection));
+        => new InnerMemberOperand<TOwner, object?, TGet>(UnboxedOperand<TOwner>.Of(owner), typeof(TCollection));
 
     internal override SortKey SortKey() => new InnerKey<TOwner, object?, TGet>();
 }
