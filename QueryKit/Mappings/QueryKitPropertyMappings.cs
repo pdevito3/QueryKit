@@ -1,5 +1,6 @@
 namespace QueryKit;
 
+using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
 using Configuration;
 using Operators;
@@ -31,6 +32,8 @@ public class QueryKitPropertyMappings
         return new QueryKitPropertyMapping<TModel>(propertyInfo);
     }
 
+    // The trimmer removes the operators of decimal that only a lambda uses. The lambda then throws, with or without QueryKit.
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(decimal))]
     public QueryKitPropertyMapping<TModel> DerivedProperty<TModel>(Expression<Func<TModel, object>>? propertySelector)
     {
         var fullPath = MemberPath.Of(propertySelector);
@@ -58,6 +61,7 @@ public class QueryKitPropertyMappings
         return new QueryKitPropertyMapping<TModel>(propertyInfo);
     }
 
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(decimal))]
     public QueryKitCustomOperationMapping<TModel> CustomOperation<TModel>(Expression<Func<TModel, ComparisonOperator, object, bool>> operationExpression)
     {
         if (operationExpression == null)
