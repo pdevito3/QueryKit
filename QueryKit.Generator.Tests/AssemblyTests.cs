@@ -255,4 +255,57 @@ public class AssemblyTests
         repaired.Reports.Should().BeEmpty();
         repaired.Run().Should().Equal("members of Order -> Id Kind Extras Email Money Created", "members of Money -> V");
     }
+
+    [Theory]
+    [InlineData("public readonly record struct Id<T>(int V) where T : IDeep; public class Row : IDeep;", "Id<Row>", "'Order.Part', because its type is built on 'IDeep' from")]
+    [InlineData("public readonly record struct Id<T>(int V) where T : IDeep; public class Row : IDeep;", "Id<Row>?", "'Order.Part', because its type is built on 'IDeep' from")]
+    [InlineData("public readonly record struct Id<T>(int V) where T : IDeep; public class Row : IDeep;", "List<Id<Row>>", "'Order.Part', because its type is built on 'IDeep' from")]
+    [InlineData("public class Outer<T> where T : Base { public class Inner; } public class Row : Base;", "Outer<Row>.Inner", "'Order.Part', because its type is built on 'Base' from")]
+    [InlineData("public interface IKey; public class Page<T> where T : IKey; public class Row : IKey, IDeep;", "Page<Row>", "'Order.Part', because its type is built on 'IDeep' from")]
+    [InlineData("public interface IKey : IDeep; public class Page<T> where T : IKey; public class Row : IKey;", "Page<Row>", "'Order.Part', because its type is built on 'IDeep' from")]
+    [InlineData("public class Known : Base; public class Page<T> where T : Known; public class Row : Known;", "Page<Row>", "")]
+    [InlineData("public class Page<T> where T : class, new(); public class Row : Base, IDeep;", "Page<Row>", "")]
+    [InlineData("public class Page<T> where T : IDeep; public class Low : Page<Row> { public int V => 1; } public class Row : IDeep;", "Low", "")]
+    [InlineData("public class Page<T> where T : IDeep { public int V => 1; } public class Low : Page<Row>; public class Row : IDeep;", "Low", "'Page.V', because it comes from a base type that is built on 'IDeep' from")]
+    [InlineData("public class Tags : List<int>, IDeep;", "Tags", "'Order.Part', because its type is built on 'IDeep' from")]
+    [InlineData("public class Tags : List<int>, ISeq<int>;", "Tags", "'Order.Part', because its type is built on 'ISeq' from")]
+    [InlineData("public class Tags : IDeep;", "Tags[]", "")]
+    [InlineData("public interface IRow : IDeep { int V => 1; }", "IRow", "'Order.Part', because its type is built on 'IDeep' from")]
+    [InlineData("public interface IRow : IDeep;", "IRow[]", "'Order.Part', because its type is built on 'IDeep' from")]
+    [InlineData("public class Money : Base { public static bool operator <(Money a, Money b) => true; public static bool operator >(Money a, Money b) => true; }", "Money", "the members that 'Money' inherits, because its base type 'Base' is in")]
+    [InlineData("public class Money : Base { public static Money operator +(Money a, Money b) => a; public static Money operator +(Money a, Extra b) => a; }", "Money", "the members that 'Money' inherits, because its base type 'Base' is in")]
+    [InlineData("public class Money : IDeep { public static Money operator +(Money a, Money b) => a; public static Money operator +(Money a, Extra b) => a; }", "Money", "")]
+    [InlineData("public class Factor : Base; public struct Sum { public static Sum operator *(Sum a, Factor b) => a; }", "Sum", "")]
+    [InlineData("public struct Sum : IDeep { public static Sum operator +(Sum a, Sum b) => a; public static Sum operator +(Sum a, Extra b) => a; public static implicit operator Sum(Extra o) => default; public static implicit operator Extra(Sum o) => null!; }", "Sum", "")]
+    public void a_member_whose_type_is_built_on_an_assembly_that_the_app_does_not_reference(string types, string part, string report)
+    {
+        var app = WithoutKernel(types, part);
+
+        app.Places.Should().Equal(report.Length == 0 ? [] : ["QK011 App.cs(7): ApplyQueryKitFilter"]);
+        app.Reports.Select(one => one.GetMessage(null)).Should().Equal(report.Length == 0 ? []
+            : [$"A filter cannot find {report} the assembly 'Kernel', which this project does not reference. Add a reference to 'Kernel'."]);
+    }
+
+    // Domain is built on Kernel. The app has a reference to Domain, and it gets one to Kernel only for the second build.
+    private static BuiltApp WithoutKernel(string types, string part)
+    {
+        var kernel = new TestApp("""
+            namespace Kernel;
+            public interface IDeep;
+            public interface ISeq<T> : IEnumerable<T>;
+            public class Base { public int Hash => 1; }
+            public class Extra;
+            """) { Name = "Kernel", RunsGenerator = false }.Build();
+        var domain = new TestApp($"using Kernel; {types} public class Order {{ public int Id {{ get; set; }} = 1; public {part} Part {{ get; set; }} = default!; }}")
+            { Name = "Domain", RunsGenerator = false, References = [kernel] }.Build();
+        BuiltApp App(params BuiltApp[] references) => (TestApp.Of("", """
+            Order[] rows = [new()];
+            Console.WriteLine(rows.ApplyQueryKitFilter("Id == 1").Count());
+            """) with { References = [.. references] }).Build();
+
+        App(domain, kernel).Reports.Should().BeEmpty();
+        var app = App(domain);
+        app.Run(kernel).Should().Equal("1");
+        return app;
+    }
 }

@@ -77,7 +77,8 @@ internal sealed class ValueKindFinder(TypeNames names)
                              && Binary.ContainsKey(method.Name)
                              && method.Parameters.All(parameter => parameter.RefKind == RefKind.None && names.Problem(parameter.Type) is null)
                              && names.Problem(method.ReturnType) is null
-                             && !IsAmbiguous(type, method))
+                             && !IsAmbiguous(type, method)
+                             && method.Parameters.All(parameter => IsFound(method, parameter.Type)))
             .Select(method => new OperatorModel(
                 Binary[method.Name].Expression, Binary[method.Name].Symbol, names.Of(method.Parameters[0].Type), names.Of(method.Parameters[1].Type), names.Of(method.ReturnType)));
 
@@ -88,6 +89,10 @@ internal sealed class ValueKindFinder(TypeNames names)
         return other is not null && other.GetMembers(method.Name).OfType<IMethodSymbol>().Any(twin =>
             twin.Parameters.Length == 2 && twin.Parameters[0].Type.Is(method.Parameters[0].Type) && twin.Parameters[1].Type.Is(method.Parameters[1].Type));
     }
+
+    // To choose an operator, C# reads the base types of an operand, unless the operand declares this one alone.
+    private static bool IsFound(IMethodSymbol method, ITypeSymbol operand)
+        => operand.GetMembers(method.Name) is { Length: 1 } own && own[0].Is(method) || operand.BaseTypes().All(parent => parent.Unknown() is null);
 
     /// <summary>The positions of <see cref="Comparisons"/>.</summary>
     public static int ValueOf(string comparison) => Array.IndexOf(Comparisons, comparison);

@@ -36,6 +36,15 @@ internal static class Symbols
             => type is INamedTypeSymbol { ConstructedFrom.SpecialType: SpecialType.System_Collections_Generic_IEnumerable_T };
     }
 
+    /// <summary>The classes that a type inherits. The last one is unknown when the compiler does not know it.</summary>
+    public static IEnumerable<ITypeSymbol> BaseTypes(this ITypeSymbol type)
+    {
+        for (var parent = type.BaseType; parent is not null; parent = parent.BaseType)
+        {
+            yield return parent;
+        }
+    }
+
     /// <summary>How many generic types are inside each other.</summary>
     public static int Depth(this ITypeSymbol type) => type switch
     {

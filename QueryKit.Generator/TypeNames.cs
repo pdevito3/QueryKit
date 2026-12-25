@@ -15,9 +15,12 @@ internal sealed record TypeProblem(string Reason, string Fix = "Make it internal
     public bool IsUnfilterable { get; init; }
 
     /// <summary>Null when the compiler knows each type in <paramref name="type"/>.</summary>
-    public static TypeProblem? OfUnknown(ITypeSymbol type) => type.Unknown() is not { } unknown ? null
+    /// <param name="isPart">The reason is for a type that needs <paramref name="type"/>, such as the type that inherits it.</param>
+    public static TypeProblem? OfUnknown(ITypeSymbol type, bool isPart = false) => type.Unknown() is not { } unknown ? null
         : unknown.ContainingAssembly is not { } assembly ? new TypeProblem("unknown")
-        : new TypeProblem($"in the assembly '{assembly.Name}', which this project does not reference", $"Add a reference to '{assembly.Name}'.");
+        : new TypeProblem(
+            (isPart ? $"built on '{unknown.Name}' from the assembly '" : "in the assembly '") + assembly.Name + "', which this project does not reference",
+            $"Add a reference to '{assembly.Name}'.");
 }
 
 /// <summary>Writes the names of types, and says which types generated code cannot name.</summary>
@@ -71,11 +74,23 @@ internal sealed class TypeNames(Compilation compilation)
                     _problems.Add(named.OriginalDefinition, problem = OfDefinition(named.OriginalDefinition));
                 }
 
-                return problem ?? named.Arguments().Select(Problem).FirstOrDefault(inner => inner is not null);
+                return problem ?? named.Arguments().Select(Problem).FirstOrDefault(inner => inner is not null)
+                    ?? Needed(named).Select(needed => TypeProblem.OfUnknown(needed, isPart: true)).FirstOrDefault(missing => missing is not null);
             default:
                 return TypeProblem.OfUnknown(type);
         }
     }
+
+    // C# must know these types to check a type argument. The generated shape is generic, and it has a constraint for a collection.
+    private static IEnumerable<ITypeSymbol> Needed(INamedTypeSymbol type)
+    {
+        var parents = type.TypeKind == TypeKind.Interface || type.CollectionItem() is not null ? Parents(type) : [];
+        var constraints = type.TypeParameters.Zip(type.TypeArguments, (parameter, argument) => parameter.ConstraintTypes
+            .Concat(parameter.ConstraintTypes.Any(constraint => constraint.TypeKind != TypeKind.Class) ? Parents(argument) : []));
+        return parents.Concat(constraints.SelectMany(types => types)).Concat(type.ContainingType is { } outer ? Needed(outer) : []);
+    }
+
+    private static IEnumerable<ITypeSymbol> Parents(ITypeSymbol type) => type.BaseTypes().Concat(type.AllInterfaces);
 
     private TypeProblem? OfDefinition(INamedTypeSymbol type)
     {
