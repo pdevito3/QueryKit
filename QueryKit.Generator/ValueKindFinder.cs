@@ -57,7 +57,7 @@ internal sealed class ValueKindFinder(TypeNames names)
     {
         var name = names.Of(type, [.. type.AnonymousTypes()]);
         return BuiltInKind(type) is { } kind ? $"{kind}<{name}>"
-            : type.TypeKind == TypeKind.Enum || type.SpecialType is SpecialType.System_IntPtr or SpecialType.System_UIntPtr ? $"EqualOnly<{name}>"
+            : type.TypeKind == TypeKind.Enum || IsNative(type) ? $"EqualOnly<{name}>"
             : isShaped && OwnComparisons(type).Any() ? names.Id(type) + ".Kind"
             : $"NoOperators<{name}>";
     }
@@ -73,7 +73,7 @@ internal sealed class ValueKindFinder(TypeNames names)
 
     public IEnumerable<OperatorModel> Operators(INamedTypeSymbol type)
         => type.GetMembers().OfType<IMethodSymbol>()
-            .Where(method => method is { MethodKind: MethodKind.UserDefinedOperator, IsAbstract: false, IsVirtual: false, DeclaredAccessibility: Accessibility.Public, Parameters.Length: 2 }
+            .Where(method => !IsNative(type) && method is { MethodKind: MethodKind.UserDefinedOperator, IsAbstract: false, IsVirtual: false, DeclaredAccessibility: Accessibility.Public, Parameters.Length: 2 }
                              && Binary.ContainsKey(method.Name)
                              && method.Parameters.All(parameter => parameter.RefKind == RefKind.None && names.Problem(parameter.Type) is null)
                              && names.Problem(method.ReturnType) is null
@@ -81,6 +81,9 @@ internal sealed class ValueKindFinder(TypeNames names)
                              && method.Parameters.All(parameter => IsFound(method, parameter.Type)))
             .Select(method => new OperatorModel(
                 Binary[method.Name].Expression, Binary[method.Name].Symbol, names.Of(method.Parameters[0].Type), names.Of(method.Parameters[1].Type), names.Of(method.ReturnType)));
+
+    // C# has operators of its own for nint and nuint, and no filter has a value of these types to compare or add.
+    private static bool IsNative(ITypeSymbol type) => type.SpecialType is SpecialType.System_IntPtr or SpecialType.System_UIntPtr;
 
     // C# refuses "a + b" when both types declare the same operator.
     private static bool IsAmbiguous(INamedTypeSymbol type, IMethodSymbol method)
