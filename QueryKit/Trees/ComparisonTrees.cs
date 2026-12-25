@@ -128,8 +128,34 @@ internal static class ComparisonTrees
 
         var item = Expression.Parameter(type.Shape.Type, "z");
         var isIn = ComparisonOperator.Get(OperatorValue.In, op.CaseInsensitive);
-        var matches = AnyOrAll(op, left, type.Shape, IsInList(isIn, item, type.Shape, list, mode), item);
-        return op.IsNegative ? Expression.Not(matches) : matches;
+        var isInList = IsInList(isIn, item, type.Shape, list, mode);
+        var matches = AnyOrAll(op, left, type.Shape, isInList, item);
+        Expression test = op.IsNegative ? Expression.Not(matches) : matches;
+        return left is MemberExpression && list is not ConstantExpression && isInList is MethodCallExpression
+            ? WithNullCollections(op, left, type.Shape, list, test)
+            : test;
+    }
+
+    // Npgsql compares two primitive collections with && or <@, and the answer for a null collection is null.
+    // A null collection has no items here. EF Core removes the check for a column that cannot be null.
+    private static Expression WithNullCollections(ComparisonOperator op, Expression items, TypeShape shape, Expression list, Expression test)
+    {
+        var noItemMatches = op.IsNegative != op.UsesAll;
+        if ((op.IsNegative || op.UsesAll) && !list.Type.IsValueType && !ListTrees.IsParameter(list))
+        {
+            var noList = IsNull(list);
+            if (op.UsesAll)
+            {
+                var hasThatCount = Expression.MakeBinary(noItemMatches ? ExpressionType.Equal : ExpressionType.GreaterThan, shape.Count(items), Expression.Constant(0));
+                noList = Expression.AndAlso(noList, hasThatCount);
+            }
+
+            test = Expression.OrElse(noList, test);
+        }
+
+        return noItemMatches && !items.Type.IsValueType ? Expression.OrElse(IsNull(items), test) : test;
+
+        static BinaryExpression IsNull(Expression collection) => Expression.ReferenceEqual(collection, Expression.Constant(null, collection.Type));
     }
 
     private static Expression IsInList(ComparisonOperator op, Expression value, TypeShape shape, Expression list, CaseInsensitiveMode mode)

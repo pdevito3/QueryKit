@@ -535,6 +535,7 @@ EF Core keys its query cache on the tree. A different shape gives different SQL 
 | `Tags @= "a"` | `x.Tags.Any(z => (z != null) AndAlso z.Contains("a"))`, and `Not(...)` around `Any` for `!@=` |
 | Guid with a text operator | `x.Id.ToString().Contains("a")` |
 | Guids in a collection | `x.Kids.Select(y => y.Id).Any(z => z == ...)`. Only a text operator adds `ToString()` |
+| `Tags !^^ Author.Tags` | `(x.Tags == null) OrElse ((x.Author.Tags == null) OrElse Not(x.Tags.Any(z => x.Author.Tags.Contains(z))))` |
 | `Age ^^ [1, 2]` | `Constant(InListValues<int>).Contains(x.Age)` |
 | `HasConversion<string>` | `x.Email == new Email("a")` |
 | `^^` and SoundsLike, custom operations, property lists | As v1, checked by the recorded corpus (section 8) |
@@ -639,7 +640,9 @@ v1 threw for a null on the path and for a null collection (break 51), and for a 
 
 **The tree still throws.** A database needs the short tree, so `ParseFilter` and an `IQueryable` have no check for a null on the path. A list with `AsQueryable()` runs that tree, so a null on the path throws there.
 
-**Where memory and PostgreSQL differ.** EF Core reads the text of a `Guid` as `COALESCE(key::text, '')`. A null `Guid` on a path is then an empty text, so `Author.Key @= ""` matches a row with no author, and `Author.Key @= Editor.Key` matches when `Editor` is null. In memory, a null text does not contain any text. `Books == null` is false for each row in SQL, because a table has no null collection of entities. In memory, it finds a null list.
+**Where memory and PostgreSQL differ.** EF Core reads the text of a `Guid` as `COALESCE(key::text, '')`. A null `Guid` on a path is then an empty text, so `Author.Key @= ""` matches a row with no author, and `Author.Key @= Editor.Key` matches when `Editor` is null. In memory, a null text does not contain any text. `Books == null` is false for each row in SQL, because a table has no null collection of entities. In memory, it finds a null list. Npgsql compares two arrays with `&&` or `<@`, and these never match a null item. So a null item in both `Tags` and `Author.Tags` is a match in memory and not in PostgreSQL. A tree that finds it would read each item of both arrays, and an index on the array would not help.
+
+**Two arrays in a tree.** `&&` and `<@` give null for a null array, and a list in a parameter is an array too. So the tree of `!^^`, `%^^`, and `%!^^` on a member checks for null first: `x.Tags == null OrElse Not(x.Tags.Any(...))`. EF Core removes the check for a column that cannot be null. A list in constants needs no check, because its SQL reads each item.
 
 **Unsigned numbers.** C# has no operator for an `int` and a `uint`, and v1 converted the negative number, so -1 became 4294967295. In memory, `NumberTypes` now picks a type that holds both sides, and unsigned arithmetic uses the type of the column in PostgreSQL: `int`, `long`, or `decimal` for a `ulong`. So a `ulong` divided by a number can have a fraction, as `numeric` has. The tree keeps the types of v1, because another type adds a cast to the SQL of a plain column. A list with `AsQueryable()` runs that tree, so it keeps the fault of v1. Only a negative number in the text of the filter changes the tree: it is a `long` or a `decimal` when the arithmetic has an unsigned member. In v1, the SQL of `(UInt + -1) > 0` had 4294967295. A signed and an unsigned column of one size compare with a cast to the signed type, as in v1, so PostgreSQL throws for a value above that type, and memory gives the row.
 
@@ -940,6 +943,7 @@ Rules that copied an odd behavior of v1, and now follow one plain rule:
 50. An item of a collection compares with a property that differs only in null, such as an `int` with an `int?`. `Kids.Age == Rating` works in both directions. v1 threw `ParsingException`. Two different number types still throw.
 51. For rows in memory, a null on the path is a null value, and a null collection has no items. The filter gives the rows of a database (section 6.2). v1 threw `NullReferenceException`, `ArgumentNullException`, or `InvalidOperationException`. A relation that the app did not load is null too, so the filter no longer throws for it. The tree and the SQL are the same.
 70. A signed number compares with an unsigned one by its value, and unsigned arithmetic can give a negative number. In v1, -1 beside a `uint` was 4294967295, so rows in memory were wrong. The same is true in SQL for a negative number in the text of the filter beside an unsigned member.
+71. In a database, a null array has no items when it is compared with another array: `Tags !^^ Author.Tags` and `Tags %^^ Author.Tags` match a row with a null `Tags`. The same is true for a list in a parameter, such as `Tags !^^ ["a"]`. In v1, the SQL gave null for the row, so the filter did not find it. Section 6.2 has the tree.
 
 Configuration:
 

@@ -529,6 +529,16 @@ In a database, this changes only a filter with a negative number, such as `(Stoc
 
 A list with `AsQueryable()` still gives the old result. Call `ApplyQueryKitFilter` on the list itself.
 
+### A null array has no items beside another array (break 71)
+
+This change applies to a filter in a database that compares two arrays with `!^^`, `%^^`, or `%!^^`. A null array has no items. So `Tags !^^ Author.Tags` and `Tags %^^ Author.Tags` find a row with a null `Tags`. QueryKit 1.18.0 did not find these rows. With `ParameterizeFilterValues`, the same change applies to a list in the filter, such as `Tags !^^ ["a"]`.
+
+To leave these rows out, compare the count of each array, because the count of a null array is null:
+
+```
+Tags !^^ Author.Tags && Tags #>= 0 && Author.Tags #>= 0
+```
+
 ## Costs to know about
 
 - In an app that you publish with Native AOT, the generated code adds about 2.7 KB for each member of each type that you filter.

@@ -30,10 +30,15 @@ internal static class ListTrees
         return shape.ToListExpression(items, asParameter);
     }
 
+    /// <summary>True when a list from <see cref="Create"/> is one SQL parameter.</summary>
+    public static bool IsParameter(Expression list) => Parameter(list) is not null;
+
+    private static IFilterValue? Parameter(Expression list) => (list as MemberExpression)?.Expression is ConstantExpression { Value: IFilterValue parameter } ? parameter : null;
+
     /// <summary>True when a list from <see cref="Create"/> has a null.</summary>
     public static bool HasNull(Expression list)
     {
-        var items = list is MemberExpression { Expression: ConstantExpression { Value: IFilterValue parameter } } ? parameter.Value : (list as ConstantExpression)?.Value;
+        var items = Parameter(list) is { } parameter ? parameter.Value : (list as ConstantExpression)?.Value;
         return items is IEnumerable values && values.Cast<object?>().Contains(null);
     }
 

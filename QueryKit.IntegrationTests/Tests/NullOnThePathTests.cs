@@ -1,5 +1,6 @@
 namespace QueryKit.IntegrationTests.Tests;
 
+using Configuration;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -131,6 +132,34 @@ public class NullOnThePathTests : TestBase
     public Task a_null_array_has_no_items(string filter) => MatchesPostgres(filter);
 
     [Theory]
+    [InlineData("Tags ^^ Author.Tags")]
+    [InlineData("Tags !^^ Author.Tags")]
+    [InlineData("Tags %^^ Author.Tags")]
+    [InlineData("Tags %!^^ Author.Tags")]
+    [InlineData("Author.Tags !^^ Tags")]
+    [InlineData("Author.Tags %^^ Tags")]
+    [InlineData("Author.Tags %!^^ Tags")]
+    [InlineData("Author.Tags !^^ Editor.Tags")]
+    [InlineData("Author.Tags %^^ Editor.Tags")]
+    [InlineData("Books.Tags !^^ Author.Tags")]
+    public Task a_null_array_has_no_items_beside_another_array(string filter) => MatchesPostgres(filter);
+
+    [Theory]
+    [InlineData("""Tags ^^ ["a"]""")]
+    [InlineData("""Tags !^^ ["a"]""")]
+    [InlineData("""Tags %^^ ["a"]""")]
+    [InlineData("""Tags %!^^ ["a"]""")]
+    [InlineData("""Tags !^^* ["A"]""")]
+    [InlineData("Numbers !^^ [5]")]
+    [InlineData("Numbers %^^ [1]")]
+    [InlineData("Numbers %^^ [1, null]")]
+    [InlineData("""Author.Tags !^^ ["a"]""")]
+    [InlineData("""Author.Tags %^^ ["a", "b"]""")]
+    [InlineData("""Books.Tags !^^ ["a"]""")]
+    public Task a_null_array_has_no_items_beside_a_list_in_a_parameter(string filter)
+        => MatchesPostgres(filter, new QueryKitConfiguration(settings => settings.ParameterizeFilterValues = true));
+
+    [Theory]
     [InlineData("Tags #== 0")]
     [InlineData("Tags #!= 0")]
     [InlineData("Tags #< 1")]
@@ -180,17 +209,17 @@ public class NullOnThePathTests : TestBase
     [InlineData("""(Author.Publisher.Name != "a" || Books.Writer.Name == "a") && Tags #!= 0""")]
     public Task clauses_with_a_null_join_like_other_clauses(string filter) => MatchesPostgres(filter);
 
-    private static async Task MatchesPostgres(string filter)
+    private static async Task MatchesPostgres(string filter, QueryKitConfiguration? configuration = null)
     {
         await using var context = await Library.Create();
-        var expected = await context.Rows.ApplyQueryKitFilter(filter).OrderBy(x => x.Id).Select(x => x.Id).ToArrayAsync();
+        var expected = await context.Rows.ApplyQueryKitFilter(filter, configuration).OrderBy(x => x.Id).Select(x => x.Id).ToArrayAsync();
         var rows = Library.CreateRows();
 
-        rows.ApplyQueryKitFilter(filter).Select(x => x.Id).Should().Equal(expected);
+        rows.ApplyQueryKitFilter(filter, configuration).Select(x => x.Id).Should().Equal(expected);
 
         // A large list runs compiled code
         var many = Enumerable.Repeat(rows, RowsToCompile / rows.Length + 1).SelectMany(x => x).ToList();
-        many.ApplyQueryKitFilter(filter).Take(expected.Length).Select(x => x.Id).Should().Equal(expected);
+        many.ApplyQueryKitFilter(filter, configuration).Take(expected.Length).Select(x => x.Id).Should().Equal(expected);
     }
 
     private sealed class Library(DbContextOptions options) : DbContext(options)
