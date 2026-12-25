@@ -6,6 +6,7 @@ using QueryKit;
 public class FilterBenchmarks
 {
     private static readonly List<Person> Thousand = Person.Rows(1_000);
+    private static readonly List<Person> TwentyThousand = Person.Rows(20_000);
     private static readonly List<Person> HundredThousand = Person.Rows(100_000);
 
     public static IEnumerable<FilterCase> Filters =>
@@ -35,11 +36,28 @@ public class FilterBenchmarks
     public int Rows1000() => Thousand.ApplyQueryKitFilter(Filter.Text).Count();
 
     [Benchmark]
+    public int Rows20000() => TwentyThousand.ApplyQueryKitFilter(Filter.Text).Count();
+
+    [Benchmark]
     public int Rows100000() => HundredThousand.ApplyQueryKitFilter(Filter.Text).Count();
 }
 
 public class SortBenchmarks
 {
+    private const string Sort = "Age, Name desc";
+    private static readonly List<Person> Ten = Person.Rows(10);
+    private static readonly List<Person> Thousand = Person.Rows(1_000);
+    private static readonly List<Person> TwentyThousand = Person.Rows(20_000);
+
+    [Benchmark]
+    public int Sort10() => Ten.ApplyQueryKitSort(Sort).ToList().Count;
+
+    [Benchmark]
+    public int Sort1000() => Thousand.ApplyQueryKitSort(Sort).ToList().Count;
+
+    [Benchmark]
+    public int Sort20000() => TwentyThousand.ApplyQueryKitSort(Sort).ToList().Count;
+
     [Benchmark]
     public object SortToExpressions() => SortParser.ParseSort<Person>("Name desc, Age");
 }

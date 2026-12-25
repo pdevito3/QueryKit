@@ -16,12 +16,16 @@ internal static partial class CpuTime
     {
         var sort = new SortBenchmarks();
         Print(side, "SortToExpressions", "sort", sort.SortToExpressions);
+        Print(side, "Sort10", "sort", () => sort.Sort10());
+        Print(side, "Sort1000", "sort", () => sort.Sort1000());
+        Print(side, "Sort20000", "sort", () => sort.Sort20000());
         foreach (var filter in FilterBenchmarks.Filters)
         {
             var filters = new FilterBenchmarks { Filter = filter };
             Print(side, "StringToExpression", filter.Name, filters.StringToExpression);
             Print(side, "FirstRow", filter.Name, () => filters.FirstRow());
             Print(side, "Rows1000", filter.Name, () => filters.Rows1000());
+            Print(side, "Rows20000", filter.Name, () => filters.Rows20000());
             Print(side, "Rows100000", filter.Name, () => filters.Rows100000());
         }
     }
