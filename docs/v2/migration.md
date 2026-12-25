@@ -317,6 +317,39 @@ An error about a property that has `PreventFilter` shows the path as the client 
 
 If you compare `PropertyName` with a name in your code, ignore the case.
 
+### Send a complete `Guid` for a collection of `Guid` values (break 42)
+
+QueryKit 1.18.0 compared a `Guid` in a collection as text. QueryKit 2.0 compares it as a `Guid`, as it does for any other property. The rule applies to `==`, `!=`, `^^`, and the other operators that do not read text. In these examples, `Parts` is a list of a class with a `Guid` named `Id`:
+
+| Filter | 1.18.0 | 2.0 |
+| --- | --- | --- |
+| `Parts.Id == "6D623E92-D2CF-4496-A2DF-F49FA77328EE"` | Finds nothing, because of the uppercase letters | Finds the part |
+| `Parts.Id == "6d623e92"` | Finds nothing | Throws a `ParsingException` |
+| `Parts.Id == null` | Finds nothing | Throws a `ParsingException`, unless `Id` is a `Guid?` |
+| `Parts.Id == Sku`, where `Sku` is a text | Compares two texts | Throws a `ParsingException` |
+
+To find a part of a `Guid`, use a text operator: `Parts.Id @= "6d623e92"`. The text operators now also work on a list of `Guid` values, such as `List<Guid>`.
+
+For a database, the SQL no longer changes the column to text. Update each test that compares the SQL text.
+
+### Do not quote a property name beside arithmetic (break 41)
+
+`(Price + 1) > "Stock"` throws a `ParsingException`, because quotes mean a text. QueryKit 1.18.0 compared with the property `Stock`.
+
+Remove the quotes: `(Price + 1) > Stock`. A number in quotes still works: `(Price + 1) > "5"`.
+
+### Write only `asc` or `desc` after a sort with `-` (break 46)
+
+`-Price cheap` throws a `QueryKitParsingException`. QueryKit 1.18.0 ignored the word after the name. A space after the `-` throws the same exception: `- Price`.
+
+Write `-Price`. `-Price desc` and `-Price asc` still work, and both sort in descending order.
+
+### Check your operator aliases (break 45)
+
+An operator alias ignores case in the same way in each culture. In QueryKit 1.18.0, the current culture decided. In a Turkish culture, `IS` did not match the alias `is`. It matches now.
+
+If you gave two operators the same alias, the operator with the lower `Value` wins. Give each operator its own alias.
+
 ## Changes to the API
 
 ### Replace the members that came from SmartEnum and Sprache (break 3)
@@ -407,6 +440,32 @@ You do not need to do anything. A filter with `~~` or `!~` still works when you 
 ### The SQL of a derived bool property has no cast (break 30)
 
 The SQL of a derived `bool` property no longer has `CAST(... AS boolean)`. The rows are the same. Update each test that compares the SQL text.
+
+### Words that start with n work (break 37)
+
+Only the word `null` means null. QueryKit 1.18.0 read each word that starts with a small `n` as null, and then failed. So `Title == nickname` works when `nickname` is a property. You do not need to do anything.
+
+### Spaces in a list and before a property list work (breaks 38 and 39)
+
+`Stock ^^ [ 9, 25 ]` and `( (Title, Sku) == "salt" )` work. QueryKit 1.18.0 threw a `ParsingException` for them. You do not need to do anything.
+
+### Double parentheses around arithmetic work (break 40)
+
+`((Price + Stock)) > 5` works. QueryKit 1.18.0 threw a `ParsingException`. You do not need to do anything.
+
+### A `Guid?` accepts null with each comparison (break 43)
+
+`ParentId > null` finds nothing, and `ParentId ==* null` finds the rows with no parent. QueryKit 1.18.0 threw for a `Guid?`, and gave this result for the other nullable types. You do not need to do anything.
+
+### A null text in a collection does not stop a filter (break 44)
+
+A null text in a collection follows the rule of a null text property. It does not contain a text, so `Tags @= "salt"` skips it, and `Tags !@= "salt"` finds a row whose only tag is null. For rows in memory, QueryKit 1.18.0 threw a `NullReferenceException`. A database gives the same rows as before, and its SQL can have one more `IS NOT NULL`.
+
+If you catch the `NullReferenceException`, or remove the null texts before the filter, you can delete that code.
+
+### Paths through three collections work in EF Core (break 47)
+
+A path through three collections works in a database query. EF Core threw an `ArgumentException` for it with QueryKit 1.18.0. You do not need to do anything.
 
 ## Costs to know about
 

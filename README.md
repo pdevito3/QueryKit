@@ -248,7 +248,7 @@ Property list grouping is particularly useful for:
 
   * A collection that is not nullable, such as `List<string> Tags`, cannot be compared with `null`. `Tags == null` throws a `QueryKitParsingException`. Use `Tags #== 0` to find an empty collection.
 
-  * `==*`, `!=*`, `^$*`, and `!^$*` do not accept `null`, because a null value has no case. `Title ==* null` throws a `QueryKitParsingException`. Use the operator without `*` to compare with null.
+  * `==*` and `!=*` on a text, and `^$*` and `!^$*` on a collection, do not accept `null`, because a null value has no case. `Title ==* null` throws a `QueryKitParsingException`. Use the operator without `*` to compare with null.
 
   * Double quotes can be escaped by using a similar syntax to raw-string literals introduced in C#11:
 
@@ -1041,7 +1041,7 @@ Sorting is a more simplistic flow. It's just an input with a comma delimited lis
 ### Rules
 
 * use `asc` or `desc` to designate if you want it to be ascending or descending. If neither is used, QueryKit will assume `asc`
-* You can use Sieve syntax as well by prefixing a property with `-` to designate it as `desc`
+* You can use Sieve syntax as well by prefixing a property with `-` to designate it as `desc`. The `-` decides the order, so `-Age asc` is also descending
 * Spaces after commas are optional
 
 So all of these are valid:
