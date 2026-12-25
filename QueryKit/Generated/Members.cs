@@ -33,7 +33,7 @@ public sealed class NullableMember<TOwner, V, TKind, TGet>(string name, Func<Exp
     public override TypeShape Shape { get; } = new NullableShape<V, TKind>();
 
     internal override Step? Test(in BoundClause clause)
-        => ValueTests.Step<V, TKind, NullableStepMaker<V, TGet>>(new(new NullTest(clause, clause.AsText)), clause);
+        => ValueTests.Step<V, TKind, NullableStepMaker<V, TGet>>(new(new NullTest(clause)), clause);
 
     internal override Step Through(Step next) => new NullablePathStep<V, TGet>((InnerStep<V?>)next);
 

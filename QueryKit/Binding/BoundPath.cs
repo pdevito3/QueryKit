@@ -25,9 +25,7 @@ internal readonly struct BoundPath
         Type = OperandType.Of(last.Shape);
         if (ReadsItems)
         {
-            // v1 turns the Guid of an item into a text for every operator, but only right after the first collection
-            ReadsItemsAsText = firstCollection == Parents.Length - 1 && Type is { IsCollection: false, Shape: var shape } && shape.NotNull.Type == typeof(Guid);
-            Type = new OperandType(ReadsItemsAsText ? QueryKitMetadata.Of<string>() : Type.Shape, true);
+            Type = Type with { IsCollection = true };
         }
     }
 
@@ -51,9 +49,6 @@ internal readonly struct BoundPath
 
     /// <summary>True when the path goes through a collection, so it gives a value for each item.</summary>
     public bool ReadsItems { get; }
-
-    /// <summary>True when the values are the texts of Guids.</summary>
-    public bool ReadsItemsAsText { get; }
 
     /// <summary>The path without its last member. The path must have more than one.</summary>
     public BoundPath Parent

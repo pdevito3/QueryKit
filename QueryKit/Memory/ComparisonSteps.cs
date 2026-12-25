@@ -75,7 +75,7 @@ internal readonly ref struct ComparisonSteps(ComparisonOperator op, ref readonly
 
         if (IsText(op, a, b))
         {
-            return new TextPairStep((Operand<object>)a, (Operand<object>)b, op, mode, isOnItem: false);
+            return new TextPairStep((Operand<object>)a, (Operand<object>)b, op, mode);
         }
 
         // Only a bool can compare after the conversion back
@@ -111,7 +111,7 @@ internal readonly ref struct ComparisonSteps(ComparisonOperator op, ref readonly
 
         if (IsText(positive, item, right))
         {
-            return new ItemPairsStep(items, new TextPairStep((Operand<object>)item, (Operand<object>)right, positive, CaseInsensitiveMode.Lower, isOnItem: true), all);
+            return new ItemPairsStep(items, new TextPairStep((Operand<object>)item, (Operand<object>)right, positive, CaseInsensitiveMode.Lower), all);
         }
 
         // An item keeps its type, so C# compares a V? only with a V?
@@ -146,12 +146,7 @@ internal readonly ref struct ComparisonSteps(ComparisonOperator op, ref readonly
     }
 
     private bool HasTypeOfLeft(in BoundValue value)
-    {
-        var (type, valueType) = (_left.Type.Shape, value.Shape.Type);
-        return value.Kind == BoundValueKind.List ? op.TakesList && valueType == type.Type
-            : valueType == type.Type
-                || type.NotNull.Type == typeof(Guid) && (valueType == typeof(Guid) ? !_left.Type.IsCollection : value.Value is null && Positive().IsEquality);
-    }
+        => value.Shape.Type == _left.Type.Shape.Type && (value.Kind != BoundValueKind.List || op.TakesList);
 
     private InvalidOperationException NotDefined(in BoundValue value)
         => op.IsStringComparisonOperator()

@@ -51,18 +51,12 @@ internal static class TextMatch
     public static string WithCase(string text, CaseInsensitiveMode mode) => mode == CaseInsensitiveMode.Upper ? text.ToUpper() : text.ToLower();
 }
 
-/// <summary>A test that also reads a text that is not a string, such as the text of a Guid.</summary>
-internal interface ITextTest : ITest<string?>
-{
-    bool Is(ReadOnlySpan<char> text);
-}
-
 /// <summary>Any clause on a text with one value.</summary>
-internal readonly struct TextTest(in BoundClause clause) : ITextTest
+internal readonly struct TextTest(in BoundClause clause) : ITest<string?>
 {
     private readonly ComparisonOperator _op = clause.Operator;
     private readonly CaseInsensitiveMode _mode = clause.CaseMode;
-    private readonly NullTest _ofNull = new(clause, isText: true);
+    private readonly NullTest _ofNull = new(clause);
     private readonly string _other = (string)clause.Value!;
 
     // v1 changed the case of the value for each row, so the culture of the thread that reads the rows counts
@@ -84,7 +78,7 @@ internal readonly struct TextTest(in BoundClause clause) : ITextTest
 }
 
 /// <summary>An in operator on a text.</summary>
-internal readonly struct TextListTest : ITextTest
+internal readonly struct TextListTest : ITest<string?>
 {
     private const int MinimumForSet = 8;
 
@@ -151,7 +145,8 @@ internal readonly struct TextListTest : ITextTest
 }
 
 /// <summary>Reads the text of a Guid with no new string.</summary>
-internal readonly struct GuidTextTest<V, TTest>(TTest test) : ITest<V> where V : struct where TTest : struct, ITextTest
+/// <typeparam name="V">Guid, which the caller cannot prove.</typeparam>
+internal readonly struct GuidTextTest<V>(TextTest test) : ITest<V> where V : struct
 {
     private const int Length = 36;
 
@@ -177,14 +172,6 @@ internal static class TextTests
             _ => op.NeedsText(isText: true) ? maker.Make(new TextTest(clause)) : null
         };
     }
-
-    /// <summary>Returns null when text does not have the operator.</summary>
-    /// <typeparam name="V">Guid, which the caller cannot prove.</typeparam>
-    /// <typeparam name="TMaker">The step that reads the Guid.</typeparam>
-    public static Step? OfGuid<V, TMaker>(TMaker maker, in BoundClause clause) where V : struct where TMaker : struct, IStepMaker<V>
-        => clause.Operator.TakesList ? maker.Make(new GuidTextTest<V, TextListTest>(new TextListTest(clause)))
-            : clause.Operator.IsEquality || clause.Operator.NeedsText(isText: true) ? maker.Make(new GuidTextTest<V, TextTest>(new TextTest(clause)))
-            : null;
 
     // The two operators that a filter uses most have no switch
     private readonly struct Equal(string? other) : ITest<string?> { public bool Is(string? value) => value == other; }

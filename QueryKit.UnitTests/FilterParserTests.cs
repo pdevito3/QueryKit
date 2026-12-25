@@ -595,7 +595,7 @@ public class FilterParserTests
         var input = """Ingredients.Name ==* "flour" """;
         var filterExpression = FilterParser.ParseFilter<Recipe>(input);
         filterExpression.ToDisplayString().Should()
-            .Be(""""x => x.Ingredients.Select(y => y.Name).Any(z => (z.ToLower() == "flour".ToLower()))"""");
+            .Be(""""x => x.Ingredients.Select(y => y.Name).Any(z => ((z != null) AndAlso (z.ToLower() == "flour".ToLower())))"""");
     }
 
     [Fact]
@@ -613,7 +613,7 @@ public class FilterParserTests
         var input = """Ingredients.Name !=* "flour" """;
         var filterExpression = FilterParser.ParseFilter<Recipe>(input);
         filterExpression.ToDisplayString().Should()
-            .Be(""""x => x.Ingredients.Select(y => y.Name).Any(z => Not((z.ToLower() == "flour".ToLower())))"""");
+            .Be(""""x => x.Ingredients.Select(y => y.Name).Any(z => Not(((z != null) AndAlso (z.ToLower() == "flour".ToLower()))))"""");
     }
 
     [Fact]
@@ -667,7 +667,7 @@ public class FilterParserTests
         var input = """"Ingredients.Name @=* "waffle" """";
         var filterExpression = FilterParser.ParseFilter<Recipe>(input);
         filterExpression.ToDisplayString().Should()
-            .Be(""""x => x.Ingredients.Select(y => y.Name).Any(z => z.ToLower().Contains("waffle".ToLower()))"""");
+            .Be(""""x => x.Ingredients.Select(y => y.Name).Any(z => ((z != null) AndAlso z.ToLower().Contains("waffle".ToLower())))"""");
     }
 
     [Fact]
@@ -676,7 +676,7 @@ public class FilterParserTests
         var input = """"Ingredients.Name @= "waffle" """";
         var filterExpression = FilterParser.ParseFilter<Recipe>(input);
         filterExpression.ToDisplayString().Should()
-            .Be(""""x => x.Ingredients.Select(y => y.Name).Any(z => z.Contains("waffle"))"""");
+            .Be(""""x => x.Ingredients.Select(y => y.Name).Any(z => ((z != null) AndAlso z.Contains("waffle")))"""");
     }
 
     [Fact]
@@ -685,7 +685,7 @@ public class FilterParserTests
         var input = """"Ingredients.Name _= "waffle" """";
         var filterExpression = FilterParser.ParseFilter<Recipe>(input);
         filterExpression.ToDisplayString().Should()
-            .Be(""""x => x.Ingredients.Select(y => y.Name).Any(z => z.StartsWith("waffle"))"""");
+            .Be(""""x => x.Ingredients.Select(y => y.Name).Any(z => ((z != null) AndAlso z.StartsWith("waffle")))"""");
     }
 
     [Fact]
@@ -694,7 +694,7 @@ public class FilterParserTests
         var input = """"Ingredients.Name _-= "waffle" """";
         var filterExpression = FilterParser.ParseFilter<Recipe>(input);
         filterExpression.ToDisplayString().Should()
-            .Be(""""x => x.Ingredients.Select(y => y.Name).Any(z => z.EndsWith("waffle"))"""");
+            .Be(""""x => x.Ingredients.Select(y => y.Name).Any(z => ((z != null) AndAlso z.EndsWith("waffle")))"""");
     }
 
     [Fact]
@@ -703,7 +703,7 @@ public class FilterParserTests
         var input = """"Ingredients.Name !@= "waffle" """";
         var filterExpression = FilterParser.ParseFilter<Recipe>(input);
         filterExpression.ToDisplayString().Should()
-            .Be(""""x => Not(x.Ingredients.Select(y => y.Name).Any(z => z.Contains("waffle")))"""");
+            .Be(""""x => Not(x.Ingredients.Select(y => y.Name).Any(z => ((z != null) AndAlso z.Contains("waffle"))))"""");
     }
 
     [Fact]
@@ -712,7 +712,7 @@ public class FilterParserTests
         var input = """"Ingredients.Name !_= "waffle" """";
         var filterExpression = FilterParser.ParseFilter<Recipe>(input);
         filterExpression.ToDisplayString().Should()
-            .Be(""""x => Not(x.Ingredients.Select(y => y.Name).Any(z => z.StartsWith("waffle")))"""");
+            .Be(""""x => Not(x.Ingredients.Select(y => y.Name).Any(z => ((z != null) AndAlso z.StartsWith("waffle"))))"""");
     }
 
     [Fact]
@@ -721,7 +721,7 @@ public class FilterParserTests
         var input = """"Ingredients.Name !_-= "waffle" """";
         var filterExpression = FilterParser.ParseFilter<Recipe>(input);
         filterExpression.ToDisplayString().Should()
-            .Be(""""x => Not(x.Ingredients.Select(y => y.Name).Any(z => z.EndsWith("waffle")))"""");
+            .Be(""""x => Not(x.Ingredients.Select(y => y.Name).Any(z => ((z != null) AndAlso z.EndsWith("waffle"))))"""");
     }
 
     [Fact]
@@ -802,7 +802,7 @@ public class FilterParserTests
         var input = """Tags ^$* "winner" """;
         var filterExpression = FilterParser.ParseFilter<Recipe>(input);
         filterExpression.ToDisplayString().Should()
-            .Be(""""x => x.Tags.Any(z => (z.ToLower() == "winner".ToLower()))"""");
+            .Be(""""x => x.Tags.Any(z => ((z != null) AndAlso (z.ToLower() == "winner".ToLower())))"""");
     }
 
     [Fact]
@@ -811,7 +811,7 @@ public class FilterParserTests
         var input = """Tags !^$* "winner" """;
         var filterExpression = FilterParser.ParseFilter<Recipe>(input);
         filterExpression.ToDisplayString().Should()
-            .Be(""""x => Not(x.Tags.Any(z => (z.ToLower() == "winner".ToLower())))"""");
+            .Be(""""x => Not(x.Tags.Any(z => ((z != null) AndAlso (z.ToLower() == "winner".ToLower()))))"""");
     }
 
     [Fact]

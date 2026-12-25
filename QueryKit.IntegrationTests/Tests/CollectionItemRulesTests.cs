@@ -1,0 +1,142 @@
+namespace QueryKit.IntegrationTests.Tests;
+
+using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+// Postgres and rows in memory must agree on a null item, and on a Guid in a collection
+public class CollectionItemRulesTests : TestBase
+{
+    private static readonly Guid One = new("aaaaaaaa-0000-0000-0000-000000000001");
+    private static readonly Guid Two = new("bbbbbbbb-0000-0000-0000-000000000002");
+
+    private static readonly Shelf[] Rows =
+    [
+        new() { Id = 1, Other = "x", Key = One, Tags = ["x", null], Keys = [One, null], Books = [new() { Id = One, Title = null }, new() { Id = new("aaaaaaaa-0000-0000-0000-000000000003"), Title = "x", Key = Two, Pages = [new() { Id = Two }] }] },
+        new() { Id = 2, Other = "Y", Tags = ["Y"], Keys = [Two], Books = [new() { Id = Two, Title = "Y" }] },
+        new() { Id = 3, Other = "x", Tags = [null], Keys = [null], Books = [new() { Id = new("cccccccc-0000-0000-0000-000000000004"), Title = null }] },
+        new() { Id = 4, Other = "x" },
+    ];
+
+    [Theory]
+    [InlineData("""@= "Y" """, 2)]
+    [InlineData("""_= "Y" """, 2)]
+    [InlineData("""_-= "Y" """, 2)]
+    [InlineData("""@=* "y" """, 2)]
+    [InlineData("""==* "y" """, 2)]
+    [InlineData("""^$* "y" """, 2)]
+    [InlineData("""%@= "x" """, 4)]
+    [InlineData("""%==* "X" """, 4)]
+    [InlineData("""%@=* "y" """, 2, 4)]
+    [InlineData("""!@= "Y" """, 1, 3, 4)]
+    [InlineData("""!_= "Y" """, 1, 3, 4)]
+    [InlineData("""!_-=* "y" """, 1, 3, 4)]
+    [InlineData("""!@= "x" """, 2, 3, 4)]
+    [InlineData("""!^$* "X" """, 2, 3, 4)]
+    [InlineData("""!=* "x" """, 1, 2, 3)]
+    [InlineData("""%!=* "x" """, 2, 3, 4)]
+    [InlineData("""%!@= "x" """, 1, 2, 3)]
+    [InlineData("@= Other", 1, 2)]
+    [InlineData("!@= Other", 3, 4)]
+    public async Task a_null_text_contains_nothing_and_matches_a_negative_operator(string clause, params int[] expected)
+    {
+        await using var shelves = await ShelfContext.Create();
+
+        (await shelves.Matches($"Tags {clause}")).Should().Equal(expected);
+        (await shelves.Matches($"Books.Title {clause}")).Should().Equal(expected);
+    }
+
+    [Theory]
+    [InlineData("""Books.Id == "AAAAAAAA-0000-0000-0000-000000000001" """, 1)]
+    [InlineData("""Books.Id != "BBBBBBBB-0000-0000-0000-000000000002" """, 1, 3)]
+    [InlineData("""Books.Id %!= "BBBBBBBB-0000-0000-0000-000000000002" """, 1, 3, 4)]
+    [InlineData("""Books.Id ^^ ["BBBBBBBB-0000-0000-0000-000000000002"] """, 2)]
+    [InlineData("""Books.Id !^^ ["BBBBBBBB-0000-0000-0000-000000000002"] """, 1, 3, 4)]
+    [InlineData("""Books.Pages.Id == "BBBBBBBB-0000-0000-0000-000000000002" """, 1)]
+    [InlineData("""Books.Key == "BBBBBBBB-0000-0000-0000-000000000002" """, 1)]
+    [InlineData("Books.Key == null", 1, 2, 3)]
+    [InlineData("Books.Key != null", 1)]
+    [InlineData("Books.Key == Key", 2, 3)]
+    [InlineData("Key == null", 2, 3, 4)]
+    [InlineData("Key > null")]
+    [InlineData("""Keys == "BBBBBBBB-0000-0000-0000-000000000002" """, 2)]
+    [InlineData("Keys ^$ null", 1, 3)]
+    [InlineData("""Books.Id @= "bbbb" """, 2)]
+    [InlineData("""Books.Pages.Id _= "bbbb" """, 1)]
+    [InlineData("""Books.Key !_-= "0002" """, 2, 3, 4)]
+    [InlineData("""Keys _= "aaaa" """, 1)]
+    public async Task a_guid_in_a_collection_compares_as_a_guid(string filter, params int[] expected)
+    {
+        await using var shelves = await ShelfContext.Create();
+
+        (await shelves.Matches(filter)).Should().Equal(expected);
+    }
+
+    [Fact]
+    public async Task only_a_text_operator_reads_the_text_of_a_guid_in_sql()
+    {
+        await using var shelves = await ShelfContext.Create();
+
+        shelves.Shelves.ApplyQueryKitFilter("""Books.Id == "AAAAAAAA-0000-0000-0000-000000000001" """).ToQueryString().Should().NotContain("::text");
+        shelves.Shelves.ApplyQueryKitFilter("""Books.Id @= "aaaa" """).ToQueryString().Should().Contain("::text");
+    }
+
+    private sealed class ShelfContext(DbContextOptions options) : DbContext(options)
+    {
+        private static readonly SemaphoreSlim Lock = new(1);
+
+        public DbSet<Shelf> Shelves => Set<Shelf>();
+
+        public static async Task<ShelfContext> Create()
+        {
+            var shared = new TestingServiceScope().DbContext().Database.GetConnectionString();
+            var own = new NpgsqlConnectionStringBuilder(shared) { Database = "collection_item_rules" }.ConnectionString;
+            var context = new ShelfContext(new DbContextOptionsBuilder().UseNpgsql(own).Options);
+            await Lock.WaitAsync();
+            try
+            {
+                if (await context.Database.EnsureCreatedAsync())
+                {
+                    context.AddRange(Rows.AsEnumerable());
+                    await context.SaveChangesAsync();
+                }
+            }
+            finally
+            {
+                Lock.Release();
+            }
+
+            return context;
+        }
+
+        public async Task<int[]> Matches(string filter)
+        {
+            var ids = await Shelves.ApplyQueryKitFilter(filter).OrderBy(x => x.Id).Select(x => x.Id).ToArrayAsync();
+            Rows.ApplyQueryKitFilter(filter).Select(x => x.Id).Should().Equal(ids);
+            return ids;
+        }
+    }
+
+    public class Shelf
+    {
+        public int Id { get; set; }
+        public string? Other { get; set; }
+        public Guid? Key { get; set; }
+        public List<string?> Tags { get; set; } = [];
+        public List<Guid?> Keys { get; set; } = [];
+        public List<Book> Books { get; set; } = [];
+    }
+
+    public class Book
+    {
+        public Guid Id { get; set; }
+        public Guid? Key { get; set; }
+        public string? Title { get; set; }
+        public List<Page> Pages { get; set; } = [];
+    }
+
+    public class Page
+    {
+        public Guid Id { get; set; }
+    }
+}

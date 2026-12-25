@@ -118,7 +118,7 @@ internal readonly ref struct FilterBinder<TClause, TBuilder> where TBuilder : st
         }
 
         ref readonly var path = ref property.Path;
-        if (value.Kind == NodeKind.Bare && !IsGuid(path.Type) && IsPropertyName(value))
+        if (value.Kind == NodeKind.Bare && (path.Type.IsCollection || !IsGuid(path.Type)) && IsPropertyName(value))
         {
             var right = _paths.ResolveOnRight(value.Text.In(_filter));
             if (!right.CanFilter)
@@ -154,6 +154,7 @@ internal readonly ref struct FilterBinder<TClause, TBuilder> where TBuilder : st
         => _builder.Compare(new BoundComparison(in left.Path, in right)
         {
             Operator = op,
+            LeftAsText = op.IsStringComparisonOperator() && IsGuid(left.Path.Type),
             RightAsText = op.IsStringComparisonOperator() && IsGuid(right.Type),
             CaseMode = CaseMode(op, left.Path.ReadsItems ? null : left.MemberPath),
             DbContextType = _config?.DbContextType
@@ -267,5 +268,5 @@ internal readonly ref struct FilterBinder<TClause, TBuilder> where TBuilder : st
     private CaseInsensitiveMode CaseMode(ComparisonOperator op, string? memberPath)
         => op.CaseInsensitive ? _paths.CaseMode(memberPath) : CaseInsensitiveMode.Lower;
 
-    private static bool IsGuid(OperandType type) => !type.IsCollection && type.Shape.NotNull.Type == typeof(Guid);
+    private static bool IsGuid(OperandType type) => type.Shape.NotNull.Type == typeof(Guid);
 }

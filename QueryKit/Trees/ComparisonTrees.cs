@@ -98,13 +98,18 @@ internal static class ComparisonTrees
             value = TextTrees.WithCase(value, CaseInsensitiveMode.Lower);
         }
 
+        var isNotEqual = op.Value == OperatorValue.NotEqual;
         var test = op.IsStringComparisonOperator() ? TextTrees.Match(op, left, value)
-            : op.Value == OperatorValue.NotEqual ? Expression.Not(BinaryTrees.Join(ExpressionType.Equal, left, value))
-            : BinaryTrees.Join(op.Kind, left, value);
-        var matches = AnyOrAll(op, items, shape, test, item);
+            : BinaryTrees.Join(isNotEqual ? ExpressionType.Equal : op.Kind, left, value);
+        if (op.NeedsText(left != item))
+        {
+            test = Expression.AndAlso(BinaryTrees.Join(ExpressionType.NotEqual, item, TextTrees.Null), test);
+        }
+
+        var matches = AnyOrAll(op, items, shape, isNotEqual ? Expression.Not(test) : test, item);
 
         // EF Core with Npgsql cannot translate Any(z => z != value) on a primitive collection, so != negates inside
-        return op.IsNegative && op.Value != OperatorValue.NotEqual ? Expression.Not(matches) : matches;
+        return op.IsNegative && !isNotEqual ? Expression.Not(matches) : matches;
     }
 
     private static Expression In(ComparisonOperator op, Expression left, OperandType type, Expression list, CaseInsensitiveMode mode)

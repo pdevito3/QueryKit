@@ -22,8 +22,7 @@ internal static class PathTrees
             readsItems |= parent.Shape.Item is not null;
         }
 
-        value = Next(path.Last);
-        return path.ReadsItemsAsText ? TextTrees.OfGuids(value, path.Last.Shape.Type) : value;
+        return Next(path.Last);
 
         Expression Next(Generated.MemberShape member)
         {

@@ -58,13 +58,9 @@ internal readonly ref struct ValueBinder(ReadOnlySpan<char> filter, ref readonly
         }
 
         // A quoted "null" is a text for a string. No other type has a text null.
-        if (text is not Null || !AllowsNull(shape) || !IsKnown(one) || node.Kind == NodeKind.Text && one == typeof(string))
-        {
-            return Read(node, op, shape, name);
-        }
-
-        // v1 compares a Guid? with a text null, so only == and != accept it
-        return new BoundValue(BoundValueKind.Value, one == typeof(Guid) ? QueryKitMetadata.Of<string>() : shape, null);
+        return text is not Null || !AllowsNull(shape) || !IsKnown(one) || node.Kind == NodeKind.Text && one == typeof(string)
+            ? Read(node, op, shape, name)
+            : new BoundValue(BoundValueKind.Value, shape, null);
     }
 
     // For an operator that compares the text of a Guid
@@ -170,9 +166,7 @@ internal readonly ref struct ValueBinder(ReadOnlySpan<char> filter, ref readonly
         }
 
         ThrowIfWord(node, one.Type);
-
-        // v1 compares a Guid? with a Guid, and converts the Guid in the tree
-        return new BoundValue(BoundValueKind.Value, one.Type == typeof(Guid) ? one : shape, Convert(one, text, false, name));
+        return new BoundValue(BoundValueKind.Value, shape, Convert(one, text, false, name));
     }
 
     private BoundValue BindConversion(in SyntaxNode node, ComparisonOperator op, TypeShape shape, TextSpan name)
