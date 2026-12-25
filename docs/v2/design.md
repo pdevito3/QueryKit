@@ -356,7 +356,7 @@ The analyzer runs the same discovery as the generator, at the end of the compila
 | QK001 | Error | A QueryKit call names a type that is, or is nested in, a `private`, `protected`, or `file` type. Generated code cannot name it. For a type in an assembly that has only an extern alias, the message says to add the alias `global` |
 | QK002 | Warning | `HasConversion<string>` is used for a type with no public `T(string)` constructor and no built-in reader. Comparing it with a value throws. Comparing it with `null` works, so this is not an error |
 | QK003 | Warning | A generic type nests more than five levels deeper than its root. Deeper paths throw at run time |
-| QK004 | Info | A member is skipped: a pointer, a ref struct, a private getter, or a type that generated code cannot name |
+| QK004 | Info | A member is skipped: a pointer, a ref struct, a private getter, or a type that generated code cannot name. A collection is also skipped when its item type is such a type |
 | QK005 | Warning | A type with a public static `SoundsLike(string)` is private or generic, so generated code cannot name it. For a generic type, the fix is `QueryKitType` with the closed type |
 | QK006 | Error | The project's C# language version is below 11, which static abstract members need |
 | QK007 | Error | A QueryKit call names a type that has no shape, because the call is in the output of another generator. The message gives the line to add: `[assembly: QueryKit.QueryKitType(typeof(global::Shop.Order))]` |

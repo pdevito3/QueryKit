@@ -96,6 +96,30 @@ public class DiagnosticTests
     }
 
     [Fact]
+    public void QK004_a_collection_whose_item_type_generated_code_cannot_name()
+    {
+        var app = TestApp.Of("""
+            public class Order { public int Id { get; set; } = 1; public History Log { get; set; } = new(); public Inner Inner { get; set; } }
+            public struct Inner { public int Id => 2; public History Log => new(); }
+            public class History : IEnumerable<History.Entry>
+            {
+                public int Id => 3;
+                private class Entry;
+                IEnumerator<Entry> IEnumerable<Entry>.GetEnumerator() => throw new NotImplementedException();
+                System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => throw new NotImplementedException();
+            }
+            """, """
+            Console.WriteLine(new[] { new Order() }.ApplyQueryKitFilter("Id == 1 && Inner.Id == 2").Count());
+            Console.WriteLine(new[] { new History() }.ApplyQueryKitFilter("Id == 3").Count());
+            Console.WriteLine(new[] { new { Log = new History(), Id = 4 } }.ApplyQueryKitFilter("Id == 4").Count());
+            """).Build();
+
+        app.Places.Should().Equal("QK004 App.cs(1): Log", "QK004 App.cs(16): Log", "QK004 App.cs(2): Log");
+        app.Reports[0].GetMessage(null).Should().Be("QueryKit does not serve 'Order.Log', because its item type is private");
+        app.Run().Should().Equal("1", "1", "1");
+    }
+
+    [Fact]
     public void QK005_a_SoundsLike_method_that_generated_code_cannot_call()
     {
         var app = TestApp.Of("""
