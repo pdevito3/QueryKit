@@ -1,5 +1,6 @@
 [assembly: QueryKit.QueryKitType(typeof(QueryKit.AotTests.Row))]
 [assembly: QueryKit.QueryKitType(typeof(QueryKit.AotTests.Everything<QueryKit.AotTests.Money>))]
+[assembly: QueryKit.QueryKitType(typeof(QueryKit.AotTests.Sides))]
 
 namespace QueryKit.AotTests;
 
@@ -19,6 +20,22 @@ public readonly record struct Money(decimal Amount)
     public static bool operator >(Money a, Money b) => a.Amount > b.Amount;
 
     public static bool operator <(Money a, Money b) => a.Amount < b.Amount;
+
+    public static Money operator *(Money a, decimal b) => new(a.Amount * b);
+
+    public static bool operator >=(Money a, decimal b) => a.Amount >= b;
+
+    public static bool operator <=(Money a, decimal b) => a.Amount <= b;
+}
+
+/// <summary>A class with operators, which C# also calls for a null.</summary>
+public record Load(int Kilos)
+{
+    public static Load operator +(Load a, Load b) => new(a.Kilos + b.Kilos);
+
+    public static bool operator >(Load? a, Load? b) => a?.Kilos > b?.Kilos;
+
+    public static bool operator <(Load? a, Load? b) => a?.Kilos < b?.Kilos;
 }
 
 public class Email(string value)
@@ -57,11 +74,23 @@ public class Row
     public (int Low, Money High) Pair { get; set; } = (1, new Money(2));
 }
 
+/// <summary>Two values of every type, so that a filter can compare a null on one side with an error on the other side.</summary>
+public class Sides
+{
+    public Everything<Money>? A { get; set; }
+
+    public Everything<Money>? B { get; set; }
+
+    public List<Everything<Money>?> Items => [A];
+}
+
 /// <summary>A member of each value type, and of each nullable value type.</summary>
 public class Everything<V> where V : struct
 {
     public V Own { get; set; }
     public V? MaybeOwn { get; set; } = default(V);
+    public Load Load { get; set; } = new(5);
+    public Load? MaybeLoad { get; set; }
     public string Text { get; set; } = "t";
     public string? MaybeText { get; set; }
     public bool Bool { get; set; }

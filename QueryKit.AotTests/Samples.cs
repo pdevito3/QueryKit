@@ -27,6 +27,17 @@ internal static class Samples
         Guid = new Guid(1, 0, 0, new byte[8]), MaybeGuid = new Guid(1, 0, 0, new byte[8])
     };
 
+    /// <summary>Values that a conversion, an operator, or a division refuses.</summary>
+    public static Everything<Money> Extremes() => new()
+    {
+        Own = new Money(decimal.MaxValue), MaybeOwn = new Money(decimal.MaxValue), SByte = sbyte.MinValue, MaybeSByte = sbyte.MinValue, Byte = 0, MaybeByte = 0,
+        Short = short.MinValue, MaybeShort = short.MinValue, UShort = 0, MaybeUShort = 0, Int = 0, MaybeInt = 0, UInt = 0, MaybeUInt = 0,
+        Long = long.MaxValue, MaybeLong = long.MaxValue, ULong = 0, MaybeULong = 0, Int128 = Int128.MinValue, MaybeInt128 = Int128.MinValue, UInt128 = 0, MaybeUInt128 = 0,
+        Half = Half.NaN, MaybeHalf = Half.NaN, Float = float.PositiveInfinity, MaybeFloat = float.PositiveInfinity, Double = double.NaN, MaybeDouble = 1e300,
+        Decimal = decimal.MaxValue, MaybeDecimal = 0, Big = 0, MaybeBig = 0, DateTime = DateTime.MaxValue, MaybeDateTime = DateTime.MinValue,
+        DateTimeOffset = DateTimeOffset.MaxValue, MaybeDateTimeOffset = DateTimeOffset.MinValue, TimeSpan = TimeSpan.MaxValue, MaybeTimeSpan = TimeSpan.Zero
+    };
+
     public static Everything<Money> Nulls() => new()
     {
         MaybeOwn = null, MaybeText = null, MaybeBool = null, MaybeChar = null, MaybeSize = null, MaybeSByte = null, MaybeByte = null,

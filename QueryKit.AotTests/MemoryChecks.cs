@@ -18,6 +18,14 @@ internal static class MemoryChecks
 
     private static readonly Everything<Money>[] Values = [new(), Samples.Others(), Samples.Nulls()];
 
+    // Each kind of left side with each kind of right side. The path to a null side throws.
+    private static readonly Sides[] Pairs =
+    [
+        .. from a in Values.Append(Samples.Extremes()).Append(null)
+           from b in (Everything<Money>?[])[new(), Samples.Nulls(), Samples.Extremes(), null]
+           select new Sides { A = a, B = b }
+    ];
+
     private static readonly QueryKitConfiguration Config = new(settings =>
     {
         settings.Property<Row>(x => x.Email).HasConversion<string>();
@@ -62,6 +70,26 @@ internal static class MemoryChecks
 
             Sort(Values, left);
             Sort(Values, left + " desc, Int");
+        }
+
+        // The interpreter of a native app does not read the two sides as compiled code does, so only the JIT compares with the tree
+        foreach (var left in members)
+        {
+            foreach (var right in members)
+            {
+                foreach (var op in Comparisons)
+                {
+                    Filter(Pairs, $"A.{left} {op} B.{right}", hasTree: false);
+                    Filter(Pairs, $"Items.{left} {op} B.{right}", hasTree: false);
+                }
+
+                foreach (var op in Arithmetic)
+                {
+                    Filter(Pairs, $"(A.{left} {op} B.{right}) > B.{left}", hasTree: false);
+                    Filter(Pairs, $"(A.{left} {op} B.{right}) > (B.{left} {op} A.{right})", hasTree: false);
+                    Filter(Pairs, $"((A.{left} {op} B.{right}) {op} A.{right}) <= (B.{left} {op} A.{left})", hasTree: false);
+                }
+            }
         }
 
         string[] operators = ["==", "!=", ">", "<=", "==*", "!=*", "@=", "!@=", "@=*", "!@=*", "_=", "!_=*", "_-=", "^$", "!^$", "^$*", "!^$*", "^^", "!^^", "^^*", "!^^*", "#==", "#>", "#!="];

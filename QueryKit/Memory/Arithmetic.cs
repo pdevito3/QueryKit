@@ -22,6 +22,7 @@ internal static class Arithmetic
         new OperatorCall<TimeSpan, TimeSpan, TimeSpan>(ExpressionType.Add, static (a, b) => a + b),
         new OperatorCall<TimeSpan, TimeSpan, TimeSpan>(ExpressionType.Subtract, static (a, b) => a - b),
         new OperatorCall<TimeSpan, double, TimeSpan>(ExpressionType.Multiply, static (a, b) => a * b),
+        new OperatorCall<double, TimeSpan, TimeSpan>(ExpressionType.Multiply, static (a, b) => a * b),
         new OperatorCall<TimeSpan, double, TimeSpan>(ExpressionType.Divide, static (a, b) => a / b),
         new OperatorCall<TimeSpan, TimeSpan, double>(ExpressionType.Divide, static (a, b) => a / b)
     ];
@@ -101,14 +102,20 @@ internal static class Arithmetic
     };
 }
 
-/// <summary>Arithmetic on two numbers of one type. It is null when a side is null, and it reads both sides, as C# does.</summary>
+/// <summary>Arithmetic on two numbers of one type. It is null when a side is null.</summary>
 internal sealed class CalculatedOperand<V>(ExpressionType kind, Operand<V> left, Operand<V> right) : Operand<V>(left.IsNullable ? left.Type : right.Type)
     where V : struct, INumber<V>
 {
     public override bool TryRead(object? row, out V value)
     {
         value = default;
-        if (!left.TryRead(row, out var a) | !right.TryRead(row, out var b))
+        var hasLeft = left.TryRead(row, out var a);
+        if (LiftedCall.SkipsRight<V>() && !hasLeft)
+        {
+            return false;
+        }
+
+        if (!right.TryRead(row, out var b) | !hasLeft)
         {
             return false;
         }

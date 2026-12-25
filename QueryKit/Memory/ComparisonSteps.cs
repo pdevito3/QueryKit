@@ -115,6 +115,7 @@ internal readonly ref struct ComparisonSteps(ComparisonOperator op, ref readonly
         }
 
         // An item keeps its type, so C# compares a V? only with a V?
+        (item, right) = Arithmetic.ToBigInteger(item, right);
         return item.IsNullable == right.IsNullable
             ? new ItemPairsStep(items, Pairs.Compare(positive, item, right, item.Type == right.Type), all)
             : throw OperatorErrors.NotDefined(positive.Kind, item.Type, right.Type);

@@ -5,6 +5,15 @@ using System.Linq.Expressions;
 using Generated;
 using Operators;
 
+/// <summary>
+/// v1 compiled an expression tree. When a type declares an operator as a method, the compiled code does not read the right side after a
+/// null on the left, so an error on the right does not show. An equality reads both sides, and so does every operator of a primitive type.
+/// </summary>
+internal static class LiftedCall
+{
+    public static bool SkipsRight<V>() => !typeof(V).IsPrimitive;
+}
+
 /// <summary>An operator that a type declares as a method, called with no reflection.</summary>
 internal abstract class OperatorCall(ExpressionType kind, Type left, Type right)
 {
@@ -26,7 +35,7 @@ internal sealed class OperatorCall<TLeft, TRight, TResult>(ExpressionType kind, 
     : OperatorCall(kind, typeof(TLeft), typeof(TRight))
 {
     public override Operand On(Operand left, Operand right)
-        => QueryKitMetadata.Of<TResult>().InMemory.Normalize(new CalledOperand<TLeft, TRight, TResult>(call, left, right, IsLifted(left, right)));
+        => QueryKitMetadata.Of<TResult>().InMemory.Normalize(new CalledOperand<TLeft, TRight, TResult>(Kind, call, left, right, IsLifted(left, right)));
 
     public override PairStep Compare(Operand left, Operand right)
         => call is Func<TLeft, TRight, bool> test
@@ -41,13 +50,22 @@ internal sealed class OperatorCall<TLeft, TRight, TResult>(ExpressionType kind, 
             : throw OperatorErrors.NotDefined(Kind, left.Type, right.Type);
 }
 
-/// <summary>Reads both operands of an operator call. An operator of a class also takes null.</summary>
-internal readonly struct OperandPair<TLeft, TRight>(Operand left, Operand right, bool isLifted)
+/// <summary>Reads the operands of an operator call. An operator of a class also takes null.</summary>
+internal readonly struct OperandPair<TLeft, TRight>(ExpressionType kind, Operand left, Operand right, bool isLifted)
 {
+    private readonly bool _skipsRight = isLifted && kind is not (ExpressionType.Equal or ExpressionType.NotEqual);
+
     /// <summary>Returns false when C# does not call the operator. <paramref name="areBothNull"/> then gives the result of an equality.</summary>
     public bool TryRead(object? leftRow, object? rightRow, out TLeft a, out TRight b, out bool areBothNull)
     {
         var hasLeft = TryRead(left, leftRow, out a);
+        if (!hasLeft && _skipsRight)
+        {
+            b = default!;
+            areBothNull = false;
+            return false;
+        }
+
         var hasRight = TryRead(right, rightRow, out b);
         areBothNull = !hasLeft && !hasRight;
         return !isLifted || hasLeft && hasRight;
@@ -66,21 +84,22 @@ internal readonly struct OperandPair<TLeft, TRight>(Operand left, Operand right,
     }
 }
 
-internal sealed class CalledOperand<TLeft, TRight, TResult>(Func<TLeft, TRight, TResult> call, Operand left, Operand right, bool isLifted)
+internal sealed class CalledOperand<TLeft, TRight, TResult>(ExpressionType kind, Func<TLeft, TRight, TResult> call, Operand left, Operand right, bool isLifted)
     : Operand<TResult>(isLifted ? QueryKitMetadata.Of<TResult>().OrNull : typeof(TResult))
 {
-    private readonly OperandPair<TLeft, TRight> _operands = new(left, right, isLifted);
+    private readonly OperandPair<TLeft, TRight> _operands = new(kind, left, right, isLifted);
 
     public override bool TryRead(object? row, [MaybeNullWhen(false)] out TResult value)
     {
-        value = _operands.TryRead(row, row, out var a, out var b, out _) ? call(a, b) : default;
-        return value is not null;
+        var isCalled = _operands.TryRead(row, row, out var a, out var b, out _);
+        value = isCalled ? call(a, b) : default;
+        return isCalled && value is not null;
     }
 }
 
 internal sealed class CalledPairStep<TLeft, TRight>(ExpressionType kind, Func<TLeft, TRight, bool> call, Operand left, Operand right, bool isLifted) : PairStep
 {
-    private readonly OperandPair<TLeft, TRight> _operands = new(left, right, isLifted);
+    private readonly OperandPair<TLeft, TRight> _operands = new(kind, left, right, isLifted);
 
     public override bool Is(object? leftRow, object? rightRow)
         => _operands.TryRead(leftRow, rightRow, out var a, out var b, out var areBothNull) ? call(a, b)

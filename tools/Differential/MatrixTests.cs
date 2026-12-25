@@ -154,6 +154,20 @@ public class MatrixTests
     }
 
     [Fact]
+    public void Every_pair_with_a_null_or_an_error_on_each_side()
+    {
+        string[] forms = ["A.{0} == B.{1}", "A.{0} != B.{1}", "A.{0} > B.{1}", "A.{0} <= B.{1}", "Items.{0} == B.{1}", "Items.{0} > B.{1}", "(A.{0} + B.{1}) > B.{0}", "(A.{0} - B.{1}) > (B.{0} - A.{1})", "((A.{0} / B.{1}) * A.{1}) <= (B.{0} - A.{0})"];
+        Expect(forms.Length * Side.Members.Length * Side.Members.Length * Pair.Rows.Length, () =>
+        {
+            foreach (var form in forms)
+            foreach (var left in Side.Members)
+            foreach (var right in Side.Members)
+            for (var i = 0; i < Pair.Rows.Length; i++)
+                Recorder.Filter($"pair/row {i}", string.Format(CultureInfo.InvariantCulture, form, left, right), null, [Pair.Rows[i]]);
+        });
+    }
+
+    [Fact]
     public void Every_filter_with_every_configuration() => ForEachConfig("filter", Filters, Filter);
 
     [Fact]
