@@ -1,5 +1,7 @@
 namespace QueryKit.Generator.Tests;
 
+using Microsoft.CodeAnalysis;
+
 /// <summary>How the generator finds the types that a project filters (section 3.3 of the design).</summary>
 public class DiscoveryTests
 {
@@ -257,6 +259,82 @@ public class DiscoveryTests
 
         app.Places.Should().Equal("QK012 App.cs(6): DerivedProperty<Row>");
         app.Reports[0].GetMessage(null).Should().Contain("the lambda of this derived property").And.Contain("Write the lambda in this project");
+    }
+
+    [Theory]
+    [InlineData("Rules.Level")]
+    [InlineData("(Rules.Level!)")]
+    [InlineData("Own.Level")]
+    [InlineData("Own.Get()")]
+    [InlineData("Own.Block()")]
+    [InlineData("Environment.ProcessId > 0 ? Rules.Level : x => x.Id")]
+    [InlineData("null ?? Rules.Level")]
+    [InlineData("Environment.ProcessId switch { 1 => x => x.Id, _ => Rules.Level }")]
+    [InlineData("""Rules.All["level"]""")]
+    [InlineData("Rules.All.Values.First()")]
+    [InlineData("Own.All.Values.First()")]
+    [InlineData("local")]
+    [InlineData("each")]
+    public void a_lambda_of_another_assembly_beside_a_lambda_of_the_same_row(string rule)
+    {
+        var rules = new TestApp("""
+            public enum Level { Low, High }
+            public class Row { public int Id { get; set; } = 1; }
+            public static class Rules
+            {
+                public static Expression<Func<Row, object>> Level => x => x.Id > 0 ? global::Level.High : global::Level.Low;
+                public static readonly Dictionary<string, Expression<Func<Row, object>>> All = new() { ["level"] = Level };
+            }
+            """) { Name = "Rules", RunsGenerator = false }.Build();
+        TestApp App(string types) => TestApp.Of(types + """
+            public static class Own
+            {
+                public static Expression<Func<Row, object>> Level => Rules.Level;
+                public static Expression<Func<Row, object>> Get() => Level;
+                public static Expression<Func<Row, object>> Block() { Func<int> one = () => { return 1; }; return Rules.Level; }
+                public static readonly Dictionary<string, Expression<Func<Row, object>>> All = Rules.All;
+            }
+            """, $$"""
+            var local = Rules.Level;
+            var config = new QueryKitConfiguration(config =>
+            {
+                config.DerivedProperty<Row>(x => x.Id * 2).HasQueryName("twice");
+                foreach (var each in Rules.All.Values)
+                {
+                    config.DerivedProperty<Row>({{rule}}).HasQueryName("level");
+                }
+            });
+            Console.WriteLine(new[] { new Row() }.ApplyQueryKitFilter("level == High && twice == 2", config).Count());
+            """) with { References = [rules] };
+
+        App("").Build().Reports.Select(report => (report.Id, report.Severity)).Should().Equal(("QK012", DiagnosticSeverity.Info));
+        App("[assembly: QueryKitType(typeof(Level))]").Build().Run().Should().Equal("1");
+    }
+
+    [Fact]
+    public void a_library_that_passes_a_lambda_of_its_caller_on()
+    {
+        var library = new TestApp("""
+            public static class Ext { public static void Map<T>(this QueryKitSettings settings, Expression<Func<T, object>> map) => settings.DerivedProperty(map).HasQueryName("size"); }
+            public abstract class Map<T>
+            {
+                public abstract void Configure(QueryKitSettings settings);
+                protected void Add(QueryKitSettings settings, Expression<Func<T, object>> map) => settings.DerivedProperty(map).HasQueryName("size");
+            }
+            """) { Name = "Lib" }.Build();
+        library.Reports.Should().BeEmpty();
+
+        (TestApp.Of("""
+            public enum Size { Small, Big }
+            public enum Width { Small, Big }
+            public class Person { public int Age { get; set; } = 5; }
+            public class PersonMap : Map<Person> { public override void Configure(QueryKitSettings settings) => Add(settings, x => x.Age > 1 ? Width.Big : Width.Small); }
+            """, """
+            foreach (var config in new[] { new QueryKitConfiguration(new PersonMap().Configure), new(settings => settings.Map<Person>(x => x.Age > 1 ? Size.Big : Size.Small)) })
+            {
+                Console.WriteLine(new[] { new Person() }.ApplyQueryKitFilter("size == Big", config).Count());
+            }
+            """) with { References = [library] }).Run().Should().Equal("1", "1");
     }
 
     [Fact]

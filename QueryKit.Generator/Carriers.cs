@@ -162,11 +162,31 @@ internal sealed class Carriers(Compilation compilation)
         return pattern.With(map, compilation);
     }
 
-    // An attribute drops the end of its type's name.
-    private static Carrier Named(ISymbol trigger, ITypeSymbol pattern)
-        => new(trigger, pattern, trigger is INamedTypeSymbol && trigger.Name.EndsWith("Attribute", StringComparison.Ordinal)
-            ? [trigger.Name, trigger.Name.Substring(0, trigger.Name.Length - "Attribute".Length)]
-            : [trigger.Name]);
+    private static Carrier Named(ISymbol trigger, ITypeSymbol pattern) => new(trigger, pattern, [.. Names(trigger)]);
+
+    private static IEnumerable<string> Names(ISymbol trigger)
+    {
+        yield return trigger.Name;
+        if (trigger is not INamedTypeSymbol type)
+        {
+            yield break;
+        }
+
+        // An attribute drops the end of its type's name.
+        if (type.Name.EndsWith("Attribute", StringComparison.Ordinal))
+        {
+            yield return type.Name.Substring(0, type.Name.Length - "Attribute".Length);
+        }
+
+        // A class such as PersonMap : Map<Person> calls a method of Map<T> with the lambda of a derived property, and does not name Map<T> there.
+        foreach (var method in type.GetMembers().OfType<IMethodSymbol>())
+        {
+            if (method.MethodKind == MethodKind.Ordinary && method.Parameters.Any(parameter => DerivedTypes.RowOf(parameter.Type) is not null))
+            {
+                yield return method.Name;
+            }
+        }
+    }
 
     /// <summary>The types that referenced assemblies filter for their callers, each with the assembly that filters it.</summary>
     public IEnumerable<(ITypeSymbol Pattern, IAssemblySymbol Filter)> Imported()

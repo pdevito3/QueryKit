@@ -51,7 +51,7 @@ internal static class Diagnostics
         "A filter cannot find a member",
         "A filter cannot find {0}, because {1}. {2}");
 
-    public static readonly DiagnosticDescriptor UnknownType = New("QK012", DiagnosticSeverity.Warning,
+    public static readonly DiagnosticDescriptor UnknownType = New("QK012", DiagnosticSeverity.Info,
         "QueryKit cannot see a type",
         "QueryKit cannot see {0}, so a filter can throw. {1}");
 

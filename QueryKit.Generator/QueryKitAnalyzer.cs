@@ -125,8 +125,8 @@ public sealed class QueryKitAnalyzer : DiagnosticAnalyzer
             foreach (var (site, isDynamic) in discovery.Untyped)
             {
                 Report(Diagnostics.UnknownType, site, isDynamic
-                    ? ["the type of dynamic rows", "Cast the rows to a list or a query of their type."]
-                    : ["the lambda of this derived property", "Write the lambda in this project. If you cannot, add a QueryKitType attribute for the type that it returns, and turn off this warning."]);
+                    ? ["the type of dynamic rows", "Cast the rows to a list or a query of their type, or add a QueryKitType attribute for the type."]
+                    : ["the lambda of this derived property", "Write the lambda in this project, or add a QueryKitType attribute for the type that it returns."]);
             }
 
             foreach (var assembly in _compilation.SourceModule.ReferencedAssemblySymbols.Where(Carriers.LacksGenerator))
