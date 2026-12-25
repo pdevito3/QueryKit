@@ -16,7 +16,7 @@ internal readonly struct TreeBuilder(ParameterExpression row, bool useParameters
         var left = Read(comparison.Left, comparison.LeftAsText);
         var type = comparison.LeftAsText ? OperandType.Of(QueryKitMetadata.Of<string>()) : comparison.Left.Type;
         Expression right;
-        if (comparison.Right is not { } path)
+        if (!comparison.HasRight)
         {
             right = Value(op, comparison.Value, left.Type, comparison.CaseMode);
         }
@@ -26,7 +26,7 @@ internal readonly struct TreeBuilder(ParameterExpression row, bool useParameters
         }
         else
         {
-            (left, right) = BinaryTrees.WithArithmeticType(left, Read(path, comparison.RightAsText));
+            (left, right) = BinaryTrees.WithArithmeticType(left, Read(comparison.Right, comparison.RightAsText));
         }
 
         return ComparisonTrees.Compare(op, left, type, right, comparison.DbContextType, comparison.CaseMode);

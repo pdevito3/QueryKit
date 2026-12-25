@@ -12,13 +12,13 @@ internal readonly struct StepBuilder(TypeShape row) : IFilterBuilder<StepRange>
     {
         var op = comparison.Operator;
         var left = new LeftSide(row, comparison.Left, comparison.LeftAsText);
-        if (comparison.Right is not null && op is { TakesList: true, CaseInsensitive: true } && left.Type.Shape.Type == typeof(string))
+        if (comparison.HasRight && op is { TakesList: true, CaseInsensitive: true } && left.Type.Shape.Type == typeof(string))
         {
             throw OperatorErrors.CannotChangeCaseOfItems(op);
         }
 
-        var right = comparison.Right is { } path ? Paths.Read(row, path, comparison.RightAsText) : null;
-        var steps = new ComparisonSteps(op, left, comparison.CaseMode, comparison.DbContextType);
+        var right = comparison.HasRight ? Paths.Read(row, comparison.Right, comparison.RightAsText) : null;
+        var steps = new ComparisonSteps(op, in left, comparison.CaseMode, comparison.DbContextType);
         return new StepRange(steps.Create(comparison.Value, right));
     }
 
@@ -43,7 +43,8 @@ internal readonly struct StepBuilder(TypeShape row) : IFilterBuilder<StepRange>
         }
 
         var right = results.Pop().Read();
-        return new StepRange(new ComparisonSteps(op, results.Pop(), default, dbContextType).Create(default, right));
+        var left = results.Pop();
+        return new StepRange(new ComparisonSteps(op, in left, default, dbContextType).Create(default, right));
     }
 
     public StepRange CustomOperation(QueryKitPropertyInfo operation, ComparisonOperator op, object? value)

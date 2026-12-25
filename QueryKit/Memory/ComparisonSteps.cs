@@ -8,8 +8,10 @@ using Generated;
 using Operators;
 
 /// <summary>Picks the step of one comparison. It checks the two sides in the order of <c>ComparisonTrees</c>, so the errors are the same.</summary>
-internal readonly struct ComparisonSteps(ComparisonOperator op, LeftSide left, CaseInsensitiveMode mode, Type? dbContextType)
+internal readonly ref struct ComparisonSteps(ComparisonOperator op, ref readonly LeftSide left, CaseInsensitiveMode mode, Type? dbContextType)
 {
+    private readonly ref readonly LeftSide _left = ref left;
+
     /// <param name="value">The value of the filter. It counts only when <paramref name="right"/> is null.</param>
     /// <param name="right">A property or arithmetic.</param>
     public Step Create(in BoundValue value, Operand? right)
@@ -21,7 +23,7 @@ internal readonly struct ComparisonSteps(ComparisonOperator op, LeftSide left, C
                 throw OperatorErrors.NeedsList(op);
             }
 
-            return left.Type.IsCollection ? OnItems(value, right) : OnValue(value, right);
+            return _left.Type.IsCollection ? OnItems(value, right) : OnValue(value, right);
         }
 
         if (op.IsCountOperator())
@@ -40,7 +42,7 @@ internal readonly struct ComparisonSteps(ComparisonOperator op, LeftSide left, C
         }
 
         // A null of the type of the collection compares the collection and not its items
-        if (left.Type.IsCollection && value.Kind != BoundValueKind.NullCollection && (right ?? Constant(value)).Type != left.CollectionType)
+        if (_left.Type.IsCollection && value.Kind != BoundValueKind.NullCollection && (right ?? Constant(value)).Type != _left.CollectionType)
         {
             return OnItems(value, right);
         }
@@ -53,13 +55,13 @@ internal readonly struct ComparisonSteps(ComparisonOperator op, LeftSide left, C
 
     private Step OnValue(in BoundValue value, Operand? right)
     {
-        var compares = op.IsEquality && left.IsObject;
+        var compares = op.IsEquality && _left.IsObject;
         if (right is null && !compares && (value.Kind == BoundValueKind.NullCollection || HasTypeOfLeft(value)))
         {
-            return left.Test(new BoundClause(op, value.Value, mode), all: false) ?? throw NotDefined(value);
+            return _left.Test(new BoundClause(op, value.Value, mode), all: false) ?? throw NotDefined(value);
         }
 
-        var a = left.Read();
+        var a = _left.Read();
         var b = right ?? Constant(value);
         if (right is not null)
         {
@@ -68,7 +70,7 @@ internal readonly struct ComparisonSteps(ComparisonOperator op, LeftSide left, C
 
         if (op.TakesList)
         {
-            return left.Type.Shape.InMemory.In(op, a, b);
+            return _left.Type.Shape.InMemory.In(op, a, b);
         }
 
         if (IsText(op, a, b))
@@ -93,18 +95,18 @@ internal readonly struct ComparisonSteps(ComparisonOperator op, LeftSide left, C
         var positive = Positive();
         var all = op.UsesAll != (op.Value == OperatorValue.NotEqual);
         var step = right is null && HasTypeOfLeft(value)
-            ? left.Test(new BoundClause(positive, value.Value, op.TakesList ? mode : CaseInsensitiveMode.Lower, IsOnItem: true), all) ?? throw NotDefined(value)
+            ? _left.Test(new BoundClause(positive, value.Value, op.TakesList ? mode : CaseInsensitiveMode.Lower, IsOnItem: true), all) ?? throw NotDefined(value)
             : OnItems(positive, right ?? Constant(value), all);
         return op.IsNegative ? new NotStep(step) : step;
     }
 
     private ItemPairsStep OnItems(ComparisonOperator positive, Operand right, bool all)
     {
-        var items = left.ReadItems();
+        var items = _left.ReadItems();
         var item = items.Value;
         if (positive.TakesList)
         {
-            return new ItemPairsStep(items, left.Type.Shape.InMemory.In(positive, item, right), all);
+            return new ItemPairsStep(items, _left.Type.Shape.InMemory.In(positive, item, right), all);
         }
 
         if (IsText(positive, item, right))
@@ -144,26 +146,26 @@ internal readonly struct ComparisonSteps(ComparisonOperator op, LeftSide left, C
 
     private bool HasTypeOfLeft(in BoundValue value)
     {
-        var (type, valueType) = (left.Type.Shape, value.Shape.Type);
+        var (type, valueType) = (_left.Type.Shape, value.Shape.Type);
         return value.Kind == BoundValueKind.List ? op.TakesList && valueType == type.Type
             : valueType == type.Type
-                || type.NotNull.Type == typeof(Guid) && (valueType == typeof(Guid) ? !left.Type.IsCollection : value.Value is null && Positive().IsEquality);
+                || type.NotNull.Type == typeof(Guid) && (valueType == typeof(Guid) ? !_left.Type.IsCollection : value.Value is null && Positive().IsEquality);
     }
 
     private InvalidOperationException NotDefined(in BoundValue value)
         => op.IsStringComparisonOperator()
-            ? OperatorErrors.NeedsTexts(op, left.Type.Shape.Type, value.Shape.Type)
-            : OperatorErrors.NotDefined(op.Kind, left.Type.Shape.Type, value.Shape.Type);
+            ? OperatorErrors.NeedsTexts(op, _left.Type.Shape.Type, value.Shape.Type)
+            : OperatorErrors.NotDefined(op.Kind, _left.Type.Shape.Type, value.Shape.Type);
 
     private Step Count(Operand right)
     {
-        if (!left.Type.IsCollection)
+        if (!_left.Type.IsCollection)
         {
             throw OperatorErrors.CountNeedsCollection();
         }
 
         return right is Operand<int> { IsNullable: false }
-            ? Pairs.Compare(ComparisonOperator.Get(op.Value - OperatorValue.CountEqual), new CountOperand(left.ReadItems()), right, areSameType: true)
+            ? Pairs.Compare(ComparisonOperator.Get(op.Value - OperatorValue.CountEqual), new CountOperand(_left.ReadItems()), right, areSameType: true)
             : throw OperatorErrors.CountNeedsNumber();
     }
 
@@ -175,8 +177,8 @@ internal readonly struct ComparisonSteps(ComparisonOperator op, LeftSide left, C
         }
 
         var function = QueryKitMetadata.SoundsLike(dbContextType) ?? throw new SoundsLikeNotImplementedException(dbContextType.FullName!);
-        return !left.Type.IsCollection && left.Read() is var text && text.Type == typeof(string) && right.Type == typeof(string)
+        return !_left.Type.IsCollection && _left.Read() is var text && text.Type == typeof(string) && right.Type == typeof(string)
             ? new SoundsLikeStep(function, (Operand<object>)text, (Operand<object>)right, op.IsNegative)
-            : throw OperatorErrors.NeedsTexts(op, left.Type.Shape.Type, right.Type);
+            : throw OperatorErrors.NeedsTexts(op, _left.Type.Shape.Type, right.Type);
     }
 }

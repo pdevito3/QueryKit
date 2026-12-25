@@ -1,6 +1,7 @@
 namespace QueryKit.Binding;
 
 using System.Linq.Expressions;
+using System.Runtime.CompilerServices;
 using Configuration;
 using Generated;
 using Operators;
@@ -19,17 +20,36 @@ internal readonly record struct BoundClause(
     bool IsOnItem = false);
 
 /// <summary>A comparison of a filter, with its names resolved and its value converted.</summary>
-internal readonly struct BoundComparison
+/// <remarks>It refers to the paths and does not hold them, because a copy of a path takes as long as the lookup of a name.</remarks>
+internal readonly ref struct BoundComparison
 {
+    private readonly ref readonly BoundPath _left;
+    private readonly ref readonly BoundPath _right;
+
+    /// <summary>Compares a property with <see cref="Value"/>.</summary>
+    public BoundComparison(ref readonly BoundPath left)
+    {
+        _left = ref left;
+    }
+
+    /// <summary>Compares two properties.</summary>
+    public BoundComparison(ref readonly BoundPath left, ref readonly BoundPath right)
+    {
+        _left = ref left;
+        _right = ref right;
+    }
+
     public required ComparisonOperator Operator { get; init; }
 
-    public required BoundPath Left { get; init; }
+    public ref readonly BoundPath Left => ref _left;
 
     /// <summary>True when the operator compares the text of a Guid.</summary>
     public bool LeftAsText { get; init; }
 
-    /// <summary>The property on the right side. Null when the right side is <see cref="Value"/>.</summary>
-    public BoundPath? Right { get; init; }
+    /// <summary>True when the right side is <see cref="Right"/>, and false when it is <see cref="Value"/>.</summary>
+    public bool HasRight => !Unsafe.IsNullRef(in _right);
+
+    public ref readonly BoundPath Right => ref _right;
 
     public bool RightAsText { get; init; }
 
