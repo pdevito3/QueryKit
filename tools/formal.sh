@@ -92,7 +92,8 @@ confirm() { # <target>
 mutate() { # [target]
     local copy target patch expected log red=0 count=0
     # The compiler finds no .editorconfig through a symbolic link, and the temporary folder of macOS has one in its path
-    copy=$(cd "$(mktemp -d)" && pwd -P)
+    copy=$(mktemp -d) || return 1
+    copy=$(cd "$copy" && pwd -P) || return 1
     # shellcheck disable=SC2064 # the variable is local, so it is gone when the script exits
     trap "rm -rf '$copy'" EXIT
     git ls-files --cached --others --exclude-standard | existing | tar -cf - -T - | tar -xf - -C "$copy"

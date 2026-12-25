@@ -8,7 +8,8 @@ export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 failed=0
 
 # NuGet and MSBuild do not agree on a path with a symbolic link in it, and the temporary folder of macOS has one.
-work=$(cd "$(mktemp -d)" && pwd -P)
+work=$(mktemp -d)
+work=$(cd "$work" && pwd -P)
 trap 'rm -rf "$work"' EXIT
 version=0.0.0-packagetest
 dotnet pack "$repo/QueryKit/QueryKit.csproj" -c Release -o "$work/feed" -p:MinVerVersionOverride=$version > "$work/pack.log" || { cat "$work/pack.log"; exit 1; }
