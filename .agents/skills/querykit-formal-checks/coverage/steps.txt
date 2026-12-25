@@ -1,8 +1,8 @@
 # The code that the check "steps" covers. Only `tools/formal.sh confirm steps` writes this file.
-commit 4aa1caf40eb60c0b56ed5a92931856b2cfa72562
+commit b9ee575bce0b4a1e95faeb7087ce17086525e9e4
 covers QueryKit/Memory/StepRange.cs
 covers QueryKit/Memory/StepBuilder.cs
 covers QueryKit/Generated/Step.cs
 61a729af6b1f2780c389a7e8fd61f47451ab8e0c QueryKit/Generated/Step.cs
-c763f974cdd5a644b7d155ceab2961ef8be0d865 QueryKit/Memory/StepBuilder.cs
+5d8150fa3751ef9abea8ebd517eccd1c1be7011c QueryKit/Memory/StepBuilder.cs
 068c9a823dcad96f6a4c5d1993d892f863f71f03 QueryKit/Memory/StepRange.cs
