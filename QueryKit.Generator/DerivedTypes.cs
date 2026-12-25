@@ -95,6 +95,10 @@ internal sealed class DerivedTypes(Compilation compilation, CancellationToken ca
         return [];
     }
 
+    /// <summary>The type of the first argument of a call. Null when it is dynamic.</summary>
+    public ITypeSymbol? RowsOf(SyntaxNode site)
+        => Arguments(site).FirstOrDefault() is { } rows && Model(site.SyntaxTree).GetTypeInfo(rows.Expression, cancellation).Type is { TypeKind: not TypeKind.Dynamic } type ? type : null;
+
     private static IEnumerable<ArgumentSyntax> Arguments(SyntaxNode site)
     {
         var expression = site.Parent is MemberAccessExpressionSyntax or MemberBindingExpressionSyntax or QualifiedNameSyntax ? site.Parent : site;

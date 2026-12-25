@@ -175,6 +175,18 @@ public class ArchitectureTests
         TestApp.Of(search, "Console.WriteLine(Ext.Search([1, 2]));").Run().Should().Equal("2");
     }
 
+    [Theory]
+    [InlineData("QueryKitExtensions.ApplyQueryKitFilter<Order>(rows, filter)")]
+    [InlineData("QueryKitExtensions.ApplyQueryKitFilter(rows, filter)")]
+    [InlineData("Ext.Search<Order>(rows, filter)")]
+    [InlineData("Ext.Search(rows, filter)")]
+    public void only_the_text_of_the_filter_is_dynamic(string call)
+        => (TestApp.Of("public static class Ext { public static IEnumerable<T> Search<T>(this IEnumerable<T> rows, string filter) where T : class => rows.ApplyQueryKitFilter(filter); }", $"""
+            dynamic filter = "Id == 1";
+            List<Order> rows = [new()];
+            Console.WriteLine(Enumerable.Count({call}));
+            """) with { References = [Domain] }).Run().Should().Equal("1");
+
     [Fact]
     public void the_type_of_the_rows_is_dynamic()
         => TestApp.Of("public class Row { public int Id { get; set; } }", """

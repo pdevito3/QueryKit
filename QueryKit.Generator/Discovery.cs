@@ -219,9 +219,9 @@ internal sealed class Discovery
             {
                 _cancellation.ThrowIfCancellationRequested();
                 var info = _derived.Model(tree).GetSymbolInfo(node, _cancellation);
-                switch (info.Symbol ?? info.CandidateSymbols.FirstOrDefault())
+                switch (LateBound(info, node) ?? info.Symbol ?? info.CandidateSymbols.FirstOrDefault())
                 {
-                    case IMethodSymbol method when IsQueryKitCall(method) && info.CandidateReason == CandidateReason.LateBound:
+                    case IMethodSymbol method when IsQueryKitCall(method) && method.TypeArguments[0].Is(method.OriginalDefinition.TypeParameters[0]):
                         Untyped.Add((node, true));
                         break;
                     case IMethodSymbol method when IsQueryKitCall(method):
@@ -237,6 +237,12 @@ internal sealed class Discovery
             }
         }
     }
+
+    // C# gives no type arguments to a call with a dynamic argument, also when only the filter is dynamic.
+    private IMethodSymbol? LateBound(SymbolInfo info, SimpleNameSyntax node)
+        => info.CandidateReason == CandidateReason.LateBound && node is not GenericNameSyntax && _derived.RowsOf(node) is { } rows
+            ? info.CandidateSymbols.Append(info.Symbol).OfType<IMethodSymbol>().Select(method => method.ReduceExtensionMethod(rows)).FirstOrDefault(method => method is not null)
+            : null;
 
     private static bool IsQueryKitCall(IMethodSymbol method)
         => method is { IsGenericMethod: true, ContainingAssembly.Name: "QueryKit" } && Calls.Contains(method.Name);
