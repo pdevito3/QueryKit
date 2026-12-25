@@ -135,6 +135,7 @@ internal readonly struct PathBinder(TypeShape row, IQueryKitConfiguration? confi
         var shape = row;
         for (var depth = 0; ; depth++)
         {
+            var isNested = shape.Item?.Item is not null;
             shape = OperandType.LastItem(shape);
             var end = path.IndexOf('.');
             var segment = end < 0 ? path : path[..end];
@@ -142,6 +143,11 @@ internal readonly struct PathBinder(TypeShape row, IQueryKitConfiguration? confi
             {
                 unknownSegment = segment.ToString();
                 return false;
+            }
+
+            if (isNested)
+            {
+                throw new ParsingException(new InvalidOperationException($"QueryKit cannot read '{member.Name}' in a collection of collections."));
             }
 
             if (end < 0)

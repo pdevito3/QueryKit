@@ -53,7 +53,8 @@ public class CompiledFilterTests
             5 => $"{One(Texts)} {One(TextOperators)} \"{One("a", "b", "ab", "")}\"",
             6 => $"{One(Texts)} {One(TextOperators)} {One(Texts)}",
             7 => $"{One(Lists)} {One("#==", "#!=", "#>", "#<=")} {random.Next(3)}",
-            _ => One("Boss.Tags == \"a\"", "Tags %!= \"a\"", "Boss.Age ^^ [1, 2]", "Boss.Rank.HasValue == false", "Rank.HasValue == true", "Boss.Rank == null", "Boss.Nick != null", "Team.Age > 1")
+            _ => One("Boss.Tags == \"a\"", "Tags %!= \"a\"", "Boss.Age ^^ [1, 2]", "Boss.Rank.HasValue == false", "Rank.HasValue == true", "Boss.Rank == null", "Boss.Nick != null", "Team.Age > 1",
+                "Ranks.HasValue == false", "Ranks.HasValue %!= false", "Boss.Ranks.HasValue !^$ false", "Team.Rank.HasValue ^^ [false]", "Ranks %!= 1")
         };
 
         string One(params string[] values) => values[random.Next(values.Length)];
@@ -82,7 +83,7 @@ public class CompiledFilterTests
             {
                 Name = One("a", "b", "AB", ""), Nick = One("a", "Ab", null), Age = random.Next(4), Rank = random.Next(3) == 0 ? null : random.Next(4), Price = random.Next(4), Total = random.Next(-2, 3),
                 Cost = random.Next(3) == 0 ? null : random.Next(4), Spot = new Spot(random.Next(4), random.Next(2) == 0 ? null : 2, One("a", "b", null)), Tags = random.Next(3) == 0 ? null : [.. rows.Take(random.Next(Math.Min(i, 2) + 1)).Select(x => x.Nick)],
-                Scores = random.Next(3) == 0 ? null : [.. Enumerable.Range(0, random.Next(3))], Boss = i < 5 || random.Next(4) == 0 ? null : rows[random.Next(i)], Team = random.Next(3) == 0 ? null : [.. rows.Take(random.Next(Math.Min(i, 2) + 1))]
+                Scores = random.Next(3) == 0 ? null : [.. Enumerable.Range(0, random.Next(3))], Ranks = random.Next(3) == 0 ? null : [.. rows.Take(random.Next(Math.Min(i, 2) + 1)).Select(x => x.Rank)], Boss = i < 5 || random.Next(4) == 0 ? null : rows[random.Next(i)], Team = random.Next(3) == 0 ? null : [.. rows.Take(random.Next(Math.Min(i, 2) + 1))]
             };
         }
 
@@ -105,6 +106,7 @@ public class CompiledFilterTests
         public Spot Spot { get; init; }
         public List<string?>? Tags { get; init; }
         public int[]? Scores { get; init; }
+        public List<int?>? Ranks { get; init; }
         public Person? Boss { get; init; }
         public List<Person>? Team { get; init; }
     }
