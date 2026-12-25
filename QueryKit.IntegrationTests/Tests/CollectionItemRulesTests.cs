@@ -12,7 +12,7 @@ public class CollectionItemRulesTests : TestBase
 
     private static readonly Shelf[] Rows =
     [
-        new() { Id = 1, Other = "x", Key = One, Tags = ["x", null], Keys = [One, null], Books = [new() { Id = One, Title = null }, new() { Id = new("aaaaaaaa-0000-0000-0000-000000000003"), Title = "x", Key = Two, Pages = [new() { Id = Two }] }] },
+        new() { Id = 1, Other = "x", Key = One, Tags = ["x", null], Keys = [One, null], Books = [new() { Id = One, Title = null }, new() { Id = new("aaaaaaaa-0000-0000-0000-000000000003"), Title = "x", Key = Two, Pages = [new() { Id = Two, Notes = [new() { Text = "n" }] }] }] },
         new() { Id = 2, Other = "Y", Tags = ["Y"], Keys = [Two], Books = [new() { Id = Two, Title = "Y" }] },
         new() { Id = 3, Other = "x", Tags = [null], Keys = [null], Books = [new() { Id = new("cccccccc-0000-0000-0000-000000000004"), Title = null }] },
         new() { Id = 4, Other = "x" },
@@ -81,6 +81,17 @@ public class CollectionItemRulesTests : TestBase
         shelves.Shelves.ApplyQueryKitFilter("""Books.Id @= "aaaa" """).ToQueryString().Should().Contain("::text");
     }
 
+    [Theory]
+    [InlineData("""Books.Pages.Notes.Text == "n" """, 1)]
+    [InlineData("""Books.Pages.Notes.Text %!= "n" """, 2, 3, 4)]
+    [InlineData("Books.Pages.Notes #> 0", 1)]
+    public async Task a_path_through_three_collections_reads_every_item(string filter, params int[] expected)
+    {
+        await using var shelves = await ShelfContext.Create();
+
+        (await shelves.Matches(filter)).Should().Equal(expected);
+    }
+
     private sealed class ShelfContext(DbContextOptions options) : DbContext(options)
     {
         private static readonly SemaphoreSlim Lock = new(1);
@@ -138,5 +149,12 @@ public class CollectionItemRulesTests : TestBase
     public class Page
     {
         public Guid Id { get; set; }
+        public List<Note> Notes { get; set; } = [];
+    }
+
+    public class Note
+    {
+        public int Id { get; set; }
+        public string? Text { get; set; }
     }
 }

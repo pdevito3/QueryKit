@@ -34,11 +34,7 @@ internal static class MemberCalls<T, V>
         => SelectCall.Update(null, [items, Expression.Lambda<Func<T, V>>(body, item)]);
 
     public static MethodCallExpression SelectMany(Expression items, Expression body, ParameterExpression item)
-        => SelectMany<IEnumerable<V>>(items, body, item);
-
-    // v1 gives the lambda the type of the collection after the first collection of a path. The type is in the tree that EF Core compares.
-    public static MethodCallExpression SelectMany<TCollection>(Expression items, Expression body, ParameterExpression item)
-        => SelectManyCall.Update(null, [items, Expression.Lambda<Func<T, TCollection>>(body, item)]);
+        => SelectManyCall.Update(null, [items, Expression.Lambda<Func<T, IEnumerable<V>>>(body, item)]);
 
     private static MethodCallExpression Body<TResult>(Expression<Func<IEnumerable<T>, IEnumerable<TResult>>> template)
         => (MethodCallExpression)template.Body;

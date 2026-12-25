@@ -90,12 +90,6 @@ public sealed class InnerCollectionMember<TOwner, TCollection, TItem, TGet>(
         return MemberCalls<TOwner, TItem>.SelectMany(items, On(item), item);
     }
 
-    internal override MethodCallExpression OnSelectedItems(Expression items)
-    {
-        var item = Expression.Parameter(typeof(TOwner), "y");
-        return MemberCalls<TOwner, TItem>.SelectMany<TCollection>(items, On(item), item);
-    }
-
     internal override Step? Test(in BoundClause clause)
         => Shape.InMemory.Test(clause) is { } step ? new InnerObjectStep<TOwner, TGet>(step) : null;
 
