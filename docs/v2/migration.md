@@ -133,7 +133,7 @@ QueryKit 2.0 reads your types with code that a source generator writes during th
 
 ### Make filtered types internal or public (break 14)
 
-QueryKit cannot filter or sort a type that is `private`, `protected`, or `file`, or that is nested in such a type. If a QueryKit call names one, the build fails with `QK001`. Tests often have such types, as private nested classes.
+QueryKit cannot filter or sort a type that is `private`, `protected`, or `file`, or that is nested in such a type. If a QueryKit call names one, the build fails with `QK001`. If the type reaches QueryKit through your own generic method, or a derived property returns it, the build gives the warning `QK010`. If a member has such a type, the build gives the warning `QK011`, and a filter does not find the member. Tests often have such types, as private nested classes.
 
 Make the type `internal` or `public`. Do the same for a type that has a `SoundsLike` method.
 
@@ -149,7 +149,8 @@ Make the member public. If the member must stay non-public, add a public propert
 
 The generator reads your source code. If no code names a type, a filter on it throws a `QueryKitMetadataException`. Examples are:
 
-- A type that your app passes to `MakeGenericMethod`
+- A type that your app passes to `MakeGenericMethod` or `MakeGenericType`
+- The type of `dynamic` rows. The build reports `QK012`
 - A type that only a derived property returns, when run-time code builds the lambda of that property
 
 Add one line for each type to any C# file of the project. The exception message has the line:
@@ -159,6 +160,44 @@ Add one line for each type to any C# file of the project. The exception message 
 ```
 
 A closed generic type in `DbContextType`, such as `AppDbContext<Tenant>`, needs the line too. Without it, the sounds-like operators throw a `SoundsLikeNotImplementedException`.
+
+### Register a type that only a method body of another project names (break 60)
+
+Many solutions have an open interface, such as `IRepository<T>`, in one project, and its implementation with `ApplyQueryKitFilter` in another project. QueryKit finds the types that your code gives to the interface. In a project that you reference, it reads the public signatures: base types, constructor and method parameters, return types, properties, and fields. For example, `GetOrders(IRepository<Order> orders)` is enough for `Order`.
+
+QueryKit cannot read a method body or a private member of another project. If it finds no use of the interface at all, the build of your app reports `QK013`. Add one line for each type to any C# file of the app:
+
+```csharp
+[assembly: QueryKitType(typeof(Order))]
+```
+
+**There is no warning when QueryKit finds some of the types.** If one type is only in a method body, such as `services.GetRequiredService<IRepository<Audit>>()`, a filter on it throws a `QueryKitMetadataException`. The message has the line to add.
+
+### Reference each project whose types you filter (breaks 61 and 62)
+
+A filter does not find a member when your project does not reference the assembly of its type. The same is true for each member that a type inherits from a base type in such an assembly. This occurs when a project sets `DisableTransitiveProjectReferences`, or hides a reference with `PrivateAssets`. The build reports `QK011`, or `QK002` for a constructor of a `HasConversion<string>` type.
+
+**With `AllowUnknownProperties`, a filter on such a member returns every row.** Add the reference that the message names.
+
+`QK011` also reports a member whose type has the same full name in two assemblies that your project references. Give one of the two references an extern alias.
+
+### Write the lambda of a derived property in the same project (break 63)
+
+QueryKit reads the type of a derived property from its lambda. The lambda can be in the call, or in a variable, a method, a property, or a list of the same project. When the lambda is in another assembly, the build reports `QK012`.
+
+Move the lambda to the project that calls `DerivedProperty`. If you cannot, register the type that the lambda returns with `QueryKitType`, and turn off the warning for that line.
+
+### Build your libraries with QueryKit 2.0 (break 64)
+
+A library that uses QueryKit tells your app which types it filters. The generator writes this in the build of the library. If a library was built without the generator, the build of your app reports `QK014`.
+
+Build the library with QueryKit 2.0. If you cannot, add a `QueryKitType` line for each type that the library filters, and turn off the warning.
+
+### Do not filter an anonymous type in a public generic method of a library (break 65)
+
+A library can have a public generic method that makes anonymous objects from the rows of its caller, and filters them. The project of the caller cannot name that type, so the filter throws. The build of the library reports `QK008`.
+
+Use a record or a class in place of the anonymous type.
 
 ### Register a type that only a Razor file names (break 16)
 
@@ -220,9 +259,9 @@ The class name is the assembly name and then `Shapes`. An underscore replaces ea
 
 ### Register a .NET type in the middle of a path (break 19)
 
-A path can go one member into a .NET type. It can go further only when the next type is a `string`, a number, a date, a time, or a `Guid`.
+A path can go one member into a .NET type. It can go further only when the next type is a `string`, a number, a date, a time, or a `Guid`. The last member can also be an enum.
 
-For example, `Site.Host.Length` works for a `Uri` property. `Culture.NumberFormat.CurrencySymbol` throws a `QueryKitMetadataException` for a `CultureInfo` property, until you register the type in the middle:
+For example, `Site.Host.Length` and `Site.HostNameType` work for a `Uri` property. `Culture.NumberFormat.CurrencySymbol` throws a `QueryKitMetadataException` for a `CultureInfo` property, until you register the type in the middle:
 
 ```csharp
 [assembly: QueryKitType(typeof(System.Globalization.NumberFormatInfo))]
@@ -234,11 +273,13 @@ QueryKit generates code for a generic type up to five levels deeper than the typ
 
 If a filter needs the deeper type, add the `QueryKitType` line from the message.
 
+A generic method that calls itself with a deeper type each time, such as `Walk<List<T>>` in `Walk<T>`, is followed for eight levels. Register a deeper type yourself.
+
 ### Stop a path before a reflection type (break 33)
 
-A path does not go into a type of `System.Reflection`, or into a member of a `System.Type` property. A filter on `Handler.Name`, where `Handler` is a `System.Type`, throws an `UnknownFilterPropertyException`. The same is true for a member whose type is an interface with a static abstract member that has no body.
+A path does not go into a type of `System.Reflection`, or into a member of a `System.Type` property that comes from such a type. A filter on `Handler.Name`, where `Handler` is a `System.Type`, throws an `UnknownFilterPropertyException`, and the build has no report. `Handler.FullName` works. QueryKit also does not find a member whose type is an interface with a static abstract member that has no body. When one of your own types declares a member with such a type, the build reports `QK011`.
 
-Add a property that returns the value, such as `HandlerName`, and filter on that.
+Use `Handler.FullName`, or add a property that returns the value, such as `HandlerName`, and filter on that.
 
 ## Changes to filters
 

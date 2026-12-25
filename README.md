@@ -1110,7 +1110,13 @@ var filteredRecipes = listOfRecipes.ApplyQueryKitFilter(input).ToList();
 
 QueryKit reads your types with generated code, not with reflection. The source generator in the package looks for each QueryKit call in your project, such as `ApplyQueryKitFilter`, and generates the code for the type that the call names. It also follows your own generic methods. If `Search<T>` calls `ApplyQueryKitFilter`, then `Search<Order>` is enough for `Order`.
 
+The method and its use can be in different projects. If one project has `IRepository<T>`, another project implements it with `ApplyQueryKitFilter`, and a service has the constructor `GetOrders(IRepository<Order> orders)`, then your app can filter `Order`. QueryKit reads the public signatures of the projects that your app references. It cannot read their method bodies.
+
 A filter can use the public fields of a type, and the public properties that have a public getter. QueryKit cannot filter a type that is `private`, `protected`, or `file`. Make such a type `internal` or `public`.
+
+Reference each project whose types you filter. A filter cannot find a member when your project does not reference the assembly of its type.
+
+The build tells you when QueryKit cannot read a type or a member that a filter can need. The message has the fix.
 
 ### Register a Type With `QueryKitType`
 
@@ -1124,9 +1130,12 @@ using QueryKit;
 
 You need this line in these cases:
 
-* Only run-time code, such as `MakeGenericMethod`, picks the type.
+* Only run-time code, such as `MakeGenericMethod`, picks the type. For `dynamic` rows, a build warning (`QK012`) tells you.
+* Only a method body of another project gives the type to a generic interface, such as `IRepository<T>`. A build warning (`QK013`) tells you when QueryKit finds no use of the interface.
+* Only a derived property returns the type, and its lambda is in another assembly. A build warning (`QK012`) tells you.
+* A library filters the type, and the library was built without the generator of QueryKit 2.0. A build warning (`QK014`) tells you.
 * The type is used only in a `.razor` file, or in other code that a source generator writes. One generator cannot read the output of another. A build error (`QK007`) or a build warning (`QK008`) gives you the line.
-* The path goes more than one member into a .NET type, and the next type is not a `string`, a number, a date, a time, or a `Guid`. For example, a filter on `Site.Host.Length` needs no line, because `Host` is a `string`.
+* The path goes more than one member into a .NET type, and a type in the middle is not a `string`, a number, a date, a time, or a `Guid`. For example, a filter on `Site.Host.Length` needs no line, because `Host` is a `string`.
 * `DbContextType` is a closed generic type, such as `AppDbContext<Tenant>`.
 
 For a member that another generator makes, such as a property from `[ObservableProperty]` on a field, the attribute does not help. Declare the member in your own code, for example as a partial property. A build warning (`QK009`) tells you about each one.

@@ -20,7 +20,7 @@ QueryKit is a .NET library for parsing and applying filtering and sorting operat
   - `/Configuration/` - Configuration classes for customizing parsing behavior
   - `/Operators/` - Comparison, logical, and arithmetic operators
   - `/Exceptions/` - Custom exception types
-- **Source Generator**: `/QueryKit.Generator/` - Finds the filtered types and writes their metadata. Its analyzer reports `QK001` to `QK010`. The QueryKit package contains it
+- **Source Generator**: `/QueryKit.Generator/` - Finds the filtered types and writes their metadata. Its analyzer reports `QK001` to `QK014`. The QueryKit package contains it
 
 - **Test Projects**:
   - `/QueryKit.UnitTests/` - Unit tests using xUnit
