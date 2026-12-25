@@ -874,6 +874,8 @@ The next table counts the rows of a list. A gain of 1.0x is the same speed.
 
 **Where the two methods differ.** The collection filter on 100,000 rows takes 2.2 ms in BenchmarkDotNet and 0.7 ms in the processor-time run. A test program gives about 2 ms when it runs only this filter, and 0.7 ms when it runs smaller lists first. So the result depends on what the process ran before. The sort of 1,000 rows has a gain of 1.6x in BenchmarkDotNet and 2.8x in the processor-time run. A repeat gave the same two values. Without the profile optimization of the JIT, the processor time of v2 increases from 67 us to 98 us, which explains a part of the difference. The tables have the BenchmarkDotNet values, which are the lower gains in both cases.
 
+**The cost for the build.** We built an app with 300 filtered types of 9 properties five times with each version, without a running compiler. The processor time was 13.8 s with 1.18.0 and 19.6 s with v2 (medians). The generator itself takes 0.6 s of this, and the analyzer takes 0.3 s. The compiler needs the rest for the generated code. The app grows by about 4 KB for each type.
+
 ## 7. Files and modules
 
 No file may pass 400 lines. CI checks this for `QueryKit/` and `QueryKit.Generator/`.
