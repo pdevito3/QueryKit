@@ -43,6 +43,8 @@ public class Recipe
     public int Number { get; set; }
     public Guid AuthorId { get; set; }
     public Author Author { get; set; } = null!;
+    public Guid? ReviewerId { get; set; }
+    public Author? Reviewer { get; set; }
     public List<Ingredient> Ingredients { get; set; } = [];
 }
 
@@ -70,7 +72,7 @@ public static class Seed
                 directions: "Whisk and fry", tags: ["breakfast", "sweet"],
                 ingredients: [("flour", 10), ("egg", 0)],
                 sku: "001", serving: "Warm, with syrup", serveTime: new TimeOnly(8, 30, 0, 500),
-                notes: ["crispy", null]),
+                notes: ["crispy", null], reviewer: gordon),
             Recipe(2, "Beef Stew", gordon, rating: 3, price: 12.00m, vegetarian: false, Visibility.Public,
                 created: new DateTime(2024, 3, 1, 18, 30, 0, DateTimeKind.Utc), origin: null,
                 directions: "Simmer for hours", tags: ["dinner"],
@@ -82,7 +84,7 @@ public static class Seed
                 directions: "Knead and bake", tags: ["bread", "Winner"],
                 ingredients: [("salt", 5), ("flour", 3)],
                 sku: "003", serving: "Sliced", serveTime: new TimeOnly(12, 15, 30, 250),
-                nextId: G(1)),
+                nextId: G(1), reviewer: anon),
             Recipe(4, "Plain Water", anon, rating: 1, price: 0m, vegetarian: true, Visibility.Private,
                 created: new DateTime(2023, 12, 31, 23, 59, 0, DateTimeKind.Utc), origin: null,
                 directions: null, tags: [],
@@ -95,7 +97,7 @@ public static class Seed
     private static Recipe Recipe(int n, string title, Author author, int rating, decimal price, bool vegetarian,
         Visibility visibility, DateTime created, DateOnly? origin, string? directions, List<string> tags,
         (string Name, int Stock)[] ingredients, string sku, string? serving, TimeOnly? serveTime,
-        List<string?>? notes = null, Guid? nextId = null)
+        List<string?>? notes = null, Guid? nextId = null, Author? reviewer = null)
     {
         var id = G(n);
         return new Recipe
@@ -119,6 +121,8 @@ public static class Seed
             Number = n,
             AuthorId = author.Id,
             Author = author,
+            ReviewerId = reviewer?.Id,
+            Reviewer = reviewer,
             Ingredients = ingredients
                 .Select((x, i) => new Ingredient { Id = G(n * 100 + i), Name = x.Name, Stock = x.Stock, RecipeId = id })
                 .ToList(),
