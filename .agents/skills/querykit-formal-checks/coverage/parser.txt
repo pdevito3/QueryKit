@@ -1,12 +1,12 @@
 # The code that the check "parser" covers. Only `tools/formal.sh confirm parser` writes this file.
-commit 7bdf14742e50d193e990b19c46d65710ca920eaa
+commit bc67facf5bff3d2a63f8aab813455173dc67b0e8
 covers QueryKit/Syntax/*.cs
-d20c9d5ac86d8a27c2ad0793237246f53c34f216 QueryKit/Syntax/FilterLexer.cs
-e4300d22855ea0affa5b83220b0f757b2ecdb105 QueryKit/Syntax/FilterReader.cs
-8ec52fc281480e9026a8fe5e9aa77611220d80d6 QueryKit/Syntax/NameTable.cs
-cad8c0a41707211df995736ab9b39b009f2d4368 QueryKit/Syntax/ParenthesisScan.cs
+4e4388e1a77d2ee8af573e5832bdb33708647b95 QueryKit/Syntax/FilterLexer.cs
+bfed7a32112fe7c7283458a224e2a3ecb217aef2 QueryKit/Syntax/FilterReader.cs
+4689e6e7773e20ee761cb0a337a8f88e16eaafb9 QueryKit/Syntax/NameTable.cs
+40c6e64e73d73c924a6cfb6c641af69008b3aade QueryKit/Syntax/ParenthesisScan.cs
 b8370d2f53490481440416722923e3aea8efa1ec QueryKit/Syntax/ParseError.cs
-09baad493dd382becc6bdf16c56e70fe1f6fd4b6 QueryKit/Syntax/SortReader.cs
+e3a5a51340efde1b66e6f46d4fb6e8c22a25b8f5 QueryKit/Syntax/SortReader.cs
 4d18382cebc33903e163ffa22164e8c199cb112e QueryKit/Syntax/SyntaxBuffer.cs
 5b75ab2485bcbbc721b6dc4890096a62917af2e7 QueryKit/Syntax/SyntaxNode.cs
 495424f6473058f1ac417911370d128db0901590 QueryKit/Syntax/ValueFormats.cs
