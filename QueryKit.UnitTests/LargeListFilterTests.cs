@@ -182,7 +182,7 @@ public class LargeListFilterTests
         People(count).ApplyQueryKit(data).Select(x => x.Age).Should().Equal(4, 3, 2, 5, 0);
     }
 
-    // The forms that need the most stack for each character
+    // The forms that need the most stack for each character. The first compile of a process needs more stack than this shows (design.md 6.3).
     [Theory]
     [InlineData(256)]
     [InlineData(512)]
@@ -191,8 +191,8 @@ public class LargeListFilterTests
     {
         string[] filters =
         [
-            "Age >= 0" + Repeat(" && Age >= 0", 80), "Age < 0" + Repeat(" || Age >= 0", 80), "(Age" + Repeat(",Age", 200) + ") >= 0", "(Maybe" + Repeat("+Age", 200) + ") != Age",
-            Repeat("(Age>=0&&(Age<0||", 50) + "Age>=0" + Repeat("))", 50), Repeat("(Maybe!=Age&&(Maybe<Age||", 35) + "Age>=0" + Repeat("))", 35), "Me" + Repeat(".Me", 300) + ".Age>=0"
+            "Age >= 0" + Repeat(" && Age >= 0", 40), "Age < 0" + Repeat(" || Age >= 0", 40), "(Age" + Repeat(",Age", 120) + ") >= 0", "(Maybe" + Repeat("+Age", 120) + ") != Age",
+            Repeat("(Age>=0&&(Age<0||", 25) + "Age>=0" + Repeat("))", 25), Repeat("(Maybe!=Age&&(Maybe<Age||", 18) + "Age>=0" + Repeat("))", 18), "Me" + Repeat(".Me", 160) + ".Age>=0"
         ];
         var results = new List<int>();
         var rows = People(100);
@@ -210,7 +210,7 @@ public class LargeListFilterTests
         thread.Start();
         thread.Join();
 
-        filters.Should().OnlyContain(x => x.Length > 800 && x.Length <= RowFilter.MaximumLengthToCompile);
+        filters.Should().OnlyContain(x => x.Length > 400 && x.Length <= RowFilter.MaximumLengthToCompile);
         results.Should().Equal(100, 100, 100, 100, 100, 100, 100);
 
         static string Repeat(string text, int count) => string.Concat(Enumerable.Repeat(text, count));

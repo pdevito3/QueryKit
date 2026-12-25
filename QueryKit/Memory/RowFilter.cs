@@ -13,7 +13,7 @@ internal static class RowFilter
     public const int MinimumRowsToCompile = 20_000;
 
     /// <summary><c>Compile()</c> walks the tree with recursion. A filter of this many characters fits in the stack that .NET guarantees.</summary>
-    public const int MaximumLengthToCompile = 1_024;
+    public const int MaximumLengthToCompile = 512;
 
     /// <summary>
     /// True for a collection with many rows. Only these types are certain to count without work and without an exception. A lazy collection
