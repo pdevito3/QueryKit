@@ -261,6 +261,40 @@ public class ShapeTests
     }
 
     [Fact]
+    public void reads_the_result_of_an_operator_when_no_property_has_its_type()
+    {
+        var app = TestApp.Of("""
+            public class Money(int n)
+            {
+                public int N => n;
+                public static Sum operator +(Money a, Money b) => new(a.N + b.N);
+            }
+            public class Sum(int n)
+            {
+                public int N => n;
+                public static bool operator >(Sum a, Money b) => a.N > b.N;
+                public static bool operator <(Sum a, Money b) => a.N < b.N;
+            }
+            public abstract class Amount(int n)
+            {
+                public int N => n;
+                public static Amount operator +(Amount a, Amount b) => new Fee(a.N + b.N);
+                public static bool operator >(Amount a, Amount b) => a.N > b.N;
+                public static bool operator <(Amount a, Amount b) => a.N < b.N;
+            }
+            public class Fee(int n) : Amount(n);
+            public class Item { public int Id { get; set; } public Money Price { get; set; } = new(2); public Fee Fee { get; set; } = new(1); public Fee Tax { get; set; } = new(0); }
+            """, """
+            Item[] rows = [new() { Id = 1 }, new() { Id = 2, Tax = new(1) }];
+            Console.WriteLine(rows.ApplyQueryKitFilter("(Price + Price) > Price").Count());
+            Console.WriteLine(rows.ApplyQueryKitFilter("(Fee + Tax) > Fee").Single().Id);
+            """).Build();
+
+        app.Reports.Should().BeEmpty();
+        app.Run().Should().Equal("2", "2");
+    }
+
+    [Fact]
     public void finds_a_SoundsLike_method_for_a_context_that_only_run_time_code_names()
     {
         var data = new TestApp("""

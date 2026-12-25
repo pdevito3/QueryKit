@@ -639,6 +639,21 @@ To compare the objects themselves, use a custom operation with `ReferenceEquals`
 
 To compare the count with a number, use a count operator: `Tags #> 1`. To compare it with a property, add a derived property for the count, such as `x => x.Tags.Length` with the name `tag_count`, and write it on the left side: `tag_count == Stock`.
 
+### Use a custom operation for delegates and for lists of lists (break 63)
+
+This change applies to two filters on a list in memory that QueryKit 1.18.0 accepted:
+
+- A comparison of two delegates, such as two `Action` properties, throws a `QueryKitMetadataException`. The `QueryKitType` attribute in the message does not help here.
+- An in operator on a list of lists throws a `ParsingException`. An example is `Scores ^^ [1]`, where `Scores` is a `List<List<int>>`. QueryKit 1.18.0 already threw for `Scores == 1`.
+
+A custom operation can do both:
+
+```csharp
+config.CustomOperation<Game>((x, op, value) => x.Scores.Any(round => round.Contains((int)value))).HasQueryName("has_score");
+```
+
+Then write `has_score == 1`.
+
 ## Costs to know about
 
 - In an app that you publish with Native AOT, the generated code adds about 2.7 KB for each member of each type that you filter.

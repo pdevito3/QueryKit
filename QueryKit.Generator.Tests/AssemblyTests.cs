@@ -308,6 +308,10 @@ public class AssemblyTests
     [InlineData("public class Money : Base { public static Money operator +(Money a, Money b) => a; public static Money operator +(Money a, Extra b) => a; }", "Money", "the members that 'Money' inherits, because its base type 'Base' is in")]
     [InlineData("public class Money : IDeep { public static Money operator +(Money a, Money b) => a; public static Money operator +(Money a, Extra b) => a; }", "Money", "")]
     [InlineData("public class Factor : Base; public struct Sum { public static Sum operator *(Sum a, Factor b) => a; }", "Sum", "")]
+    [InlineData("public class Unit : Base; public class Money { public static Money operator +(Money a, Money b) => a; public static Money operator +(Money a, Unit b) => a; }", "Money", "")]
+    [InlineData("public class Unit : Base; public class Fee : Money; public class Money { public static Money operator +(Money a, Money b) => a; public static Money operator +(Money a, Unit b) => a; }", "Fee", "")]
+    [InlineData("public class Unit : Base; public class Fee : Money { public static Fee operator +(Fee a, Unit b) => a; public static Fee operator +(Fee a, Fee b) => a; } public class Money { public static Money operator +(Money a, Money b) => a; }", "Fee", "")]
+    [InlineData("public class Unit : Base; public class Money { public static Money operator +(Money a, Money b) => a; public static Money operator +(Money a, int b) => a; public static implicit operator Unit(Money a) => null!; }", "Money", "")]
     [InlineData("public struct Sum : IDeep { public static Sum operator +(Sum a, Sum b) => a; public static Sum operator +(Sum a, Extra b) => a; public static implicit operator Sum(Extra o) => default; public static implicit operator Extra(Sum o) => null!; }", "Sum", "")]
     public void a_member_whose_type_is_built_on_an_assembly_that_the_app_does_not_reference(string types, string part, string report)
     {

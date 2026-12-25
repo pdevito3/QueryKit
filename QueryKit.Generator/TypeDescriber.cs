@@ -25,6 +25,7 @@ internal sealed class TypeDescriber
     private readonly TypeNames _names;
     private readonly ValueKindFinder _kinds;
     private readonly Queue<(ITypeSymbol Type, int MaxDepth, Root Root)> _work = new();
+    private readonly Queue<(ITypeSymbol Type, int MaxDepth, Root Root)> _results = new();
     private readonly Dictionary<string, int> _depths = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Described> _described = new(StringComparer.Ordinal);
 
@@ -51,9 +52,17 @@ internal sealed class TypeDescriber
             describer.Add(root.Type, root.Type.Depth() + MaxExtraDepth, root);
         }
 
-        while (describer._work.Count > 0)
+        // A type is described once, so one that only an operator gives waits until no path can reach it.
+        while (describer._work.Count + describer._results.Count > 0)
         {
             cancellation.ThrowIfCancellationRequested();
+            if (describer._work.Count == 0)
+            {
+                var result = describer._results.Dequeue();
+                describer.Add(result.Type, result.MaxDepth, result.Root);
+                continue;
+            }
+
             var (type, maxDepth, root) = describer._work.Dequeue();
             describer.Describe(type, maxDepth, root);
         }
@@ -131,7 +140,13 @@ internal sealed class TypeDescriber
             return;
         }
 
-        var operators = type is INamedTypeSymbol owner && value is null && anonymous.Length == 0 ? _kinds.Operators(owner) : [];
+        var owner = value is null && anonymous.Length == 0 ? type as INamedTypeSymbol : null;
+        var operators = owner is null ? [] : _kinds.Operators(owner);
+        foreach (var result in owner is null ? [] : _kinds.Results(owner))
+        {
+            _results.Enqueue((result, maxDepth, root with { Kind = RootKind.Mention }));
+        }
+
         var kind = (value ?? type) is { IsValueType: true } compared ? _kinds.Of(compared, isShaped: true) : null;
         _described.Add(key, new Described(type, root, new TypeModel(
             _names.Id(type),

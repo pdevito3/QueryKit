@@ -73,6 +73,13 @@ internal sealed class ValueKindFinder(TypeNames names)
 
     /// <summary>The operators that a type declares, and then the ones of its base types, which C# also uses for the type.</summary>
     public IEnumerable<OperatorModel> Operators(INamedTypeSymbol type)
+        => Methods(type).Select(method => new OperatorModel(
+            Binary[method.Name].Expression, Binary[method.Name].Symbol, names.Of(method.Parameters[0].Type), names.Of(method.Parameters[1].Type), names.Of(method.ReturnType)));
+
+    /// <summary>The types that an operator of the type gives. A filter compares such a value, or adds to it.</summary>
+    public IEnumerable<ITypeSymbol> Results(INamedTypeSymbol type) => Methods(type).Select(method => method.ReturnType);
+
+    private IEnumerable<IMethodSymbol> Methods(INamedTypeSymbol type)
         => type.GetMembers().OfType<IMethodSymbol>()
             .Where(method => !IsNative(type) && method is { MethodKind: MethodKind.UserDefinedOperator, IsAbstract: false, IsVirtual: false, DeclaredAccessibility: Accessibility.Public, Parameters.Length: 2 }
                              && Binary.ContainsKey(method.Name)
@@ -80,9 +87,7 @@ internal sealed class ValueKindFinder(TypeNames names)
                              && names.Problem(method.ReturnType) is null
                              && !IsAmbiguous(type, method)
                              && method.Parameters.All(parameter => IsFound(method, parameter.Type)))
-            .Select(method => new OperatorModel(
-                Binary[method.Name].Expression, Binary[method.Name].Symbol, names.Of(method.Parameters[0].Type), names.Of(method.Parameters[1].Type), names.Of(method.ReturnType)))
-            .Concat(type.BaseType is { } parent ? Operators(parent) : []);
+            .Concat(type.BaseType is { } parent ? Methods(parent) : []);
 
     // C# has operators of its own for nint and nuint, and no filter has a value of these types to compare or add.
     private static bool IsNative(ITypeSymbol type) => type.SpecialType is SpecialType.System_IntPtr or SpecialType.System_UIntPtr;
@@ -96,8 +101,15 @@ internal sealed class ValueKindFinder(TypeNames names)
     }
 
     // To choose an operator, C# reads the base types of an operand, unless the operand declares this one alone.
+    // It also reads the base types of each type that another overload takes, or that the operand converts to.
     private static bool IsFound(IMethodSymbol method, ITypeSymbol operand)
-        => operand.GetMembers(method.Name) is { Length: 1 } own && own[0].Is(method) || operand.BaseTypes().All(parent => parent.Unknown() is null);
+        => operand.GetMembers(method.Name) is { Length: 1 } own && own[0].Is(method)
+           || operand.BaseTypes().Prepend(operand)
+               .SelectMany(type => type.GetMembers().OfType<IMethodSymbol>())
+               .Where(other => other.MethodKind == MethodKind.Conversion || other.Name == method.Name)
+               .SelectMany(other => other.Parameters.Select(parameter => parameter.Type).Append(other.ReturnType))
+               .Prepend(operand)
+               .All(type => type.BaseTypes().All(parent => parent.Unknown() is null));
 
     /// <summary>The positions of <see cref="Comparisons"/>.</summary>
     public static int ValueOf(string comparison) => Array.IndexOf(Comparisons, comparison);
