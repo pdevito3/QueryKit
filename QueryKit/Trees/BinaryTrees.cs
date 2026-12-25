@@ -23,6 +23,10 @@ internal static class BinaryTrees
 
     public static (Expression Left, Expression Right) WithArithmeticType(Expression left, Expression right) => WithOneType(left, right, NumberTypes.ForArithmetic);
 
+    /// <summary>Makes a V nullable when the other operand is a V?.</summary>
+    public static (Expression Left, Expression Right) WithSameNull(Expression left, Expression right)
+        => WithOneType(left, right, (a, b) => a == b ? a : null);
+
     /// <summary>Joins two operands as they are.</summary>
     public static Expression Join(ExpressionType kind, Expression left, Expression right)
     {

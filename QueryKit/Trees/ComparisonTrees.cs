@@ -103,10 +103,12 @@ internal static class ComparisonTrees
             value = TextTrees.WithCase(value, CaseInsensitiveMode.Lower);
         }
 
+        var needsText = op.NeedsText(left != item);
+        (left, value) = BinaryTrees.WithSameNull(left, value);
         var isNotEqual = op.Value == OperatorValue.NotEqual;
         var test = op.IsStringComparisonOperator() ? TextTrees.Match(op, left, value)
             : BinaryTrees.Join(isNotEqual ? ExpressionType.Equal : op.Kind, left, value);
-        if (op.NeedsText(left != item))
+        if (needsText)
         {
             test = Expression.AndAlso(BinaryTrees.Join(ExpressionType.NotEqual, item, TextTrees.Null), test);
         }

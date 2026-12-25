@@ -114,10 +114,11 @@ internal readonly ref struct ComparisonSteps(ComparisonOperator op, ref readonly
             return new ItemPairsStep(items, new TextPairStep((Operand<object>)item, (Operand<object>)right, positive, CaseInsensitiveMode.Lower), all);
         }
 
-        // An item keeps its type, so C# compares a V? only with a V?
+        // An item keeps its type, so a number compares only with a number of the same type. A V compares with a V?.
         (item, right) = Arithmetic.ToBigInteger(item, right);
-        return item.IsNullable == right.IsNullable
-            ? new ItemPairsStep(items, Pairs.Compare(positive, item, right, item.Type == right.Type), all)
+        var areSameType = item.NotNullType == right.NotNullType;
+        return areSameType || item.IsNullable == right.IsNullable
+            ? new ItemPairsStep(items, Pairs.Compare(positive, item, right, areSameType), all)
             : throw OperatorErrors.NotDefined(positive.Kind, item.Type, right.Type);
     }
 
