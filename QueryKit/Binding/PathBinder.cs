@@ -1,5 +1,6 @@
 namespace QueryKit.Binding;
 
+using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
 using Configuration;
 using Exceptions;
@@ -14,12 +15,12 @@ internal enum PropertyKind : byte
 }
 
 /// <summary>A name of a filter or a sort, resolved against the type of the row and the configuration.</summary>
-internal readonly struct BoundProperty(in BoundPath path = default)
+internal readonly struct BoundProperty(BoundPath? path = null)
 {
     public required PropertyKind Kind { get; init; }
 
     /// <summary>Set for a member and for a derived property.</summary>
-    public readonly BoundPath Path = path;
+    public BoundPath Path { get; } = path!;
 
     /// <summary>The names of the members joined with '.'. Null when there is no configuration that needs it.</summary>
     public string? MemberPath { get; init; }
@@ -119,9 +120,9 @@ internal readonly struct PathBinder(TypeShape row, IQueryKitConfiguration? confi
     }
 
     // The name of a member of a collection is a name of its items.
-    private bool TryResolveMembers(ReadOnlySpan<char> path, out BoundPath members, out string? unknownSegment)
+    private bool TryResolveMembers(ReadOnlySpan<char> path, [NotNullWhen(true)] out BoundPath? members, out string? unknownSegment)
     {
-        members = default;
+        members = null;
         unknownSegment = null;
         MemberShape[]? parents = null;
         var shape = row;
@@ -138,7 +139,7 @@ internal readonly struct PathBinder(TypeShape row, IQueryKitConfiguration? confi
 
             if (end < 0)
             {
-                members = new BoundPath(parents, member);
+                members = parents is null ? member.Path : new BoundPath(parents, member);
                 return true;
             }
 

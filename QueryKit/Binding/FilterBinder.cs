@@ -117,7 +117,7 @@ internal readonly ref struct FilterBinder<TClause, TBuilder> where TBuilder : st
             property = _paths.InsideConversion(property);
         }
 
-        ref readonly var path = ref property.Path;
+        var path = property.Path;
         if (value.Kind == NodeKind.Bare && (path.Type.IsCollection || !IsGuid(path.Type)) && IsPropertyName(value))
         {
             var right = _paths.ResolveOnRight(value.Text.In(_filter));
@@ -150,10 +150,12 @@ internal readonly ref struct FilterBinder<TClause, TBuilder> where TBuilder : st
         return value.Text.In(_filter).Contains('.') || !bool.TryParse(text, out _) && _paths.IsProperty(text);
     }
 
-    private TClause CompareProperties(in BoundProperty left, ComparisonOperator op, in BoundPath right)
-        => _builder.Compare(new BoundComparison(in left.Path, in right)
+    private TClause CompareProperties(in BoundProperty left, ComparisonOperator op, BoundPath right)
+        => _builder.Compare(new BoundComparison
         {
             Operator = op,
+            Left = left.Path,
+            Right = right,
             LeftAsText = op.IsStringComparisonOperator() && IsGuid(left.Path.Type),
             RightAsText = op.IsStringComparisonOperator() && IsGuid(right.Type),
             CaseMode = CaseMode(op, left.Path.ReadsItems ? null : left.MemberPath),
@@ -162,10 +164,11 @@ internal readonly ref struct FilterBinder<TClause, TBuilder> where TBuilder : st
 
     private TClause CompareValue(in BoundProperty property, TextSpan name, ComparisonOperator op, in SyntaxNode value, string? casePath)
     {
-        ref readonly var path = ref property.Path;
-        return _builder.Compare(new BoundComparison(in path)
+        var path = property.Path;
+        return _builder.Compare(new BoundComparison
         {
             Operator = op,
+            Left = path,
             LeftAsText = op.IsStringComparisonOperator() && IsGuid(path.Type),
             Value = IsWholeCollection(path, op, value) ? BindNullCollection(path, op)
                 : _values.Bind(value, op, path.Type, name, property.Mapping),
@@ -175,11 +178,11 @@ internal readonly ref struct FilterBinder<TClause, TBuilder> where TBuilder : st
     }
 
     // == null and != null on a collection compare the collection. On a path through a collection, they compare each item.
-    private static bool IsWholeCollection(in BoundPath path, ComparisonOperator op, in SyntaxNode value)
+    private static bool IsWholeCollection(BoundPath path, ComparisonOperator op, in SyntaxNode value)
         => value is { Kind: NodeKind.Null, Flags: NodeFlags.None } && op.Value is OperatorValue.Equal or OperatorValue.NotEqual
             && path is { ReadsItems: false, Type.IsCollection: true, Body: null or System.Linq.Expressions.MemberExpression };
 
-    private static BoundValue BindNullCollection(in BoundPath path, ComparisonOperator op)
+    private static BoundValue BindNullCollection(BoundPath path, ComparisonOperator op)
         => path.Body is not null || path.Last.AllowsNull
             ? new BoundValue(BoundValueKind.NullCollection, path.Type.Shape, null)
             : throw new QueryKitParsingException(

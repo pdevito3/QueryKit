@@ -4,12 +4,12 @@ using System.Linq.Expressions;
 using Generated;
 
 /// <summary>What a name of a filter reads: the members on the way to a value, or the lambda of a derived property.</summary>
-internal readonly struct BoundPath
+internal sealed class BoundPath
 {
     private readonly MemberShape[]? _parents;
     private readonly MemberShape? _last;
 
-    /// <param name="parents">Null for a path of one member, so that it allocates nothing.</param>
+    /// <param name="parents">Null for a path of one member, so that it needs no array.</param>
     /// <param name="last">The member with the value.</param>
     public BoundPath(MemberShape[]? parents, MemberShape last)
     {

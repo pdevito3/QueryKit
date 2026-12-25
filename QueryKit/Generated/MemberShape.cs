@@ -10,6 +10,8 @@ using Trees;
 [EditorBrowsable(EditorBrowsableState.Never)]
 public abstract class MemberShape
 {
+    private BoundPath? _path;
+
     private protected MemberShape(string name, bool allowsNull)
     {
         Name = name;
@@ -26,6 +28,10 @@ public abstract class MemberShape
 
     /// <summary>The shape of the member's own type.</summary>
     public abstract TypeShape Shape { get; }
+
+    /// <summary>The path of this member alone, kept until a later registration changes the shape of the type.</summary>
+    internal BoundPath Path
+        => _path is { } path && path.Type.Shape == OperandType.Of(Shape).Shape ? path : _path = new BoundPath(null, this);
 
     /// <summary>False when the loaded version of the assembly does not have the member that the shape was built with.</summary>
     internal abstract bool Exists { get; }
