@@ -27,7 +27,7 @@ public class InheritedOperatorTests
         ["Bill == Shop"] = x => x.Bill == x.Shop,
         ["Home == Bill"] = x => x.Home == x.Bill,
         ["Home != Place"] = x => x.Home != x.Place,
-        ["Bill == Any"] = x => x.Bill == x.Any,
+        ["Bill == Any"] = x => ReferenceEquals(x.Bill, x.Any),
         ["Box == OtherBox"] = x => x.Box == x.OtherBox,
         ["Box == Place"] = x => x.Box == x.Place,
         ["Bills == Place"] = x => x.Bills.Any(bill => bill == x.Place),
