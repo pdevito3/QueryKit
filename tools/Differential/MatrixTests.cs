@@ -175,6 +175,17 @@ public class MatrixTests
     }
 
     [Fact]
+    public void Every_mixed_filter()
+    {
+        Expect(Mixed.Filters.Length * Mixed.Rows.Count, () =>
+        {
+            foreach (var filter in Mixed.Filters)
+            for (var i = 0; i < Mixed.Rows.Count; i++)
+                Recorder.Filter($"mixed/row {i}", filter, null, [Mixed.Rows[i]]);
+        });
+    }
+
+    [Fact]
     public void Every_filter_with_every_configuration() => ForEachConfig("filter", Filters, Filter);
 
     [Fact]

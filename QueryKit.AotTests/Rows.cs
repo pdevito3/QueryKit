@@ -38,6 +38,9 @@ public record Load(int Kilos)
     public static bool operator <(Load? a, Load? b) => a?.Kilos < b?.Kilos;
 }
 
+/// <summary>Uses the operators of its base class.</summary>
+public record Truck(int Kilos) : Load(Kilos);
+
 public class Email(string value)
 {
     public string Value { get; } = value;
@@ -91,6 +94,7 @@ public class Everything<V> where V : struct
     public V? MaybeOwn { get; set; } = default(V);
     public Load Load { get; set; } = new(5);
     public Load? MaybeLoad { get; set; }
+    public Truck Truck { get; set; } = new(6);
     public string Text { get; set; } = "t";
     public string? MaybeText { get; set; }
     public bool Bool { get; set; }

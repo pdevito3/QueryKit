@@ -566,9 +566,9 @@ A text operator changes too. `Id @= ParentId` now looks for the `Guid` in `Paren
 
 This change applies to members of the types `ushort`, `uint`, and `ulong`, and to an `sbyte` beside a `byte`. QueryKit 1.18.0 changed a negative number to a large one for these types. In a list in memory, `Balance < Stock` skipped a row with a `Balance` of -1 when `Stock` is a `uint`. Now it finds the row, as a database does.
 
-Arithmetic on these types can also give a negative number. When `Stock` is 2, `(Stock - 5) > 0` is false. In a list in memory, a `ulong` divided by a number can have a fraction, as in PostgreSQL.
+Arithmetic on these types can also give a negative number. When `Stock` is 2, `(Stock - 5) > 0` is false. In a list in memory, a `ulong` divided by a number can have a fraction, as in PostgreSQL. A large result is also correct: `(Hits * Hits) > 5` finds each large `Hits`. QueryKit 1.18.0 kept only a part of a result that did not fit in a `ulong`. The largest result is about 7.9e28. A larger one becomes that number, so do not compare it with a larger `double`.
 
-In a database, this changes only a filter with a negative number, such as `(Stock + -1) > 0`. The SQL of QueryKit 1.18.0 had 4294967295 in the place of -1.
+In a database, this changes only a filter with a negative number, such as `(Stock + -1) > 0` or `(Stock + (1 - 5)) > 0`. The SQL of QueryKit 1.18.0 had 4294967295 in the place of -1.
 
 A list with `AsQueryable()` still gives the old result. Call `ApplyQueryKitFilter` on the list itself.
 
@@ -587,6 +587,36 @@ Tags !^^ Author.Tags && Tags #>= 0 && Author.Tags #>= 0
 A derived property that returns a `bool` works with `^^` and the other in operators, such as `is_adult ^^ [true, false]`. QueryKit 1.18.0 threw a `ParsingException`.
 
 A derived property can also return a `bool` for each item of a collection, such as `x => x.Parts.Select(part => part.InStock == (part.Stock > 0))`. In a database, QueryKit 1.18.0 gave wrong rows for this property with a list of two values. Check the results of such a filter after the upgrade.
+
+### A derived class uses the operators of its base class (break 61)
+
+This change applies to a class whose base class declares operators, such as a value object:
+
+```csharp
+public abstract class Place
+{
+	public static bool operator ==(Place? left, Place? right) => left?.City == right?.City;
+	// ...
+}
+
+public class Address : Place { }
+```
+
+When `BillTo` and `ShipTo` have the type `Address`, `BillTo == ShipTo` now calls the operator of `Place`, as C# does. For rows in memory, QueryKit 1.18.0 looked if both were the same object. So it did not find two objects with the same city. The other operators of a base class, such as `>` and `+`, work too. QueryKit 1.18.0 threw a `ParsingException` for them.
+
+The same is true for a property with `HasConversion<string>()`. When only the base class of `Email` declares `==`, `Email == "a@x.com"` now finds rows in memory. QueryKit 1.18.0 found none.
+
+The SQL and the rows of a database are the same.
+
+Check the operators of your base classes. If an operator does not accept null, the filter throws the same exception as your operator. `BillTo == null` and a sort do not call an operator of a base class.
+
+To compare the objects themselves, use a custom operation with `ReferenceEquals`.
+
+### Compare the count of a string array with a count operator (break 62)
+
+`Length` of a `string[]` or an `ImmutableArray<string>` does not work on the right side of a comparison or in arithmetic. `Stock == Tags.Length` throws an `UnknownFilterPropertyException`, and `(Tags.Length + 1) > 2` throws a `ParsingException`. QueryKit 1.18.0 gave rows for a list in memory and threw an exception for a database.
+
+To compare the count with a number, use a count operator: `Tags #> 1`. To compare it with a property, add a derived property for the count, such as `x => x.Tags.Length` with the name `tag_count`, and write it on the left side: `tag_count == Stock`.
 
 ## Costs to know about
 

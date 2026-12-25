@@ -5,6 +5,7 @@ using System.Linq.Expressions;
 using Binding;
 using Generated;
 using Operators;
+using Trees;
 
 /// <summary>Makes the steps, the operands, and the sort keys for one type. No caller sees the type argument.</summary>
 internal abstract class TypeSteps
@@ -157,10 +158,9 @@ internal class ObjectSteps<T> : TypeSteps<T>
             return new ObjectListStep<T>((List<T>)clause.Value!, op.IsNegative);
         }
 
-        var (row, value) = (Row, Constant(clause.Value));
-        return clause.Value is null && op.IsEquality && Arithmetic.UserOperator(op.Kind, row, value) is null
+        return clause.Value is null && op.IsEquality && BinaryTrees.UserOperator(op.Kind, typeof(T), typeof(T), isNullCheck: true) is null
             ? new NullStep(isNegative: op.IsNegative)
-            : Pairs.Compare(op, row, value, areSameType: true);
+            : Pairs.Compare(op, Row, Constant(clause.Value), areSameType: true);
     }
 
     public override PairStep? Compare(ComparisonOperator op, Operand left, Operand right) => null;

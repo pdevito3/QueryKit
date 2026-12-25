@@ -15,7 +15,7 @@ internal static class Samples
 
     public static Everything<Money> Others() => new()
     {
-        Own = new Money(3), MaybeOwn = new Money(3), Text = "T/a", MaybeText = "T/a", Bool = true, MaybeBool = true, Char = 'C', MaybeChar = 'C',
+        Own = new Money(3), MaybeOwn = new Money(3), Truck = new Truck(4), Text = "T/a", MaybeText = "T/a", Bool = true, MaybeBool = true, Char = 'C', MaybeChar = 'C',
         Size = Size.Small, MaybeSize = Size.Small, SByte = -3, MaybeSByte = -3, Byte = 200, MaybeByte = 200, Short = -300, MaybeShort = -300,
         UShort = 60000, MaybeUShort = 60000, Int = -7, MaybeInt = -7, UInt = uint.MaxValue, MaybeUInt = uint.MaxValue, Long = -8, MaybeLong = -8,
         ULong = ulong.MaxValue, MaybeULong = ulong.MaxValue, Int128 = -9, MaybeInt128 = -9, UInt128 = 9, MaybeUInt128 = 9, Half = (Half)2.5,

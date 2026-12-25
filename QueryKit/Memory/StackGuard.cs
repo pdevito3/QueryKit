@@ -2,6 +2,7 @@ namespace QueryKit.Memory;
 
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
+using Binding;
 using Exceptions;
 using Generated;
 
@@ -48,6 +49,8 @@ internal static class StackGuard
 /// </summary>
 internal sealed class GuardedOperand<V>(Operand<V> inner) : Operand<V>(inner.Type)
 {
+    public override NumberKind Number => inner.Number;
+
     public override bool TryRead(object? row, [MaybeNullWhen(false)] out V value)
     {
         RuntimeHelpers.EnsureSufficientExecutionStack();

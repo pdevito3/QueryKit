@@ -61,7 +61,8 @@ This version has breaking changes. Read the [migration guide](migration.md) befo
 - Two `Guid` properties compare, such as `Id == ParentId`.
 - An item of a collection compares with a property that differs only in null, such as an `int` with an `int?`.
 - A null text in a collection does not stop a filter of rows in memory. It does not contain any text.
-- A negative number compares correctly with a `uint` or another unsigned number for rows in memory, and unsigned arithmetic can give a negative number. In a database, `(Stock + -1) > 0` works for a `uint`.
+- A negative number compares correctly with a `uint` or another unsigned number for rows in memory, and unsigned arithmetic can give a negative number. In a database, `(Stock + -1) > 0` and `(Stock + (1 - 5)) > 0` work for a `uint`.
+- For rows in memory, two properties of a derived class compare with the operator that the base class declares, as in C#. `BillTo == ShipTo` finds two addresses that are equal, and not only the same object.
 - In a database, a null array has no items when a filter compares it with another array. `Tags !^^ Author.Tags` finds a row with a null `Tags`.
 - A filter or a sort that reads the items of a type that is a collection of itself, such as a `JObject`, throws a `QueryKitParsingException`. In 1.18.0 it did not end.
 - The texts that you set in `SoundsLikeOperator` and `DoesNotSoundLikeOperator` work.

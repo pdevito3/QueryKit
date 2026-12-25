@@ -5,6 +5,7 @@ using System.Numerics;
 using Binding;
 using Generated;
 using Operators;
+using Trees;
 
 /// <summary>Calculates with two operands, with no boxed number.</summary>
 internal static class Arithmetic
@@ -29,10 +30,11 @@ internal static class Arithmetic
 
     public static Operand Calculate(ExpressionType kind, Operand left, Operand right)
     {
-        (left, right) = Convert(left, right, NumberTypes.ForArithmeticInMemory(left.NotNullType, right.NotNullType));
-        return OfNumbers(kind, left, right)
+        var (type, result) = left.Number.With(right.Number);
+        (left, right) = Convert(left, right, type);
+        return OfNumbers(kind, left, right, result)
             ?? Array.Find(TimeOperators, op => op.Fits(kind, left, right))?.On(left, right)
-            ?? UserOperator(kind, left, right)?.On(left, right)
+            ?? BinaryTrees.UserOperator(kind, left.Type, right.Type)?.Call.On(left, right)
             ?? throw OperatorErrors.NotDefined(kind, left.Type, right.Type);
     }
 
@@ -46,30 +48,22 @@ internal static class Arithmetic
         _ when left.IsNullable != right.IsNullable => (left, right),
         (Operand<BigInteger>, Operand<long> or Operand<ulong>) => (left, To<BigInteger>(right)),
         (Operand<long> or Operand<ulong>, Operand<BigInteger>) => (To<BigInteger>(left), right),
+        (Operand<BigInteger>, Operand<decimal>) when right.Number.Type == typeof(ulong) => (left, To<BigInteger>(right)),
+        (Operand<decimal>, Operand<BigInteger>) when left.Number.Type == typeof(ulong) => (To<BigInteger>(left), right),
         _ => (left, right)
     };
 
-    /// <summary>Finds an operator that one of the types declares.</summary>
-    public static OperatorCall? UserOperator(ExpressionType kind, Operand left, Operand right)
-    {
-        var (leftType, rightType) = (left.NotNullType, right.NotNullType);
-        return leftType.IsPrimitive || leftType == typeof(string) || rightType.IsArray ? null
-            : Find(leftType) ?? (leftType == rightType ? null : Find(rightType));
-
-        OperatorCall? Find(Type declaring) => Array.Find(QueryKitMetadata.Of(declaring).Operators, op => op.Call.Fits(kind, left, right))?.Call;
-    }
-
     // A byte, an sbyte, and a char have no arithmetic of their own
-    private static Operand? OfNumbers(ExpressionType kind, Operand left, Operand right)
-        => Of<short>(kind, left, right) ?? Of<ushort>(kind, left, right)
-            ?? Of<int>(kind, left, right) ?? Of<uint>(kind, left, right)
-            ?? Of<long>(kind, left, right) ?? Of<ulong>(kind, left, right)
-            ?? Of<float>(kind, left, right) ?? Of<double>(kind, left, right) ?? Of<decimal>(kind, left, right)
-            ?? Of<Half>(kind, left, right) ?? Of<Int128>(kind, left, right) ?? Of<UInt128>(kind, left, right)
-            ?? Of<BigInteger>(kind, left, right);
+    private static Operand? OfNumbers(ExpressionType kind, Operand left, Operand right, NumberKind? result)
+        => Of<short>(kind, left, right, result) ?? Of<ushort>(kind, left, right, result)
+            ?? Of<int>(kind, left, right, result) ?? Of<uint>(kind, left, right, result)
+            ?? Of<long>(kind, left, right, result) ?? Of<ulong>(kind, left, right, result)
+            ?? Of<float>(kind, left, right, result) ?? Of<double>(kind, left, right, result) ?? Of<decimal>(kind, left, right, result)
+            ?? Of<Half>(kind, left, right, result) ?? Of<Int128>(kind, left, right, result) ?? Of<UInt128>(kind, left, right, result)
+            ?? Of<BigInteger>(kind, left, right, result);
 
-    private static Operand? Of<V>(ExpressionType kind, Operand left, Operand right) where V : struct, INumber<V>
-        => left is Operand<V> a && right is Operand<V> b ? new CalculatedOperand<V>(kind, a, b) : null;
+    private static Operand? Of<V>(ExpressionType kind, Operand left, Operand right, NumberKind? result) where V : struct, INumber<V>
+        => left is Operand<V> a && right is Operand<V> b ? new CalculatedOperand<V>(kind, a, b, result) : null;
 
     private static Operand Convert(Operand from, Type type)
         => from.NotNullType == type ? from : Type.GetTypeCode(type) switch
@@ -98,14 +92,20 @@ internal static class Arithmetic
         Operand<long> number => new ConvertedOperand<long, V>(number),
         Operand<ulong> number => new ConvertedOperand<ulong, V>(number),
         Operand<float> number => new ConvertedOperand<float, V>(number),
+        Operand<decimal> number => new ConvertedOperand<decimal, V>(number),
         _ => new ConvertedOperand<double, V>((Operand<double>)from)
     };
 }
 
 /// <summary>Arithmetic on two numbers of one type. It is null when a side is null.</summary>
-internal sealed class CalculatedOperand<V>(ExpressionType kind, Operand<V> left, Operand<V> right) : Operand<V>(left.IsNullable ? left.Type : right.Type)
-    where V : struct, INumber<V>
+/// <param name="number">The kind of the result when a ulong is part of it.</param>
+internal sealed class CalculatedOperand<V>(ExpressionType kind, Operand<V> left, Operand<V> right, NumberKind? number)
+    : Operand<V>(left.IsNullable ? left.Type : right.Type) where V : struct, INumber<V>
 {
+    private readonly bool _hasULong = number is not null;
+
+    public override NumberKind Number => number ?? base.Number;
+
     public override bool TryRead(object? row, out V value)
     {
         value = default;
@@ -122,6 +122,8 @@ internal sealed class CalculatedOperand<V>(ExpressionType kind, Operand<V> left,
 
         value = kind switch
         {
+            _ when typeof(V) == typeof(decimal) && _hasULong
+                => V.CreateTruncating(UnsignedArithmetic.Calculate(kind, decimal.CreateTruncating(a), decimal.CreateTruncating(b))),
             ExpressionType.Add => a + b,
             ExpressionType.Subtract => a - b,
             ExpressionType.Multiply => a * b,
@@ -136,12 +138,16 @@ internal sealed class CalculatedOperand<V>(ExpressionType kind, Operand<V> left,
 internal sealed class ConvertedOperand<TFrom, V>(Operand<TFrom> from) : Operand<V>(from.IsNullable ? typeof(V?) : typeof(V))
     where TFrom : struct, INumber<TFrom> where V : struct, INumber<V>
 {
+    private readonly bool _hasLimit = from.Number.HasULong && from.NotNullType != typeof(ulong);
+
     public override bool TryRead(object? row, out V value)
     {
         var hasValue = from.TryRead(row, out var number);
 
         // A C# conversion from a double to a decimal throws OverflowException, and CreateTruncating does not
-        value = typeof(V) == typeof(decimal) ? V.CreateChecked(number) : V.CreateTruncating(number);
+        value = typeof(V) != typeof(decimal) ? V.CreateTruncating(number)
+            : _hasLimit && UnsignedArithmetic.Limit(double.CreateTruncating(number)) is { } limit ? V.CreateChecked(limit)
+            : V.CreateChecked(number);
         return hasValue;
     }
 }

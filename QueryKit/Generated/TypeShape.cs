@@ -24,7 +24,7 @@ public abstract class TypeShape
     /// <summary>In the order of a lookup: properties before fields, and the members of the type before inherited ones.</summary>
     internal MemberShape[] Members { get; private protected set; }
 
-    /// <summary>The operators that the type declares.</summary>
+    /// <summary>The operators that the type declares, and then the ones of its base types.</summary>
     internal abstract UserOperator[] Operators { get; }
 
     /// <summary>What a filter or a sort of rows in memory does with values of the type.</summary>

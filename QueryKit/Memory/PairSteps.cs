@@ -3,6 +3,7 @@ namespace QueryKit.Memory;
 using Configuration;
 using Generated;
 using Operators;
+using Trees;
 
 /// <summary>Compares two operands. For the items of a collection, the left operand reads an item and the right one reads the row.</summary>
 internal abstract class PairStep : Step
@@ -103,7 +104,7 @@ internal static class Pairs
     /// <exception cref="InvalidOperationException">C# cannot compare the two types.</exception>
     public static PairStep Compare(ComparisonOperator op, Operand left, Operand right, bool areSameType)
         => (areSameType && !left.Type.IsArray ? QueryKitMetadata.Of(left.NotNullType).InMemory.Compare(op, left, right) : null)
-            ?? Arithmetic.UserOperator(op.Kind, left, right)?.Compare(left, right)
+            ?? BinaryTrees.UserOperator(op.Kind, left.Type, right.Type)?.Call.Compare(left, right)
             ?? (op.IsEquality && CanBeSameObject(left.Type, right.Type)
                 ? new ReferencePairStep((Operand<object>)left, (Operand<object>)right, op.IsNegative)
                 : throw OperatorErrors.NotDefined(op.Kind, left.Type, right.Type));

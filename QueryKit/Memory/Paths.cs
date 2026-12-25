@@ -178,7 +178,7 @@ internal static class Paths
 
     // HasValue of a null is false, and not null
     private static bool IsHasValue(BoundPath path)
-        => path.Last.Name == "HasValue" && !path.Parents.IsEmpty && path.Parents[^1].Shape is var owner && owner.NotNull != owner;
+        => path.Last.Name == "HasValue" && !path.Parents.IsEmpty && OperandType.Of(path.Parents[^1].Shape).Shape is var owner && owner.NotNull != owner;
 
     public static Step? TestLambda(BoundPath path, in BoundClause clause, bool all)
     {

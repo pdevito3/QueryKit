@@ -98,6 +98,13 @@ internal readonly ref struct ArithmeticBinder(ReadOnlySpan<char> filter, ref rea
 
     private bool Add(NodeKind kind)
     {
+        // A tree finds only the negative numbers that the terms have, so 1 - 5 becomes -4 here
+        if (kind == NodeKind.Subtract && Terms is [.., { Number: int left }, { Number: int right }])
+        {
+            Terms.RemoveRange(Terms.Count - 2, 2);
+            return Add(left - right);
+        }
+
         Terms.Add(new BoundTerm(null, null, kind switch
         {
             NodeKind.Add => ExpressionType.Add,
