@@ -35,12 +35,11 @@ internal static class ListTrees
 
     private static IFilterValue? Parameter(Expression list) => (list as MemberExpression)?.Expression is ConstantExpression { Value: IFilterValue parameter } ? parameter : null;
 
+    /// <summary>The items of a list from <see cref="Create"/>, or null for a property.</summary>
+    public static IEnumerable? Items(Expression list) => (Parameter(list) is { } parameter ? parameter.Value : (list as ConstantExpression)?.Value) as IEnumerable;
+
     /// <summary>True when a list from <see cref="Create"/> has a null.</summary>
-    public static bool HasNull(Expression list)
-    {
-        var items = Parameter(list) is { } parameter ? parameter.Value : (list as ConstantExpression)?.Value;
-        return items is IEnumerable values && values.Cast<object?>().Contains(null);
-    }
+    public static bool HasNull(Expression list) => Items(list)?.Cast<object?>().Contains(null) == true;
 
     /// <summary>Reads the list that a caller of <see cref="ComparisonOperator.GetExpression{T}"/> gives as an array or as a constant.</summary>
     public static Expression FromCaller(ComparisonOperator op, OperandType left, Expression right, CaseInsensitiveMode mode)

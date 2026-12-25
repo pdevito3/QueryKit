@@ -123,17 +123,54 @@ internal static class ComparisonTrees
     {
         if (!type.IsCollection)
         {
-            return IsInList(op, left, type.Shape, list, mode);
+            return IsComputedBool(left, left.Type)
+                ? Negate(op, IsAnyBoolIn(left, type.Shape, list))
+                : IsInList(op, left, type.Shape, list, mode);
         }
 
         var item = Expression.Parameter(type.Shape.Type, "z");
         var isIn = ComparisonOperator.Get(OperatorValue.In, op.CaseInsensitive);
-        var isInList = IsInList(isIn, item, type.Shape, list, mode);
+        var isInList = IsComputedBool(left, item.Type) ? IsAnyBoolIn(item, type.Shape, list) : IsInList(isIn, item, type.Shape, list, mode);
         var matches = AnyOrAll(op, left, type.Shape, isInList, item);
-        Expression test = op.IsNegative ? Expression.Not(matches) : matches;
+        var test = Negate(op, matches);
         return left is MemberExpression && list is not ConstantExpression && isInList is MethodCallExpression
             ? WithNullCollections(op, left, type.Shape, list, test)
             : test;
+    }
+
+    private static Expression Negate(ComparisonOperator op, Expression test) => op.IsNegative ? Expression.Not(test) : test;
+
+    // EF Core writes no parentheses around a test before IN or = ANY, so SQL reads "a = b IN (TRUE)" as "a = (b IN (TRUE))".
+    private static bool IsComputedBool(Expression source, Type type) => (Nullable.GetUnderlyingType(type) ?? type) == typeof(bool) && !IsMember(source);
+
+    // A member, or a collection of a member, such as x.Kids.Select(y => y.Active)
+    private static bool IsMember(Expression source) => source switch
+    {
+        MemberExpression => true,
+        MethodCallExpression { Arguments: [.., LambdaExpression select] } => IsMember(select.Body),
+        MethodCallExpression { Arguments: [.., UnaryExpression { Operand: LambdaExpression select }] } => IsMember(select.Body),
+        _ => false,
+    };
+
+    // value == true AndAlso the list has true, or the same with false and with null
+    private static Expression IsAnyBoolIn(Expression value, TypeShape shape, Expression list)
+    {
+        var known = ListTrees.Items(list)?.Cast<object?>().ToList();
+        Expression? test = null;
+        foreach (var option in AllowsNull(value.Type) ? new object?[] { true, false, null } : [true, false])
+        {
+            if (known?.Contains(option) == false)
+            {
+                continue;
+            }
+
+            var constant = Expression.Constant(option, value.Type);
+            Expression matches = Expression.Equal(value, constant);
+            matches = known is null ? Expression.AndAlso(matches, shape.Contains(list, constant)) : matches;
+            test = test is null ? matches : Expression.OrElse(test, matches);
+        }
+
+        return test ?? Expression.Constant(false);
     }
 
     // Npgsql compares two primitive collections with && or <@, and the answer for a null collection is null.

@@ -539,6 +539,12 @@ To leave these rows out, compare the count of each array, because the count of a
 Tags !^^ Author.Tags && Tags #>= 0 && Author.Tags #>= 0
 ```
 
+### A computed bool works with a list (break 72)
+
+A derived property that returns a `bool` works with `^^` and the other in operators, such as `is_adult ^^ [true, false]`. QueryKit 1.18.0 threw a `ParsingException`.
+
+A derived property can also return a `bool` for each item of a collection, such as `x => x.Parts.Select(part => part.InStock == (part.Stock > 0))`. In a database, QueryKit 1.18.0 gave wrong rows for this property with a list of two values. Check the results of such a filter after the upgrade.
+
 ## Costs to know about
 
 - In an app that you publish with Native AOT, the generated code adds about 2.7 KB for each member of each type that you filter.

@@ -537,6 +537,7 @@ EF Core keys its query cache on the tree. A different shape gives different SQL 
 | Guids in a collection | `x.Kids.Select(y => y.Id).Any(z => z == ...)`. Only a text operator adds `ToString()` |
 | `Tags !^^ Author.Tags` | `(x.Tags == null) OrElse ((x.Author.Tags == null) OrElse Not(x.Tags.Any(z => x.Author.Tags.Contains(z))))` |
 | `Age ^^ [1, 2]` | `Constant(InListValues<int>).Contains(x.Age)` |
+| `adult ^^ [true, false]`, with the derived property `x.Age > 17` | `((x.Age > 17) == True) OrElse ((x.Age > 17) == False)` |
 | `HasConversion<string>` | `x.Email == new Email("a")` |
 | `^^` and SoundsLike, custom operations, property lists | As v1, checked by the recorded corpus (section 8) |
 | An ignored clause | `True == True` |
@@ -944,6 +945,7 @@ Rules that copied an odd behavior of v1, and now follow one plain rule:
 51. For rows in memory, a null on the path is a null value, and a null collection has no items. The filter gives the rows of a database (section 6.2). v1 threw `NullReferenceException`, `ArgumentNullException`, or `InvalidOperationException`. A relation that the app did not load is null too, so the filter no longer throws for it. The tree and the SQL are the same.
 70. A signed number compares with an unsigned one by its value, and unsigned arithmetic can give a negative number. In v1, -1 beside a `uint` was 4294967295, so rows in memory were wrong. The same is true in SQL for a negative number in the text of the filter beside an unsigned member.
 71. In a database, a null array has no items when it is compared with another array: `Tags !^^ Author.Tags` and `Tags %^^ Author.Tags` match a row with a null `Tags`. The same is true for a list in a parameter, such as `Tags !^^ ["a"]`. In v1, the SQL gave null for the row, so the filter did not find it. Section 6.2 has the tree.
+72. A computed `bool` works with the in operators in a database. EF Core writes no parentheses around a test before `IN` or `= ANY`, so the SQL threw or gave wrong rows. v1 refused such a filter for a derived `bool`, and gave wrong rows for a derived collection, such as `x.Kids.Select(y => y.Active == (y.Age > 1))`. The tree now compares the `bool` with each value of the list.
 
 Configuration:
 
