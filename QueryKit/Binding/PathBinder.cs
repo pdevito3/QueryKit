@@ -44,7 +44,9 @@ internal readonly struct PathBinder(TypeShape row, IQueryKitConfiguration? confi
 
     /// <summary>Resolves a name where a query name is valid.</summary>
     public BoundProperty Resolve(ReadOnlySpan<char> name)
-        => Resolve(name, _mappings is null ? null : QueryKitPropertyMappings.FindByQueryName(_mappings.PropertyMappings, name)?.Name);
+        => config is null
+            ? ResolveMember(name)
+            : Resolve(name, _mappings is null ? null : QueryKitPropertyMappings.FindByQueryName(_mappings.PropertyMappings, name)?.Name);
 
     /// <summary>Resolves a name on the right side of a comparison, where the query name of a property is not valid.</summary>
     public BoundProperty ResolveOnRight(ReadOnlySpan<char> name) => Resolve(name, null);
@@ -76,6 +78,11 @@ internal readonly struct PathBinder(TypeShape row, IQueryKitConfiguration? confi
 
         return new BoundProperty(property.Path.Parent) { Kind = property.Kind, MemberPath = path[..end], Mapping = mapping };
     }
+
+    private BoundProperty ResolveMember(ReadOnlySpan<char> name)
+        => TryResolveMembers(name, out var members, out var unknownSegment)
+            ? new BoundProperty(members) { Kind = PropertyKind.Member }
+            : new BoundProperty { Kind = PropertyKind.Unknown, UnknownSegment = unknownSegment };
 
     private BoundProperty Resolve(ReadOnlySpan<char> name, string? mappedPath)
     {
