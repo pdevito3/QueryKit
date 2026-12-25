@@ -65,6 +65,7 @@ public class UnsignedNumberTests
     [InlineData("(Hits + -20) < Rate", 1)]
     [InlineData("(Hits - (1 - 5)) > 13", 1)]
     [InlineData("(Hits + Rate) > -5", 1)]
+    [InlineData("(Hits + -3) > Big", 1)]
     [InlineData("(Hits * (2 - 3)) < Rate", 1)]
     public void a_negative_number_beside_a_ulong_and_a_double_never_throws(string filter, int count)
     {

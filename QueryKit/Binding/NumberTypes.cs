@@ -1,5 +1,7 @@
 namespace QueryKit.Binding;
 
+using System.Numerics;
+
 /// <summary>Finds the one type that two numbers of different types convert to.</summary>
 internal static class NumberTypes
 {
@@ -40,15 +42,17 @@ internal static class NumberTypes
     /// <summary>
     /// The type of a negative number in the tree of <paramref name="terms"/>. A tree converts an int to the type of an unsigned member,
     /// and -1 is then 4294967295. Null when no member is unsigned, so the number stays an int. A decimal cannot hold each double, so it is
-    /// a double when the terms have one.
+    /// a double when the terms have one. No operator compares a decimal with a BigInteger, so an int beside the two stays an int, as in v1.
     /// </summary>
     public static Type? ForNegative(List<BoundTerm> terms)
     {
         Type? type = null;
-        var hasReal = false;
+        var (hasReal, hasBigInteger) = (false, false);
         foreach (var term in terms)
         {
-            var code = Type.GetTypeCode(term.Path?.Type.Shape.NotNull.Type ?? term.Number?.GetType());
+            var termType = term.Path?.Type.Shape.NotNull.Type ?? term.Number?.GetType();
+            var code = Type.GetTypeCode(termType);
+            hasBigInteger |= termType == typeof(BigInteger);
             hasReal |= code is TypeCode.Single or TypeCode.Double;
             type = code switch
             {
@@ -58,7 +62,7 @@ internal static class NumberTypes
             };
         }
 
-        return type == typeof(decimal) && hasReal ? typeof(double) : type;
+        return type != typeof(decimal) ? type : hasBigInteger ? null : hasReal ? typeof(double) : type;
     }
 
     private static Type? Wider(Type left, Type right, Func<Type, int> order)
