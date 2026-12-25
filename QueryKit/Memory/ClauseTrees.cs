@@ -96,27 +96,24 @@ internal readonly struct ClauseTrees(ParameterExpression row)
         ParameterExpression? owner = null;
         foreach (var member in path.Parents)
         {
+            // A getter can change its struct, so it gets a copy and not the field of the row
             value = member.On(value);
-            if (!AllowsNull(value.Type))
-            {
-                continue;
-            }
-
             var next = Expression.Variable(value.Type);
             reads.Add(Expression.Assign(next, OfOwner(value, owner)));
             variables.Add(next);
-            value = owner = next;
+            value = next;
+            owner = AllowsNull(value.Type) ? next : owner;
         }
 
         // HasValue of a null is false, and not null
         var isHasValue = path.Last.Name == "HasValue" && value == owner && value.Type.IsValueType;
         value = path.Last.On(value);
-        if (owner is null)
+        if (reads.Count == 0)
         {
             return value;
         }
 
-        reads.Add(isHasValue ? value : OfOwner(OrNull(value), owner));
+        reads.Add(isHasValue || owner is null ? value : OfOwner(OrNull(value), owner));
         return Expression.Block(variables, reads);
     }
 

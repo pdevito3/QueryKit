@@ -30,6 +30,17 @@ public class CompiledFilterTests
         withRows.Should().BeGreaterThan(700);
     }
 
+    [Fact]
+    public void a_getter_cannot_change_a_struct_of_the_row()
+    {
+        const string filter = "Count.Next == 1 && Count.Next == 1 && Count.Inner.Next == 1 && Count.Inner.Next == 1";
+        Holder[] rows = [new()];
+
+        rows.ApplyQueryKitFilter(filter).Should().ContainSingle();
+        rows.Where(RowFilter.Create<Holder>(filter, null, compile: true)).Should().ContainSingle();
+        rows[0].Count.Reads.Should().Be(0);
+    }
+
     private static string Filter(Random random, int depth)
     {
         if (depth == 0 || random.Next(5) == 0)
@@ -91,6 +102,24 @@ public class CompiledFilterTests
         return rows;
 
         string? One(params string?[] values) => values[random.Next(values.Length)];
+    }
+
+    public class Holder
+    {
+        public Counter Count;
+    }
+
+    public struct Counter
+    {
+        public int Reads;
+        public InnerCounter Inner;
+        public int Next => ++Reads;
+    }
+
+    public struct InnerCounter
+    {
+        public int Reads;
+        public int Next => ++Reads;
     }
 
     public readonly record struct Spot(int Low, decimal? High, string? Label);
