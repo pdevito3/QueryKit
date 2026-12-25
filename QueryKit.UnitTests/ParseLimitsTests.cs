@@ -108,13 +108,35 @@ public class ParseLimitsTests
         filterExpression.Should().NotBeNull();
     }
 
+    [Theory]
+    [InlineData("no configuration")]
+    [InlineData("QueryKitConfiguration")]
+    [InlineData("only the interface")]
+    public void the_default_nesting_depth_is_100(string configuration)
+    {
+        IQueryKitConfiguration? config = configuration switch
+        {
+            "no configuration" => null,
+            "QueryKitConfiguration" => new QueryKitConfiguration(_ => { }),
+            _ => new FilterBehaviorInterfaceTests.InterfaceOnlyConfiguration()
+        };
+
+        FilterParser.ParseFilter<TestingPerson>(Nested(100), config).Should().NotBeNull();
+        var act = () => FilterParser.ParseFilter<TestingPerson>(Nested(101), config);
+        act.Should().Throw<QueryKitNestingDepthExceededException>()
+            .WithMessage("*depth of 101*maximum allowed depth of 100*");
+    }
+
     [Fact]
-    public void configuration_that_implements_only_the_interface_has_no_limits()
+    public void the_largest_int_turns_the_nesting_depth_limit_off()
+    {
+        FilterParser.ParseFilter<TestingPerson>(Nested(500), DepthLimit(int.MaxValue)).Should().NotBeNull();
+    }
+
+    [Fact]
+    public void configuration_that_implements_only_the_interface_has_no_length_limit()
     {
         var config = new FilterBehaviorInterfaceTests.InterfaceOnlyConfiguration();
-
-        var deep = new string('(', 33) + """Title == "salt" """ + new string(')', 33);
-        FilterParser.ParseFilter<TestingPerson>(deep, config).Should().NotBeNull();
 
         var longInput = $"""Title == "{new string('a', 5000)}" """;
         FilterParser.ParseFilter<TestingPerson>(longInput, config).Should().NotBeNull();
@@ -315,6 +337,9 @@ public class ParseLimitsTests
 
         return (filterExpression, thrown);
     }
+
+    private static string Nested(int depth)
+        => new string('(', depth) + """Title == "salt" """ + new string(')', depth);
 
     private static QueryKitConfiguration NoLengthLimit()
         => new(settings => settings.MaxInputLength = int.MaxValue);

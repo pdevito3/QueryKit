@@ -6,9 +6,10 @@ using QueryKit.Operators;
 public class QueryKitSettings
 {
     /// <summary>
-    /// The default nesting depth limit is off. Set <see cref="MaxNestingDepth"/> to turn the limit on.
+    /// The default limit is 100 levels of parentheses. A deeper filter can overflow the stack inside EF Core, which stops
+    /// the process. Set <see cref="MaxNestingDepth"/> to change the limit, or to <see cref="int.MaxValue"/> to turn it off.
     /// </summary>
-    public const int DefaultMaxNestingDepth = int.MaxValue;
+    public const int DefaultMaxNestingDepth = 100;
 
     /// <summary>
     /// The default input length limit is off. Set <see cref="MaxInputLength"/> to turn the limit on.

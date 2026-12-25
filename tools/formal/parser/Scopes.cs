@@ -80,6 +80,9 @@ internal static class Scopes
 {
     private static readonly Language Default = new(null, new Words());
 
+    // For the scopes with more parentheses than the default limit
+    private static readonly Language AnyDepth = new(new QueryKitConfiguration(c => c.MaxNestingDepth = int.MaxValue), new Words());
+
     private static readonly Language TwoDeep = new(new QueryKitConfiguration(c => c.MaxNestingDepth = 2), new Words(MaxDepth: 2));
 
     private static readonly Language QueryNames = new(
@@ -105,10 +108,12 @@ internal static class Scopes
         new Words("and", "or") { Operators = new() { ["eq"] = "==", ["not eq"] = "!=", ["eq all"] = "!^^" } });
 
     private static readonly Language MinusCompares = new(
-        new QueryKitConfiguration(c => c.EqualsOperator = "-"),
+        new QueryKitConfiguration(c => (c.EqualsOperator, c.MaxNestingDepth) = ("-", int.MaxValue)),
         new Words { Operators = new() { ["-"] = "==" } });
 
-    private static readonly Language PlusJoins = new(new QueryKitConfiguration(c => c.AndOperator = "+"), new Words("+"));
+    private static readonly Language PlusJoins = new(
+        new QueryKitConfiguration(c => (c.AndOperator, c.MaxNestingDepth) = ("+", int.MaxValue)),
+        new Words("+"));
 
     private const string TenClauses = "a==1&&a==1&&a==1&&a==1&&a==1&&a==1&&a==1&&a==1&&a==1&&a==1&&";
 
@@ -174,7 +179,7 @@ internal static class Scopes
         // More nodes than the first and the second array of the buffer hold, so the buffer grows at each place
         new Sequences("growth", Default, 12, [TenClauses + "?", TenClauses + TenClauses + "?"], ["(", ")", "a", "+", ",", "==1", "||a==1"], 6) { Expected = (274_514, 70) },
 
-        new Repeats("repeats", Default, 12, ["(", ")", "a", "a==1", "+", ",", "==1", "&&", " "], 32) { Expected = (745_290, 96) },
+        new Repeats("repeats", AnyDepth, 12, ["(", ")", "a", "a==1", "+", ",", "==1", "&&", " "], 32) { Expected = (745_290, 96) },
 
         new Repeats("repeats when minus compares", MinusCompares, 12, ["a", "1", " - ", " > ", "(", ")", "&&", " + "], 32) { Expected = (383_688, 70) },
         new Repeats("repeats when plus joins", PlusJoins, 12, ["a", "1", " - ", " > ", "(", ")", " * ", " + "], 32) { Expected = (383_688, 35) },

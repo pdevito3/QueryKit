@@ -9,6 +9,8 @@ using FluentAssertions;
 // so these tests hold only what that comparison cannot show.
 public class InMemoryStepsTests
 {
+    private static readonly QueryKitConfiguration NoDepthLimit = new(settings => settings.MaxNestingDepth = int.MaxValue);
+
     [Fact]
     public void a_filter_allocates_nothing_for_each_row()
     {
@@ -52,7 +54,7 @@ public class InMemoryStepsTests
                         // The operator changes at each level, so no two levels share a loop. Each clause goes on to the next one.
                         var levels = Enumerable.Range(0, depth).Select(i => i % 2 == 0 ? "(Age >= 0 && " : "(Age < 0 || ");
                         var filter = string.Concat(levels) + "Age == 7" + new string(')', depth);
-                        if (People(10).ApplyQueryKitFilter(filter).Single().Age == 7)
+                        if (People(10).ApplyQueryKitFilter(filter, NoDepthLimit).Single().Age == 7)
                         {
                             deepest = depth;
                         }
@@ -78,7 +80,7 @@ public class InMemoryStepsTests
         IEnumerable<Person>? rows = null;
         Exception? error = null;
 
-        Run(() => rows = People(10).ApplyQueryKitFilter(filter), stackSize: 16 * 1024 * 1024);
+        Run(() => rows = People(10).ApplyQueryKitFilter(filter, NoDepthLimit), stackSize: 16 * 1024 * 1024);
         Run(() => error = Record.Exception(() => rows!.Count()), stackSize: 256 * 1024);
 
         rows!.Single().Age.Should().Be(7);
