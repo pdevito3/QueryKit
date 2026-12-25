@@ -495,9 +495,17 @@ Only the word `null` means null. QueryKit 1.18.0 read each word that starts with
 
 ### A null text in a collection does not stop a filter (break 44)
 
-A null text in a collection follows the rule of a null text property. It does not contain a text, so `Tags @= "salt"` skips it, and `Tags !@= "salt"` finds a row whose only tag is null. For rows in memory, QueryKit 1.18.0 threw a `NullReferenceException`. A database gives the same rows as before, and its SQL can have one more `IS NOT NULL`.
+A null text in a collection follows the rule of a null text property. It does not contain a text, so `Tags @= "salt"` skips it, and `Tags !@= "salt"` finds a row whose only tag is null. For rows in memory, QueryKit 1.18.0 threw a `NullReferenceException`.
 
 If you catch the `NullReferenceException`, or remove the null texts before the filter, you can delete that code.
+
+In a database, the SQL can have one more `IS NOT NULL`. The rows are the same, with one exception: a filter that compares a collection with a property and ignores case, such as `Parts.Name ==* Title`. In QueryKit 1.18.0, a part with no name matched a row with no title. Now a null is not equal to a null in such a filter. This applies to `==*`, `!=*`, `^$*`, and `!^$*`, and to their forms with `%`.
+
+Look for a filter of this kind in your app. To also find the rows where both texts are null, add a clause:
+
+```
+Parts.Name ==* Title || (Parts.Name == null && Title == null)
+```
 
 ### Paths through three collections work in EF Core (break 47)
 

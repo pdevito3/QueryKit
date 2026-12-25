@@ -33,6 +33,7 @@ This version has breaking changes. Read the [migration guide](migration.md) befo
 - Quotes beside arithmetic mean a text. `(Price + 1) > "Stock"` throws a `ParsingException`.
 - In a sort, only `asc` or `desc` can stand after `-Price`. Another word throws a `QueryKitParsingException`.
 - For rows in memory, a null on the path of a filter does not throw. `Author.Name == "salt"` skips a row with no author, and `Author.Name != "salt"` finds it, as in a database. A null collection has no items. **A relation that your app did not load no longer shows as an error**, so make sure that you load it. A list with `AsQueryable()` still throws.
+- In a database, a null item of a collection does not match a null property when the filter ignores case. `Parts.Name ==* Title` no longer finds a row with no title because one of its parts has no name.
 - An unquoted `null` in a list means null. `Title ^^ [null, "salt"]` finds the rows with no title. Write `"null"` to find the text.
 - An operator alias ignores case in the same way in each culture.
 - `ComparisonOperator`, `LogicalOperator`, and `ArithmeticOperator` are sealed, and they do not inherit from `SmartEnum`.

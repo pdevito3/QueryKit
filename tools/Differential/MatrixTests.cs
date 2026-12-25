@@ -108,7 +108,8 @@ public class MatrixTests
     // A filter that joins the list above changes the typing mistake in each filter after it, so later filters have their own list
     private static readonly string[] MoreFilters =
     [
-        "Shorter < Unsigned", "Unsigned >= Rating", "(Unsigned + -1) > 0"
+        "Shorter < Unsigned", "Unsigned >= Rating", "(Unsigned + -1) > 0",
+        "Parts.Name ==* Title", "Parts.Name !=* Title", "Parts.Name %==* Title", "Parts.Name !^$* Title", "Parts.Name == Title", "Tags ==* Title"
     ];
 
     private static readonly string[] Sorts =

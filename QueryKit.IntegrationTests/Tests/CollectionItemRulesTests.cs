@@ -13,7 +13,7 @@ public class CollectionItemRulesTests : TestBase
     private static readonly Shelf[] Rows =
     [
         new() { Id = 1, Other = "x", Ref = One, Key = One, Tags = ["x", null], Keys = [One, null], Books = [new() { Id = One, Title = null }, new() { Id = new("aaaaaaaa-0000-0000-0000-000000000003"), Title = "x", Key = Two, Pages = [new() { Id = Two, Notes = [new() { Text = "n" }] }] }] },
-        new() { Id = 2, Other = "Y", Ref = Two, Tags = ["Y"], Keys = [Two], Books = [new() { Id = Two, Title = "Y" }] },
+        new() { Id = 2, Other = "Y", Nick = "y", Ref = Two, Tags = ["Y"], Keys = [Two], Books = [new() { Id = Two, Title = "Y" }] },
         new() { Id = 3, Other = "x", Tags = [null], Keys = [null], Books = [new() { Id = new("cccccccc-0000-0000-0000-000000000004"), Title = null }] },
         new() { Id = 4, Other = "x" },
     ];
@@ -39,6 +39,24 @@ public class CollectionItemRulesTests : TestBase
     [InlineData("@= Other", 1, 2)]
     [InlineData("!@= Other", 3, 4)]
     public async Task a_null_text_contains_nothing_and_matches_a_negative_operator(string clause, params int[] expected)
+    {
+        await using var shelves = await ShelfContext.Create();
+
+        (await shelves.Matches($"Tags {clause}")).Should().Equal(expected);
+        (await shelves.Matches($"Books.Title {clause}")).Should().Equal(expected);
+    }
+
+    [Theory]
+    [InlineData("==* Nick", 2)]
+    [InlineData("!=* Nick", 1, 3)]
+    [InlineData("%==* Nick", 2, 4)]
+    [InlineData("%!=* Nick", 1, 3, 4)]
+    [InlineData("^$* Nick", 2)]
+    [InlineData("!^$* Nick", 1, 3, 4)]
+    [InlineData("%^$* Nick", 2, 4)]
+    [InlineData("@=* Nick", 2)]
+    [InlineData("== Nick", 1, 3)]
+    public async Task a_null_text_does_not_equal_a_null_property_when_case_does_not_matter(string clause, params int[] expected)
     {
         await using var shelves = await ShelfContext.Create();
 
@@ -180,6 +198,7 @@ public class CollectionItemRulesTests : TestBase
     {
         public int Id { get; set; }
         public string? Other { get; set; }
+        public string? Nick { get; set; }
         public Guid Ref { get; set; }
         public Guid? Key { get; set; }
         public List<string?> Tags { get; set; } = [];
