@@ -1,5 +1,7 @@
 namespace QueryKit.Generator.Tests;
 
+using Microsoft.CodeAnalysis;
+
 /// <summary>How the generator finds the types that a project filters (section 3.3 of the design).</summary>
 public class DiscoveryTests
 {
@@ -259,6 +261,82 @@ public class DiscoveryTests
         app.Reports[0].GetMessage(null).Should().Contain("the lambda of this derived property").And.Contain("Write the lambda in this project");
     }
 
+    [Theory]
+    [InlineData("Rules.Level")]
+    [InlineData("(Rules.Level!)")]
+    [InlineData("Own.Level")]
+    [InlineData("Own.Get()")]
+    [InlineData("Own.Block()")]
+    [InlineData("Environment.ProcessId > 0 ? Rules.Level : x => x.Id")]
+    [InlineData("null ?? Rules.Level")]
+    [InlineData("Environment.ProcessId switch { 1 => x => x.Id, _ => Rules.Level }")]
+    [InlineData("""Rules.All["level"]""")]
+    [InlineData("Rules.All.Values.First()")]
+    [InlineData("Own.All.Values.First()")]
+    [InlineData("local")]
+    [InlineData("each")]
+    public void a_lambda_of_another_assembly_beside_a_lambda_of_the_same_row(string rule)
+    {
+        var rules = new TestApp("""
+            public enum Level { Low, High }
+            public class Row { public int Id { get; set; } = 1; }
+            public static class Rules
+            {
+                public static Expression<Func<Row, object>> Level => x => x.Id > 0 ? global::Level.High : global::Level.Low;
+                public static readonly Dictionary<string, Expression<Func<Row, object>>> All = new() { ["level"] = Level };
+            }
+            """) { Name = "Rules", RunsGenerator = false }.Build();
+        TestApp App(string types) => TestApp.Of(types + """
+            public static class Own
+            {
+                public static Expression<Func<Row, object>> Level => Rules.Level;
+                public static Expression<Func<Row, object>> Get() => Level;
+                public static Expression<Func<Row, object>> Block() { Func<int> one = () => { return 1; }; return Rules.Level; }
+                public static readonly Dictionary<string, Expression<Func<Row, object>>> All = Rules.All;
+            }
+            """, $$"""
+            var local = Rules.Level;
+            var config = new QueryKitConfiguration(config =>
+            {
+                config.DerivedProperty<Row>(x => x.Id * 2).HasQueryName("twice");
+                foreach (var each in Rules.All.Values)
+                {
+                    config.DerivedProperty<Row>({{rule}}).HasQueryName("level");
+                }
+            });
+            Console.WriteLine(new[] { new Row() }.ApplyQueryKitFilter("level == High && twice == 2", config).Count());
+            """) with { References = [rules] };
+
+        App("").Build().Reports.Select(report => (report.Id, report.Severity)).Should().Equal(("QK012", DiagnosticSeverity.Info));
+        App("[assembly: QueryKitType(typeof(Level))]").Build().Run().Should().Equal("1");
+    }
+
+    [Fact]
+    public void a_library_that_passes_a_lambda_of_its_caller_on()
+    {
+        var library = new TestApp("""
+            public static class Ext { public static void Map<T>(this QueryKitSettings settings, Expression<Func<T, object>> map) => settings.DerivedProperty(map).HasQueryName("size"); }
+            public abstract class Map<T>
+            {
+                public abstract void Configure(QueryKitSettings settings);
+                protected void Add(QueryKitSettings settings, Expression<Func<T, object>> map) => settings.DerivedProperty(map).HasQueryName("size");
+            }
+            """) { Name = "Lib" }.Build();
+        library.Reports.Should().BeEmpty();
+
+        (TestApp.Of("""
+            public enum Size { Small, Big }
+            public enum Width { Small, Big }
+            public class Person { public int Age { get; set; } = 5; }
+            public class PersonMap : Map<Person> { public override void Configure(QueryKitSettings settings) => Add(settings, x => x.Age > 1 ? Width.Big : Width.Small); }
+            """, """
+            foreach (var config in new[] { new QueryKitConfiguration(new PersonMap().Configure), new(settings => settings.Map<Person>(x => x.Age > 1 ? Size.Big : Size.Small)) })
+            {
+                Console.WriteLine(new[] { new Person() }.ApplyQueryKitFilter("size == Big", config).Count());
+            }
+            """) with { References = [library] }).Run().Should().Equal("1", "1");
+    }
+
     [Fact]
     public void a_member_of_a_framework_type_that_is_an_enum()
         => TestApp.Of("public class Link { public Uri Site { get; set; } = new(\"https://a.example/b\"); public System.Text.Json.JsonElement Json { get; set; } }", """
@@ -342,6 +420,49 @@ public class DiscoveryTests
             """).Run();
 
         lines.Should().Equal("Age > 5 -> 1", "Name == n1 -> 1", "Size == Large -> 2", "Kid.Tag == t9 -> 1", "Kids.Z > 5 -> 1", "sort Age -> 9 1");
+    }
+
+    [Fact]
+    public void a_package_that_was_built_with_an_older_version_of_the_interface()
+    {
+        BuiltApp Contracts(string version) => new TestApp("public interface IRepository<T> where T : class { int Count(); }")
+            { Name = "Contracts", Version = version, RunsGenerator = false }.Build();
+        var current = Contracts("2.0.0.0");
+        var package = new TestApp("""
+            public class Order { public int Id { get; set; } = 1; }
+            public class Orders(IRepository<Order> orders) { public int Count() => orders.Count(); }
+            """) { Name = "Package", RunsGenerator = false, References = [Contracts("1.0.0.0")] }.Build();
+        var infrastructure = new TestApp("""
+            public class Repository<T> : IRepository<T> where T : class, new() { public int Count() => new[] { new T() }.ApplyQueryKitFilter("Id == 1").Count(); }
+            """) { Name = "Infrastructure", References = [current] }.Build();
+        var app = (TestApp.Of("", """
+            var type = typeof(Orders).GetConstructors()[0].GetParameters()[0].ParameterType.GetGenericArguments();
+            Console.WriteLine(((Orders)Activator.CreateInstance(typeof(Orders), Activator.CreateInstance(typeof(Repository<>).MakeGenericType(type)))!).Count());
+            """) with { References = [current, infrastructure, package] }).Build();
+
+        app.Reports.Should().BeEmpty();
+        app.Run(current).Should().Equal("1");
+    }
+
+    [Fact]
+    public void two_libraries_with_one_method_name_behind_extern_aliases()
+    {
+        BuiltApp Library(string name) => new TestApp($$"""
+            [assembly: QueryKitType(typeof(Lib.{{name}}Own))]
+            namespace Lib;
+            public class {{name}}Own { public int Id { get; set; } = 1; }
+            public static class Ext { public static int Search<T>(IEnumerable<T> rows) where T : class => rows.ApplyQueryKitFilter("Id == 1").Count(); }
+            """) { Name = name }.Build() with { Aliases = [name] };
+        var app = TestApp.Of("""
+            extern alias One; extern alias Two;
+            public class Order { public int Id { get; set; } = 1; }
+            public class Item { public int Id { get; set; } = 1; }
+            """, """
+            Console.WriteLine(One::Lib.Ext.Search([new Order()]) + Two::Lib.Ext.Search([new Item()]));
+            Probe.Members(typeof(One::Lib.OneOwn));
+            """) with { References = [Library("One"), Library("Two")] };
+
+        app.Run().Should().Equal("2", "members of OneOwn -> Id");
     }
 
     [Fact]

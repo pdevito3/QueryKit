@@ -193,6 +193,38 @@ public class AssemblyTests
         repaired.Run().Should().Equal("members of Holder -> Id Order");
     }
 
+    [Fact]
+    public void a_file_that_the_app_and_a_reference_both_compile()
+    {
+        const string file = "public enum Status { New } ";
+        var domain = new TestApp(file + "public class Order { public int Id { get; set; } = 1; public Status Status { get; set; } }") { Name = "Domain", RunsGenerator = false }.Build();
+        BuiltApp App(string types) => (TestApp.Of(types, """
+            _ = new List<Order>().ApplyQueryKitFilter("Id == 1");
+            Probe.Members<Order>();
+            """) with { References = [domain] }).Build();
+
+        var app = App(file);
+        app.Reports.Select(report => report.GetMessage(null)).Should().Equal(
+            "A filter cannot find 'Order.Status', because its type is also declared in this project. Remove it from this project, or give one of the two another name.");
+        app.Run().Should().Equal("members of Order -> Id");
+
+        var repaired = App("");
+        repaired.Reports.Should().BeEmpty();
+        repaired.Run().Should().Equal("members of Order -> Id Status");
+    }
+
+    [Fact]
+    public void a_type_behind_an_extern_alias_whose_name_another_assembly_has()
+    {
+        BuiltApp Library(string name) => new TestApp($"public enum Status {{ New }} public class {name} {{ public int Id {{ get; set; }} = 1; public Status Status {{ get; set; }} }}")
+            { Name = "Lib" + name, RunsGenerator = false }.Build();
+        var app = (TestApp.Of("extern alias other; public class Row { public int Id { get; set; } public other::Status Status { get; set; } }", """_ = new List<Row>().ApplyQueryKitFilter("Id == 1");""")
+            with { References = [Library("A"), Library("B") with { Aliases = ["other"] }] }).Build();
+
+        app.Reports.Select(report => report.GetMessage(null)).Should().Equal(
+            "A filter cannot find 'Row.Status', because its type is in an assembly that has only an extern alias, and another assembly has a type with this name. Give one of the two another name.");
+    }
+
     [Theory]
     [InlineData("App")]
     [InlineData("Other")]
@@ -254,5 +286,72 @@ public class AssemblyTests
         var repaired = App(domain, deep);
         repaired.Reports.Should().BeEmpty();
         repaired.Run().Should().Equal("members of Order -> Id Kind Extras Email Money Created", "members of Money -> V");
+    }
+
+    [Theory]
+    [InlineData("public readonly record struct Id<T>(int V) where T : IDeep; public class Row : IDeep;", "Id<Row>", "'Order.Part', because its type is built on 'IDeep' from")]
+    [InlineData("public readonly record struct Id<T>(int V) where T : IDeep; public class Row : IDeep;", "Id<Row>?", "'Order.Part', because its type is built on 'IDeep' from")]
+    [InlineData("public readonly record struct Id<T>(int V) where T : IDeep; public class Row : IDeep;", "List<Id<Row>>", "'Order.Part', because its type is built on 'IDeep' from")]
+    [InlineData("public class Outer<T> where T : Base { public class Inner; } public class Row : Base;", "Outer<Row>.Inner", "'Order.Part', because its type is built on 'Base' from")]
+    [InlineData("public interface IKey; public class Page<T> where T : IKey; public class Row : IKey, IDeep;", "Page<Row>", "'Order.Part', because its type is built on 'IDeep' from")]
+    [InlineData("public interface IKey : IDeep; public class Page<T> where T : IKey; public class Row : IKey;", "Page<Row>", "'Order.Part', because its type is built on 'IDeep' from")]
+    [InlineData("public class Known : Base; public class Page<T> where T : Known; public class Row : Known;", "Page<Row>", "")]
+    [InlineData("public class Page<T> where T : class, new(); public class Row : Base, IDeep;", "Page<Row>", "")]
+    [InlineData("public class Page<T> where T : IDeep; public class Low : Page<Row> { public int V => 1; } public class Row : IDeep;", "Low", "")]
+    [InlineData("public class Page<T> where T : IDeep { public int V => 1; } public class Low : Page<Row>; public class Row : IDeep;", "Low", "'Page.V', because it comes from a base type that is built on 'IDeep' from")]
+    [InlineData("public class Tags : List<int>, IDeep;", "Tags", "'Order.Part', because its type is built on 'IDeep' from")]
+    [InlineData("public class Tags : List<int>, ISeq<int>;", "Tags", "'Order.Part', because its type is built on 'ISeq' from")]
+    [InlineData("public class Tags : IDeep;", "Tags[]", "")]
+    [InlineData("public interface IRow : IDeep { int V => 1; }", "IRow", "'Order.Part', because its type is built on 'IDeep' from")]
+    [InlineData("public interface IRow : IDeep;", "IRow[]", "'Order.Part', because its type is built on 'IDeep' from")]
+    [InlineData("public class Money : Base { public static bool operator <(Money a, Money b) => true; public static bool operator >(Money a, Money b) => true; }", "Money", "the members that 'Money' inherits, because its base type 'Base' is in")]
+    [InlineData("public class Money : Base { public static Money operator +(Money a, Money b) => a; public static Money operator +(Money a, Extra b) => a; }", "Money", "the members that 'Money' inherits, because its base type 'Base' is in")]
+    [InlineData("public class Money : IDeep { public static Money operator +(Money a, Money b) => a; public static Money operator +(Money a, Extra b) => a; }", "Money", "")]
+    [InlineData("public class Factor : Base; public struct Sum { public static Sum operator *(Sum a, Factor b) => a; }", "Sum", "")]
+    [InlineData("public struct Sum : IDeep { public static Sum operator +(Sum a, Sum b) => a; public static Sum operator +(Sum a, Extra b) => a; public static implicit operator Sum(Extra o) => default; public static implicit operator Extra(Sum o) => null!; }", "Sum", "")]
+    public void a_member_whose_type_is_built_on_an_assembly_that_the_app_does_not_reference(string types, string part, string report)
+    {
+        var app = WithoutKernel(types, part);
+
+        app.Places.Should().Equal(report.Length == 0 ? [] : ["QK011 App.cs(7): ApplyQueryKitFilter"]);
+        app.Reports.Select(one => one.GetMessage(null)).Should().Equal(report.Length == 0 ? []
+            : [$"A filter cannot find {report} the assembly 'Kernel', which this project does not reference. Add a reference to 'Kernel'."]);
+    }
+
+    [Theory]
+    [InlineData("public static class Db { public static string SoundsLike(string s) => s; public static string SoundsLike(Extra e) => null!; }", "Extra")]
+    [InlineData("public static class Db { public static string SoundsLike(string s) => s; public static string SoundsLike(string s, Extra? e = null) => null!; }", "Extra")]
+    [InlineData("public static class Db { public static string SoundsLike(string s) => s; public static Extra SoundsLike(int i) => null!; }", "Extra")]
+    [InlineData("public class Db : Base { public static string SoundsLike(string s) => s; }", "Base")]
+    [InlineData("public class Db : IDeep { public static string SoundsLike(string s) => s; public static string SoundsLike(string s, Extra e) => null!; }", null)]
+    public void a_SoundsLike_method_beside_a_type_that_the_app_does_not_reference(string db, string? needed)
+    {
+        var app = WithoutKernel(db, "int");
+
+        app.Reports.Select(report => $"{report.Severity} {report.Id}: {report.GetMessage(null)}").Should().Equal(needed is null ? []
+            : [$"Info QK005: QueryKit cannot call 'Db.SoundsLike', because the type is built on '{needed}' from the assembly 'Kernel', which this project does not reference. Add a reference to 'Kernel'."]);
+    }
+
+    // Domain is built on Kernel. The app has a reference to Domain, and it gets one to Kernel only for the second build.
+    private static BuiltApp WithoutKernel(string types, string part)
+    {
+        var kernel = new TestApp("""
+            namespace Kernel;
+            public interface IDeep;
+            public interface ISeq<T> : IEnumerable<T>;
+            public class Base { public int Hash => 1; }
+            public class Extra;
+            """) { Name = "Kernel", RunsGenerator = false }.Build();
+        var domain = new TestApp($"using Kernel; {types} public class Order {{ public int Id {{ get; set; }} = 1; public {part} Part {{ get; set; }} = default!; }}")
+            { Name = "Domain", RunsGenerator = false, References = [kernel] }.Build();
+        BuiltApp App(params BuiltApp[] references) => (TestApp.Of("", """
+            Order[] rows = [new()];
+            Console.WriteLine(rows.ApplyQueryKitFilter("Id == 1").Count());
+            """) with { References = [.. references] }).Build();
+
+        App(domain, kernel).Reports.Should().BeEmpty();
+        var app = App(domain);
+        app.Run(kernel).Should().Equal("1");
+        return app;
     }
 }

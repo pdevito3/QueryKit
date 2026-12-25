@@ -36,6 +36,15 @@ internal static class Symbols
             => type is INamedTypeSymbol { ConstructedFrom.SpecialType: SpecialType.System_Collections_Generic_IEnumerable_T };
     }
 
+    /// <summary>The classes that a type inherits. The last one is unknown when the compiler does not know it.</summary>
+    public static IEnumerable<ITypeSymbol> BaseTypes(this ITypeSymbol type)
+    {
+        for (var parent = type.BaseType; parent is not null; parent = parent.BaseType)
+        {
+            yield return parent;
+        }
+    }
+
     /// <summary>How many generic types are inside each other.</summary>
     public static int Depth(this ITypeSymbol type) => type switch
     {
@@ -79,6 +88,10 @@ internal static class Symbols
 
     public static bool TakesOneString(this IMethodSymbol method)
         => method.Parameters.Length == 1 && method.Parameters[0] is { RefKind: RefKind.None, Type.SpecialType: SpecialType.System_String };
+
+    /// <summary>C# reads the types of each such method or constructor to choose one of them, and it stops at a type that it does not know.</summary>
+    public static bool TakesOneArgument(this IMethodSymbol method)
+        => method.Parameters.Length > 0 && method.Parameters.Skip(1).All(parameter => parameter.IsOptional || parameter.IsParams);
 
     /// <summary>The first type in a type that the compiler does not know. Null when it knows them all.</summary>
     public static IErrorTypeSymbol? Unknown(this ITypeSymbol type) => type switch

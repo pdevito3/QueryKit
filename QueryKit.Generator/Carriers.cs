@@ -12,6 +12,9 @@ internal sealed record Carrier(ISymbol Trigger, ITypeSymbol Pattern, IReadOnlyLi
 {
     /// <summary>The pattern that the trigger was found for. The pattern of an extension method has the type parameters of its other form.</summary>
     public ITypeSymbol Source { get; init; } = Pattern;
+
+    /// <summary>The trigger is only a part of a base type or an interface, so its type can go to another place than the filter.</summary>
+    public bool IsMention { get; init; }
 }
 
 /// <summary>Finds the methods and types whose type parameters reach a QueryKit call.</summary>
@@ -76,7 +79,7 @@ internal sealed class Carriers(Compilation compilation)
                 return [];
             }
 
-            var inner = generic.TypeArguments.SelectMany(Mentions);
+            var inner = generic.TypeArguments.SelectMany(Mentions).Select(carrier => carrier with { IsMention = true });
             return !generic.IsFramework(compilation) && generic.Variables().Any(variable => pattern.Variables().Contains(variable, SymbolEqualityComparer.Default))
                 ? inner.Prepend(Named(generic, pattern))
                 : inner;
@@ -159,18 +162,41 @@ internal sealed class Carriers(Compilation compilation)
         return pattern.With(map, compilation);
     }
 
-    // An attribute drops the end of its type's name.
-    private static Carrier Named(ISymbol trigger, ITypeSymbol pattern)
-        => new(trigger, pattern, trigger is INamedTypeSymbol && trigger.Name.EndsWith("Attribute", StringComparison.Ordinal)
-            ? [trigger.Name, trigger.Name.Substring(0, trigger.Name.Length - "Attribute".Length)]
-            : [trigger.Name]);
+    private static Carrier Named(ISymbol trigger, ITypeSymbol pattern) => new(trigger, pattern, [.. Names(trigger)]);
+
+    private static IEnumerable<string> Names(ISymbol trigger)
+    {
+        yield return trigger.Name;
+        if (trigger is not INamedTypeSymbol type)
+        {
+            yield break;
+        }
+
+        // An attribute drops the end of its type's name.
+        if (type.Name.EndsWith("Attribute", StringComparison.Ordinal))
+        {
+            yield return type.Name.Substring(0, type.Name.Length - "Attribute".Length);
+        }
+
+        // A class such as PersonMap : Map<Person> calls a method of Map<T> with the lambda of a derived property, and does not name Map<T> there.
+        foreach (var method in type.GetMembers().OfType<IMethodSymbol>())
+        {
+            if (method.MethodKind == MethodKind.Ordinary && method.Parameters.Any(parameter => DerivedTypes.RowOf(parameter.Type) is not null))
+            {
+                yield return method.Name;
+            }
+        }
+    }
 
     /// <summary>The types that referenced assemblies filter for their callers, each with the assembly that filters it.</summary>
     public IEnumerable<(ITypeSymbol Pattern, IAssemblySymbol Filter)> Imported()
     {
+        // An id has no extern alias, so a search in the project itself does not find a library that has only aliases.
+        var named = !compilation.References.Any(HasOnlyAliases) ? compilation
+            : compilation.WithReferences(compilation.References.Select(reference => HasOnlyAliases(reference) ? reference.WithAliases([]) : reference));
         foreach (var assembly in compilation.SourceModule.ReferencedAssemblySymbols.Where(UsesQueryKit))
         {
-            foreach (var pattern in LacksGenerator(assembly) ? VisibleTypeParameters(assembly) : Ids(assembly).Select(Read).OfType<ITypeSymbol>())
+            foreach (var pattern in LacksGenerator(assembly) ? VisibleTypeParameters(assembly) : Ids(assembly).Select(id => Read(id, assembly, named)).OfType<ITypeSymbol>())
             {
                 yield return (pattern, assembly);
             }
@@ -198,16 +224,19 @@ internal sealed class Carriers(Compilation compilation)
                 .Where(method => method.MethodKind == MethodKind.Ordinary && method.IsVisibleOutside(hasFriends)).SelectMany(method => method.TypeParameters)));
     }
 
+    private static bool HasOnlyAliases(MetadataReference reference) => reference.Properties.Aliases is { IsEmpty: false } aliases && !aliases.Contains("global");
+
     // "M:Lib.Ext.Search``1(...)#0" is a type parameter. Without the "#0", the id names a type that can contain type parameters.
-    private ITypeSymbol? Read(string id)
+    private static ITypeSymbol? Read(string id, IAssemblySymbol assembly, Compilation named)
     {
         var end = id.LastIndexOf('#');
         if (end < 0 || !int.TryParse(id.Substring(end + 1), NumberStyles.None, CultureInfo.InvariantCulture, out var position))
         {
-            return id.Length == 0 ? null : DocumentationCommentId.GetFirstSymbolForReferenceId(id, compilation) as ITypeSymbol;
+            return id.Length == 0 ? null : DocumentationCommentId.GetSymbolsForReferenceId(id, named).OfType<ITypeSymbol>()
+                .FirstOrDefault(type => type.Variables().All(variable => variable.ContainingAssembly.Is(assembly)));
         }
 
-        var parameters = DocumentationCommentId.GetFirstSymbolForDeclarationId(id.Substring(0, end), compilation) switch
+        var parameters = DocumentationCommentId.GetSymbolsForDeclarationId(id.Substring(0, end), named).FirstOrDefault(symbol => symbol.ContainingAssembly.Is(assembly)) switch
         {
             IMethodSymbol method => method.TypeParameters,
             INamedTypeSymbol type => type.TypeParameters,

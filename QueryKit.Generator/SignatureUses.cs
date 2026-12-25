@@ -15,7 +15,7 @@ internal static class SignatureUses
     /// <summary>The uses of <paramref name="type"/>, each with the assembly that has it. Only an assembly that can name the type is read.</summary>
     public static IEnumerable<(INamedTypeSymbol Use, IAssemblySymbol In)> Of(INamedTypeSymbol type, Compilation compilation, CancellationToken cancellation)
         => from assembly in compilation.SourceModule.ReferencedAssemblySymbols
-           where assembly.Is(type.ContainingAssembly) || assembly.Modules.Any(module => module.ReferencedAssemblies.Contains(type.ContainingAssembly.Identity))
+           where assembly.Is(type.ContainingAssembly) || assembly.Modules.Any(module => module.ReferencedAssemblySymbols.Contains(type.ContainingAssembly, SymbolEqualityComparer.Default))
            from use in Cache.GetValue(assembly, key => Read(key, cancellation))[type.OriginalDefinition]
            select (use, assembly);
 

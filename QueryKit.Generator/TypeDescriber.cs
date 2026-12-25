@@ -248,9 +248,8 @@ internal sealed class TypeDescriber
             return NoTextConstructor;
         }
 
-        // To choose a constructor, C# reads each one that can take the text, and it stops at a type that it does not know.
         return named.InstanceConstructors
-            .Where(constructor => constructor.DeclaredAccessibility is Accessibility.Public or Accessibility.Internal && constructor.Parameters.Skip(1).All(parameter => parameter.IsOptional || parameter.IsParams))
+            .Where(constructor => constructor.DeclaredAccessibility is Accessibility.Public or Accessibility.Internal && constructor.TakesOneArgument())
             .SelectMany(constructor => constructor.Parameters).Select(parameter => TypeProblem.OfUnknown(parameter.Type)).OfType<TypeProblem>()
             .Select(problem => problem with { Reason = "another constructor has a parameter whose type is " + problem.Reason }).FirstOrDefault();
     }

@@ -125,6 +125,16 @@ public class GeneratedCodeTests
     }
 
     [Fact]
+    public void a_member_that_is_a_native_integer()
+        => TestApp.Of("public class Row { public nint Offset { get; set; } = 3; public nuint Size { get; set; } = 3; public nuint? Limit { get; set; } }", """
+            Row[] rows = [new()];
+            _ = rows.ApplyQueryKitFilter("Size == Size");
+            Probe.Filter(rows, "Offset", "==", (nint)3);
+            Probe.Filter(rows, "Size", "==", (nuint)3);
+            Probe.Filter(rows, "Limit", "==", null);
+            """).Run().Should().Equal("Offset == 3 -> 1", "Size == 3 -> 1", "Limit == null -> 1");
+
+    [Fact]
     public void a_built_in_shape_has_each_member_that_its_type_has()
     {
         var framework = CSharpCompilation.Create("Framework", references: TestApp.Framework);

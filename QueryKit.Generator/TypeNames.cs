@@ -11,13 +11,19 @@ internal sealed record TypeProblem(string Reason, string Fix = "Make it internal
     /// <summary>The type belongs to another assembly, which does not show it.</summary>
     public bool IsHidden { get; init; }
 
+    /// <summary>The user corrects it in this project, also for a type of another assembly.</summary>
+    public bool LacksReference { get; init; }
+
     /// <summary>No filter can compare such a type, with or without generated code.</summary>
     public bool IsUnfilterable { get; init; }
 
     /// <summary>Null when the compiler knows each type in <paramref name="type"/>.</summary>
-    public static TypeProblem? OfUnknown(ITypeSymbol type) => type.Unknown() is not { } unknown ? null
+    /// <param name="isPart">The reason is for a type that needs <paramref name="type"/>, such as the type that inherits it.</param>
+    public static TypeProblem? OfUnknown(ITypeSymbol type, bool isPart = false) => type.Unknown() is not { } unknown ? null
         : unknown.ContainingAssembly is not { } assembly ? new TypeProblem("unknown")
-        : new TypeProblem($"in the assembly '{assembly.Name}', which this project does not reference", $"Add a reference to '{assembly.Name}'.");
+        : new TypeProblem(
+            (isPart ? $"built on '{unknown.Name}' from the assembly '" : "in the assembly '") + assembly.Name + "', which this project does not reference",
+            $"Add a reference to '{assembly.Name}'.") { LacksReference = true };
 }
 
 /// <summary>Writes the names of types, and says which types generated code cannot name.</summary>
@@ -71,11 +77,23 @@ internal sealed class TypeNames(Compilation compilation)
                     _problems.Add(named.OriginalDefinition, problem = OfDefinition(named.OriginalDefinition));
                 }
 
-                return problem ?? named.Arguments().Select(Problem).FirstOrDefault(inner => inner is not null);
+                return problem ?? named.Arguments().Select(Problem).FirstOrDefault(inner => inner is not null)
+                    ?? Needed(named).Select(needed => TypeProblem.OfUnknown(needed, isPart: true)).FirstOrDefault(missing => missing is not null);
             default:
                 return TypeProblem.OfUnknown(type);
         }
     }
+
+    // C# must know these types to check a type argument. The generated shape is generic, and it has a constraint for a collection.
+    private static IEnumerable<ITypeSymbol> Needed(INamedTypeSymbol type)
+    {
+        var parents = type.TypeKind == TypeKind.Interface || type.CollectionItem() is not null ? Parents(type) : [];
+        var constraints = type.TypeParameters.Zip(type.TypeArguments, (parameter, argument) => parameter.ConstraintTypes
+            .Concat(parameter.ConstraintTypes.Any(constraint => constraint.TypeKind != TypeKind.Class) ? Parents(argument) : []));
+        return parents.Concat(constraints.SelectMany(types => types)).Concat(type.ContainingType is { } outer ? Needed(outer) : []);
+    }
+
+    private static IEnumerable<ITypeSymbol> Parents(ITypeSymbol type) => type.BaseTypes().Concat(type.AllInterfaces);
 
     private TypeProblem? OfDefinition(INamedTypeSymbol type)
     {
@@ -113,23 +131,43 @@ internal sealed class TypeNames(Compilation compilation)
             return new TypeProblem("an interface with a static abstract member, and C# allows no such type argument", UseOwnType);
         }
 
+        // The first lookup is fast, and it finds nothing when two assemblies have the name.
+        var twin = type.ContainingAssembly.Is(compilation.Assembly) || compilation.GetTypeByMetadataName(MetadataName(type)).Is(type) ? null
+            : compilation.GetTypesByMetadataName(MetadataName(type)).FirstOrDefault(other => !other.Is(type) && HidesName(other));
+
         // Generated code starts each name with global::
-        if (Aliases(type) is { IsEmpty: false } aliases && !aliases.Contains("global"))
+        if (!IsInGlobal(type))
         {
-            return new TypeProblem("in an assembly that has only an extern alias", $"Add the alias 'global' to the reference: Aliases=\"global,{string.Join(",", aliases)}\".");
+            return twin is null
+                ? new TypeProblem("in an assembly that has only an extern alias", $"Add the alias 'global' to the reference: Aliases=\"global,{string.Join(",", Aliases(type.ContainingAssembly))}\".")
+                : new TypeProblem("in an assembly that has only an extern alias, and another assembly has a type with this name", "Give one of the two another name.");
         }
 
-        // The first lookup is fast, and it finds nothing when two assemblies have the name.
-        return type.ContainingAssembly.Is(compilation.Assembly) || compilation.GetTypeByMetadataName(MetadataName(type)).Is(type)
-               || !compilation.GetTypesByMetadataName(MetadataName(type)).Any(other => !other.Is(type) && HidesName(other))
-            ? null
+        return twin is null ? null
+            : twin.ContainingAssembly.Is(compilation.Assembly) ? new TypeProblem("also declared in this project", "Remove it from this project, or give one of the two another name.")
             : new TypeProblem("in more than one referenced assembly", "Give the reference to the other assembly an extern alias.");
     }
 
-    private ImmutableArray<string>? Aliases(INamedTypeSymbol type) => compilation.GetMetadataReference(type.ContainingAssembly)?.Properties.Aliases;
+    // MSBuild gives each alias a reference of its own, and the compiler gives back only one of them for an assembly.
+    private bool IsInGlobal(INamedTypeSymbol type)
+    {
+        var outer = type;
+        while (outer.ContainingType is { } container)
+        {
+            outer = container;
+        }
+
+        return compilation.GetCompilationNamespace(outer.ContainingNamespace)?.GetTypeMembers(outer.Name, outer.Arity).Any(other => other.Is(outer.OriginalDefinition)) == true;
+    }
+
+    private IEnumerable<string> Aliases(IAssemblySymbol assembly)
+        => compilation.GetMetadataReference(assembly) is not PortableExecutableReference known ? []
+            : compilation.References.OfType<PortableExecutableReference>()
+                .Where(reference => reference.GetMetadataId() == known.GetMetadataId() || (known.FilePath is { } path && reference.FilePath == path))
+                .SelectMany(reference => reference.Properties.Aliases).Distinct();
 
     private bool HidesName(INamedTypeSymbol other)
-        => compilation.IsSymbolAccessibleWithin(other, compilation.Assembly) && (Aliases(other) is not { IsEmpty: false } aliases || aliases.Contains("global"));
+        => compilation.IsSymbolAccessibleWithin(other, compilation.Assembly) && IsInGlobal(other);
 
     private static bool HasStaticAbstractMember(INamedTypeSymbol type)
     {

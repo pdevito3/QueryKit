@@ -57,7 +57,7 @@ internal sealed class ValueKindFinder(TypeNames names)
     {
         var name = names.Of(type, [.. type.AnonymousTypes()]);
         return BuiltInKind(type) is { } kind ? $"{kind}<{name}>"
-            : type.TypeKind == TypeKind.Enum || type.SpecialType is SpecialType.System_IntPtr or SpecialType.System_UIntPtr ? $"EqualOnly<{name}>"
+            : type.TypeKind == TypeKind.Enum || IsNative(type) ? $"EqualOnly<{name}>"
             : isShaped && OwnComparisons(type).Any() ? names.Id(type) + ".Kind"
             : $"NoOperators<{name}>";
     }
@@ -74,14 +74,18 @@ internal sealed class ValueKindFinder(TypeNames names)
     /// <summary>The operators that a type declares, and then the ones of its base types, which C# also uses for the type.</summary>
     public IEnumerable<OperatorModel> Operators(INamedTypeSymbol type)
         => type.GetMembers().OfType<IMethodSymbol>()
-            .Where(method => method is { MethodKind: MethodKind.UserDefinedOperator, IsAbstract: false, IsVirtual: false, DeclaredAccessibility: Accessibility.Public, Parameters.Length: 2 }
+            .Where(method => !IsNative(type) && method is { MethodKind: MethodKind.UserDefinedOperator, IsAbstract: false, IsVirtual: false, DeclaredAccessibility: Accessibility.Public, Parameters.Length: 2 }
                              && Binary.ContainsKey(method.Name)
                              && method.Parameters.All(parameter => parameter.RefKind == RefKind.None && names.Problem(parameter.Type) is null)
                              && names.Problem(method.ReturnType) is null
-                             && !IsAmbiguous(type, method))
+                             && !IsAmbiguous(type, method)
+                             && method.Parameters.All(parameter => IsFound(method, parameter.Type)))
             .Select(method => new OperatorModel(
                 Binary[method.Name].Expression, Binary[method.Name].Symbol, names.Of(method.Parameters[0].Type), names.Of(method.Parameters[1].Type), names.Of(method.ReturnType)))
             .Concat(type.BaseType is { } parent ? Operators(parent) : []);
+
+    // C# has operators of its own for nint and nuint, and no filter has a value of these types to compare or add.
+    private static bool IsNative(ITypeSymbol type) => type.SpecialType is SpecialType.System_IntPtr or SpecialType.System_UIntPtr;
 
     // C# refuses "a + b" when both types declare the same operator.
     private static bool IsAmbiguous(INamedTypeSymbol type, IMethodSymbol method)
@@ -90,6 +94,10 @@ internal sealed class ValueKindFinder(TypeNames names)
         return other is not null && other.GetMembers(method.Name).OfType<IMethodSymbol>().Any(twin =>
             twin.Parameters.Length == 2 && twin.Parameters[0].Type.Is(method.Parameters[0].Type) && twin.Parameters[1].Type.Is(method.Parameters[1].Type));
     }
+
+    // To choose an operator, C# reads the base types of an operand, unless the operand declares this one alone.
+    private static bool IsFound(IMethodSymbol method, ITypeSymbol operand)
+        => operand.GetMembers(method.Name) is { Length: 1 } own && own[0].Is(method) || operand.BaseTypes().All(parent => parent.Unknown() is null);
 
     /// <summary>The positions of <see cref="Comparisons"/>.</summary>
     public static int ValueOf(string comparison) => Array.IndexOf(Comparisons, comparison);

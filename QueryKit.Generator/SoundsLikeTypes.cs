@@ -23,6 +23,14 @@ internal static class SoundsLikeTypes
                 IsStatic: true, DeclaredAccessibility: Accessibility.Public, IsGenericMethod: false, ReturnsVoid: false
             } && method.TakesOneString());
 
+    /// <summary>Why generated code cannot call the method. Null when it can.</summary>
+    public static TypeProblem? Problem(IMethodSymbol method, TypeNames names)
+        => names.Problem(method.ContainingType) ?? names.Problem(method.ReturnType)
+            ?? method.ContainingType.GetMembers(Method).OfType<IMethodSymbol>().Where(other => other.TakesOneArgument())
+                .SelectMany(other => other.Parameters.Select(parameter => parameter.Type).Append(other.ReturnType))
+                .Concat(method.ContainingType.BaseTypes())
+                .Select(needed => TypeProblem.OfUnknown(needed, isPart: true)).FirstOrDefault(problem => problem is not null);
+
     private static IEnumerable<INamedTypeSymbol> InSource(Compilation compilation, CancellationToken cancellation)
         => compilation.GetSymbolsWithName(Method, SymbolFilter.Member, cancellation).Select(member => member.ContainingType).OfType<INamedTypeSymbol>();
 

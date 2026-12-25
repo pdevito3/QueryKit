@@ -56,7 +56,7 @@ public sealed class QueryKitAnalyzer : DiagnosticAnalyzer
             var shapes = Shapes(_compilation.SourceModule.ReferencedAssemblySymbols.Add(_compilation.Assembly));
             ReportTypes(roots, walk, shapes);
             ReportMembers(walk, imported);
-            ReportUnseenTypes(discovery);
+            ReportUnseenTypes(discovery, imported);
             ReportConversions(discovery);
             ReportSoundsLike();
 
@@ -79,18 +79,18 @@ public sealed class QueryKitAnalyzer : DiagnosticAnalyzer
                 {
                     if (root.Kind != RootKind.Call && problem.IsHidden)
                     {
-                        Report(Diagnostics.MaybeNoShape, root.Site, User(root), _names.Key(root.Type), "generated code cannot name it: it is " + problem.Reason, problem.Fix);
+                        Report(Diagnostics.MaybeNoShape, root, User(root), _names.Key(root.Type), "generated code cannot name it: it is " + problem.Reason, problem.Fix);
                     }
                     else
                     {
-                        Report(root.Kind == RootKind.Call ? Diagnostics.PrivateType : Diagnostics.MaybePrivateType, root.Site, _names.Key(root.Type), problem.Reason, problem.Fix);
+                        Report(root.Kind == RootKind.Call ? Diagnostics.PrivateType : Diagnostics.MaybePrivateType, root, _names.Key(root.Type), problem.Reason, problem.Fix);
                     }
                 }
             }
 
             foreach (var (type, root) in walk.TooDeep)
             {
-                Report(Diagnostics.TooDeep, root.Site, _names.Key(root.Type), _names.Key(type));
+                Report(Diagnostics.TooDeep, root, _names.Key(root.Type), _names.Key(type));
             }
         }
 
@@ -107,26 +107,26 @@ public sealed class QueryKitAnalyzer : DiagnosticAnalyzer
                 {
                     var name = member is ITypeSymbol ? $"the members that '{member.Name}' inherits" : $"'{member.ContainingType.Name}.{member.Name}'";
                     var location = member.Locations.FirstOrDefault(location => location.IsInSource) ?? root.Site?.GetLocation();
-                    context.ReportDiagnostic(Diagnostic.Create(Diagnostics.LostMember, location ?? Location.None, name, reason, fix));
+                    ReportAt(Diagnostics.LostMember, location, Level(Diagnostics.LostMember, root), name, reason, fix);
                 }
             }
         }
 
-        private void ReportUnseenTypes(Discovery discovery)
+        private void ReportUnseenTypes(Discovery discovery, Dictionary<string, HashSet<string>> imported)
         {
             foreach (var root in discovery.Unknown)
             {
-                if (TypeProblem.OfUnknown(root.Type) is { } problem)
+                if (TypeProblem.OfUnknown(root.Type) is { } problem && !imported.ContainsKey(_names.Key(root.Type)))
                 {
-                    Report(Diagnostics.MaybeNoShape, root.Site, User(root), root.Type.ToDisplayString(), "it is " + problem.Reason, problem.Fix);
+                    Report(Diagnostics.MaybeNoShape, root, User(root), root.Type.ToDisplayString(), "it is " + problem.Reason, problem.Fix);
                 }
             }
 
             foreach (var (site, isDynamic) in discovery.Untyped)
             {
                 Report(Diagnostics.UnknownType, site, isDynamic
-                    ? ["the type of dynamic rows", "Cast the rows to a list or a query of their type."]
-                    : ["the lambda of this derived property", "Write the lambda in this project. If you cannot, add a QueryKitType attribute for the type that it returns, and turn off this warning."]);
+                    ? ["the type of dynamic rows", "Cast the rows to a list or a query of their type, or add a QueryKitType attribute for the type."]
+                    : ["the lambda of this derived property", "Write the lambda in this project, or add a QueryKitType attribute for the type that it returns."]);
             }
 
             foreach (var assembly in _compilation.SourceModule.ReferencedAssemblySymbols.Where(Carriers.LacksGenerator))
@@ -179,9 +179,13 @@ public sealed class QueryKitAnalyzer : DiagnosticAnalyzer
             foreach (var method in SoundsLikeTypes.Of(_compilation, named, context.CancellationToken))
             {
                 var type = method.ContainingType;
-                if ((_names.Problem(type) ?? _names.Problem(method.ReturnType)) is { } problem)
+                if (SoundsLikeTypes.Problem(method, _names) is { } problem)
                 {
                     Report(Diagnostics.UnusableSoundsLike, method, type.Name, problem.Reason, problem.Fix);
+                    if (problem.LacksReference)
+                    {
+                        ReportAt(Diagnostics.UnusableSoundsLike, location: null, DiagnosticSeverity.Info, type.Name, problem.Reason, problem.Fix);
+                    }
                 }
                 else if (type.Variables().Any() && !named.Any(root => root.Type.OriginalDefinition.Is(type)))
                 {
@@ -206,7 +210,7 @@ public sealed class QueryKitAnalyzer : DiagnosticAnalyzer
                     }
                     else
                     {
-                        Report(Diagnostics.MaybeNoShape, root.Site, User(root), _names.Key(root.Type), Diagnostics.CannotSee, fix);
+                        Report(Diagnostics.MaybeNoShape, root, User(root), _names.Key(root.Type), Diagnostics.CannotSee, fix);
                     }
                 }
             }
@@ -274,6 +278,17 @@ public sealed class QueryKitAnalyzer : DiagnosticAnalyzer
         }
 
         private void Report(DiagnosticDescriptor diagnostic, SyntaxNode? site, params object[] arguments)
-            => context.ReportDiagnostic(Diagnostic.Create(diagnostic, site?.GetLocation() ?? Location.None, arguments));
+            => ReportAt(diagnostic, site?.GetLocation(), diagnostic.DefaultSeverity, arguments);
+
+        private void Report(DiagnosticDescriptor diagnostic, Root root, params object[] arguments)
+            => ReportAt(diagnostic, root.Site?.GetLocation(), Level(diagnostic, root), arguments);
+
+        // A build with warnings as errors must accept a case that can be correct.
+        private static DiagnosticSeverity Level(DiagnosticDescriptor diagnostic, Root root)
+            => root.Kind == RootKind.Mention ? DiagnosticSeverity.Info : diagnostic.DefaultSeverity;
+
+        private void ReportAt(DiagnosticDescriptor diagnostic, Location? location, DiagnosticSeverity level, params object[] arguments)
+            => context.ReportDiagnostic(Diagnostic.Create(
+                diagnostic, location ?? Location.None, level, additionalLocations: null, properties: null, arguments));
     }
 }
