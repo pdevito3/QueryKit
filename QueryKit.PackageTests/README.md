@@ -15,6 +15,7 @@ QueryKit.PackageTests/run.sh 10.0.404            # one SDK
 | `ThroughProject` | It also runs in an app that references a project that references the package |
 | `ThroughPackage` | It also runs in an app that references a package that depends on the package |
 | `Razor/App` | The analyzer reports the types that only Razor code or another generator names, and the app works after the fix |
+| `Shop/Web` | An app works when its entities, its repository interface, and its filters are in different projects, and the build reports a type that it cannot see |
 | `FSharp/App` | An F# app gets its metadata from a C# project |
 
 `Probe` compiles `QueryKit.Generator.Tests/Probe.cs`. The apps reference its DLL as a file, because a project reference would bring
