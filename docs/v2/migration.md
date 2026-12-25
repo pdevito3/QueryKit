@@ -131,6 +131,18 @@ A filter over this limit throws a `QueryKitInputLengthExceededException`.
 
 QueryKit 2.0 reads your types with code that a source generator writes during the build. It uses no reflection. In most C# projects, the generator finds each type without your help.
 
+The build gives a warning only when a filter gets a type that QueryKit cannot read. When QueryKit is not sure, it gives information, and `dotnet build` does not print it. To see each case during the upgrade, add a file with the name `.globalconfig` to the folder of your app:
+
+```ini
+is_global = true
+dotnet_diagnostic.QK008.severity = warning
+dotnet_diagnostic.QK010.severity = warning
+dotnet_diagnostic.QK012.severity = warning
+dotnet_diagnostic.QK013.severity = warning
+```
+
+Some of these messages can be about correct code. Remove the file after the upgrade.
+
 ### Make filtered types internal or public (break 14)
 
 QueryKit cannot filter or sort a type that is `private`, `protected`, or `file`, or that is nested in such a type. If a QueryKit call names one, the build fails with `QK001`. If the type reaches QueryKit through your own generic method, or a derived property returns it, the build gives the warning `QK010`. If a member has such a type, the build gives the warning `QK011`, and a filter does not find the member. Tests often have such types, as private nested classes.
@@ -150,8 +162,9 @@ Make the member public. If the member must stay non-public, add a public propert
 The generator reads your source code. If no code names a type, a filter on it throws a `QueryKitMetadataException`. Examples are:
 
 - A type that your app passes to `MakeGenericMethod` or `MakeGenericType`
-- The type of `dynamic` rows. The build reports `QK012`
+- The type of `dynamic` rows. The information `QK012` shows the call, but not when the rows go through your own generic method
 - A type that only a derived property returns, when run-time code builds the lambda of that property
+- A type that a generic method makes when it calls itself, such as `Walk<List<T>>` in `Walk<T>`. QueryKit follows eight levels
 
 Add one line for each type to any C# file of the project. The exception message has the line:
 
@@ -165,27 +178,35 @@ A closed generic type in `DbContextType`, such as `AppDbContext<Tenant>`, needs 
 
 Many solutions have an open interface, such as `IRepository<T>`, in one project, and its implementation with `ApplyQueryKitFilter` in another project. QueryKit finds the types that your code gives to the interface. In a project that you reference, it reads the public signatures: base types, constructor and method parameters, return types, properties, and fields. For example, `GetOrders(IRepository<Order> orders)` is enough for `Order`.
 
-QueryKit cannot read a method body or a private member of another project. If it finds no use of the interface at all, the build of your app reports `QK013`. Add one line for each type to any C# file of the app:
+QueryKit cannot read a method body or a private member of another project. This is also true when that project uses QueryKit. If QueryKit finds no use of the interface at all, your app gets the information `QK013`. Add one line for each type to any C# file of the app:
 
 ```csharp
 [assembly: QueryKitType(typeof(Order))]
 ```
 
-**There is no warning when QueryKit finds some of the types.** If one type is only in a method body, such as `services.GetRequiredService<IRepository<Audit>>()`, a filter on it throws a `QueryKitMetadataException`. The message has the line to add.
+**There is no message when QueryKit finds some of the types.** If one type is only in a method body, such as `services.GetRequiredService<IRepository<Audit>>()`, a filter on it throws a `QueryKitMetadataException`. The message has the line to add.
+
+### Reference QueryKit from an app that does not see it
+
+A library can hide QueryKit from your app, for example with `PrivateAssets="compile"` on its package reference. The generator then does not run in your app, and the build cannot give a message. If the library filters a type for your app, the filter throws a `QueryKitMetadataException`.
+
+Add the `QueryKit` package to your app.
 
 ### Reference each project whose types you filter (breaks 53 and 54)
 
-A filter does not find a member when your project does not reference the assembly of its type. The same is true for each member that a type inherits from a base type in such an assembly. This occurs when a project sets `DisableTransitiveProjectReferences`, or hides a reference with `PrivateAssets`. The build reports `QK011`, or `QK002` for a constructor of a `HasConversion<string>` type.
+A filter does not find a member when your project does not reference the assembly of its type, or the assembly of a type that it is built on. The same is true for each member that a type inherits from a base type in such an assembly. This occurs when a project sets `DisableTransitiveProjectReferences`, or hides a reference with `PrivateAssets`. The build reports `QK011`, or `QK002` for a constructor of a `HasConversion<string>` type.
 
 **With `AllowUnknownProperties`, a filter on such a member returns every row.** Add the reference that the message names.
 
 `QK011` also reports a member whose type has the same full name in two assemblies that your project references. Give one of the two references an extern alias.
 
+The same occurs when your project and a project that it references compile one linked file. Remove the file from your project.
+
 ### Write the lambda of a derived property in the same project (break 55)
 
-QueryKit reads the type of a derived property from its lambda. The lambda can be in the call, or in a variable, a method, a property, or a list of the same project. When the lambda is in another assembly, the build reports `QK012`.
+QueryKit reads the type of a derived property from its lambda. The lambda can be in the call, or in a variable, a method, a property, or a list of the same project. When the lambda is in another assembly, a filter on the property can throw a `QueryKitMetadataException`. The information `QK012` shows most of these calls.
 
-Move the lambda to the project that calls `DerivedProperty`. If you cannot, register the type that the lambda returns with `QueryKitType`, and turn off the warning for that line.
+Move the lambda to the project that calls `DerivedProperty`. If you cannot, register the type that the lambda returns with `QueryKitType`. A `bool`, a number, a date, or a `string` needs no line.
 
 ### Build your libraries with QueryKit 2.0 (break 56)
 

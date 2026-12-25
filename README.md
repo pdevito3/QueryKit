@@ -1123,7 +1123,7 @@ A filter can use the public fields of a type, and the public properties that hav
 
 Reference each project whose types you filter. A filter cannot find a member when your project does not reference the assembly of its type.
 
-The build tells you when QueryKit cannot read a type or a member that a filter can need. The message has the fix.
+The build tells you when QueryKit cannot read a type or a member that a filter needs. The message has the fix. When QueryKit is not sure, the message is information. An editor shows it, and `dotnet build` does not. To see it in a build, set its level in a `.globalconfig` file, for example `dotnet_diagnostic.QK012.severity = warning`.
 
 ### Register a Type With `QueryKitType`
 
@@ -1137,9 +1137,9 @@ using QueryKit;
 
 You need this line in these cases:
 
-* Only run-time code, such as `MakeGenericMethod`, picks the type. For `dynamic` rows, a build warning (`QK012`) tells you.
-* Only a method body of another project gives the type to a generic interface, such as `IRepository<T>`. A build warning (`QK013`) tells you when QueryKit finds no use of the interface.
-* Only a derived property returns the type, and its lambda is in another assembly. A build warning (`QK012`) tells you.
+* Only run-time code, such as `MakeGenericMethod`, picks the type. For `dynamic` rows, the information `QK012` tells you.
+* Only a method body of another project gives the type to a generic interface, such as `IRepository<T>`. The information `QK013` tells you when QueryKit finds no use of the interface.
+* Only a derived property returns the type, and its lambda is in another assembly. The information `QK012` tells you.
 * A library filters the type, and the library was built without the generator of QueryKit 2.0. A build warning (`QK014`) tells you.
 * The type is used only in a `.razor` file, or in other code that a source generator writes. One generator cannot read the output of another. A build error (`QK007`) or a build warning (`QK008`) gives you the line.
 * The path goes more than one member into a .NET type, and a type in the middle is not a `string`, a number, a date, a time, or a `Guid`. For example, a filter on `Site.Host.Length` needs no line, because `Host` is a `string`.

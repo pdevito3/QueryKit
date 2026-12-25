@@ -253,7 +253,7 @@ For a struct row, the getter reads `Unsafe.Unbox<TOwner>(row).Total`. Both calls
 | `Nullable<T>` | `NullableMember`. `HasValue` and `Value` resolve as members |
 | Collections | `CollectionShape` with typed `Any`, `All`, `Count`, and `Contains` templates. `Select` and `SelectMany` come from the member that the path reads next |
 | Two collections in one path | `SelectMany` from the outer member. The typed call needs both type arguments, so the generator emits it for each collection whose item type has a collection |
-| User-defined operators (`Money + Money`, record `==`) | One operator template and one delegate for each public operator |
+| User-defined operators (`Money + Money`, record `==`) | One operator template and one delegate for each public operator. `nint` and `nuint` get none, because C# finds two operators for them. As in v1, a filter can compare two such members and cannot compare one with a value |
 | Arithmetic conversions | Nothing. The library has a fixed table from pairs of numeric types to the result type, with v1's ranks |
 | `SoundsLike` | `RegisterSoundsLike` for each type that declares a public static `SoundsLike(string)`, in the project or in a referenced assembly. The value of `DbContextType` does not matter, so `db.GetType()` and `typeof(TContext)` work. As in v1, a static method of a base class is not found |
 | Derived properties | A shape for the type that the lambda returns, before its conversion to `object`: `x => x.Kids.Count > 1 ? Size.Large : Size.Small` gives `Size`, and `x => x.Kids.Where(...)` gives a `CollectionShape<IEnumerable<Kid>, Kid>`. The lambda is the template (section 5.4) |
@@ -276,13 +276,13 @@ public static Page<T> Search<T>(this IQueryable<T> rows, string filter) => ...Ap
 db.Orders.Search(text);                                                                                       // root: Order
 ```
 
-The set of names to look for grows until nothing new is found. Interface implementations and overrides carry through to the interface or base method. A type parameter of a C# 14 `extension` block makes a carrier of each method and property in the block, and of the static method that the compiler makes for it. The rule over-approximates on purpose: `IHandler<ListQuery<T>, Page<T>>` marks `T`.
+The set of names to look for grows until nothing new is found. Interface implementations and overrides carry through to the interface or base method. A type parameter of a C# 14 `extension` block makes a carrier of each method and property in the block, and of the static method that the compiler makes for it. The rule over-approximates on purpose: `IHandler<ListQuery<T>, Page<T>>` marks `T`. A use of `Page<T>` alone is a weak sign that a filter gets the type, so its reports are information (section 3.7).
 
 A carrier is often an interface of another project. `Application` declares `IRepository<T>` and has `GetOrders(IRepository<Order> orders)`, `Infrastructure` implements the interface with `ApplyQueryKitFilter`, and `Web` references both. No source that the generator reads names `Order`. So for a carrier that is a generic type of a referenced assembly, the generator also reads the signatures in the metadata: base types, interfaces, constraints, fields, method parameters, and return types. Only an assembly that references the assembly of the carrier can name it, so only those are read, once each. An edit in the project keeps the symbols of its references, and the result with them.
 
-Metadata does not show method bodies, and the compiler does not load private and internal members. When no use of such a carrier is in sight, an app gets QK013. A library does not, because its callers can have the use. The generator knows where a pattern comes from, so one use that it found is enough for no report.
+Metadata does not show method bodies, and the compiler does not load private and internal members. When no use of such a carrier is in sight, an app gets the information QK013. A library does not, because its callers can have the use. The generator knows where a pattern comes from, so one use that it found is enough for no report.
 
-Each lambda that a QueryKit call or a carrier takes as `Expression<Func<T, object>>` can be a derived property. The type that it returns is a root. When the argument is a variable that no code assigns again, the generator reads the variable's initializer. In each other case, such as a method, a `get` block, or a list, it takes each lambda of the project that has the same row type and is not an argument of a LINQ method such as `Where`. At worst, that gives a shape that no filter needs. When the project has no such lambda, or the argument comes from another assembly, the analyzer reports QK012.
+Each lambda that a QueryKit call or a carrier takes as `Expression<Func<T, object>>` can be a derived property. The type that it returns is a root. The generator follows the argument for at most three steps: through a variable that no code assigns again, a property, a method that is not virtual, each branch of a condition, and the list of a `foreach`. When this does not end at a lambda, the generator takes each lambda of the project that has the same row type and is not an argument of a LINQ method such as `Where`. At worst, that gives a shape that no filter needs. When the argument comes from another assembly, or the project has no such lambda, the analyzer reports QK012. A generic method that passes its own parameter on gives no report, because each caller has the lambda. The generator also reads a call that a class such as `PersonMap : Map<Person>` makes to a method of `Map<T>` with a lambda.
 
 A library exports its carriers, so an app that calls `Search<Order>` gets a shape for `Order`:
 
@@ -367,21 +367,23 @@ The generator targets netstandard2.0 with Roslyn 5.0, the version in the .NET 10
 
 The analyzer runs the same discovery as the generator, at the end of the compilation, when the output of every generator is there. Generated code carries `[assembly: QueryKitShape("Shop.Order", "Id,Total")]` for each shape. These are texts, so they keep nothing alive in a trimmed app. The analyzer reads them from the project and from each referenced assembly, so a shape that a reference registers gives no false report.
 
+A warning is certain: a filter gets the type, and no shape serves it. A correct app must build with warnings as errors, so each case that can be correct is information. The exception at run time then names the line to add. `dotnet build` does not print information. To see it, set the level in a `.globalconfig` file, for example `dotnet_diagnostic.QK012.severity = warning`. An `.editorconfig` file has no effect on a report that has no place in the source, such as QK013.
+
 | Id | Severity | Reported when |
 |---|---|---|
 | QK001 | Error | A QueryKit call names a type that is, or is nested in, a `private`, `protected`, or `file` type. Generated code cannot name it. For a type in an assembly that has only an extern alias, the message says to add the alias `global` |
 | QK002 | Warning | `HasConversion<string>` is used for a type with no public `T(string)` constructor and no built-in reader, or with another constructor that names a type from an assembly that the project does not reference. Comparing it with a value throws. Comparing it with `null` works, so this is not an error |
 | QK003 | Warning | A generic type nests more than five levels deeper than its root. Deeper paths throw at run time |
 | QK004 | Info | A member is skipped, and the reason is clear from its declaration: a pointer, a ref struct, a `ref` return, or a private getter (break 5) |
-| QK005 | Warning | A type with a public static `SoundsLike(string)` is private or generic, or the method returns a type that generated code cannot name. For a generic type, the fix is `QueryKitType` with the closed type |
+| QK005 | Warning | A type with a public static `SoundsLike(string)` is private or generic, or the method returns a type that generated code cannot name. For a generic type, the fix is `QueryKitType` with the closed type. It is information when C# must know a type from an assembly that the project does not reference, because the app may not use the method |
 | QK006 | Error | The project's C# language version is below 11, which static abstract members need |
 | QK007 | Error | A QueryKit call names a type that has no shape, because the call is in the output of another generator. The message gives the line to add: `[assembly: QueryKit.QueryKitType(typeof(global::Shop.Order))]` |
-| QK008 | Warning | As QK007, but a carrier names the type, so the type may never be filtered. When a library's own carrier is in generated code (a component with `@typeparam`), the message gives the `QueryKitCarrier` line. It is also reported when a library filters a type of its own that this project cannot name, such as an internal `Row<T>`, when a signature of a reference names such a type, and when a public generic method of a library filters an anonymous type |
+| QK008 | Warning | As QK007, but a carrier names the type, so the type may never be filtered. When a library's own carrier is in generated code (a component with `@typeparam`), the message gives the `QueryKitCarrier` line. It is also reported when a library filters a type of its own that this project cannot name, such as an internal `Row<T>`, when a signature of a reference names such a type, and when a public generic method of a library filters an anonymous type. It is information when the code names only a part of the interface that the filter implements, such as `Page<T>` |
 | QK009 | Warning | A type has a member that its shape lacks, because another generator makes the member. The fix is to declare the member in the project's own code, as in `[ObservableProperty] public partial int Size { get; set; }`, or to move the type to a referenced project |
-| QK010 | Warning | A carrier names a private type, or a derived property returns one. If the type reaches a QueryKit call, the call throws |
-| QK011 | Warning | A filter in 1.18.0 could find a member, and the shape lacks it, because generated code cannot name the type of the member or its item type: the type is private, reflection, in two referenced assemblies, or in an assembly that the project does not reference. A missing base type gives the same report for the members that a type inherits. The message has the fix |
-| QK012 | Warning | The analyzer cannot see the type that a derived property returns, or the rows are `dynamic` |
-| QK013 | Warning | In an app: a filter of a referenced assembly implements a generic interface or base type of another project, and no use of it is in sight. A `QueryKitType` that fits the filter ends the report |
+| QK010 | Warning | A carrier names a private type, or a derived property returns one. If the type reaches a QueryKit call, the call throws. It is information in the same case as QK008 |
+| QK011 | Warning | A filter in 1.18.0 could find a member, and the shape lacks it, because generated code cannot name the type of the member or its item type: the type is private, reflection, in two assemblies, or in an assembly that the project does not reference. The same is true when the type has a base type, an interface, or a constraint in such an assembly, and C# must know it to compile the generated code. A missing base type gives the same report for the members that a type inherits. The message has the fix |
+| QK012 | Info | The analyzer cannot see the type that a derived property returns, or the rows are `dynamic`. The type can be one that needs no shape, such as `bool` |
+| QK013 | Info | In an app: a filter of a referenced assembly implements a generic interface or base type of another project, and no use of it is in sight. A `QueryKitType` that fits the filter ends the report |
 | QK014 | Warning | A referenced assembly uses QueryKit and was built without the generator, so nothing says which types it filters |
 
 A type that a referenced shape already has gives no second report about its members. Members that a .NET type declares give no report, so an entity with a `Uri`, a `Type`, or a `Stream` builds with no warning.
@@ -390,9 +392,13 @@ The analyzer cannot see everything. These cases have no report. The filter throw
 
 - A type that only `MakeGenericMethod` or `MakeGenericType` picks (break 15).
 - A path that goes two members into a .NET type (break 19), or into a member that `System.Type` gets from a reflection type, such as `Handler.Name` (break 33).
-- A type that only a method body of a project without QueryKit gives to `IRepository<T>`, when another use of `IRepository<T>` is in sight (break 52).
-- A derived property whose lambda run-time code builds, or comes from a loop over a list of another assembly, when the project has another lambda with the same row type.
-- A lambda that a generic method of the project passes on to `DerivedProperty`, when the analyzer cannot find the lambda.
+- A type that only a method body of another project gives to `IRepository<T>`, when another use of `IRepository<T>` is in sight (break 52). It does not matter if that project uses QueryKit.
+- As above, when a package names an interface that a later version of its assembly forwards to another assembly. The generator does not read the signatures of that package.
+- A derived property whose lambda run-time code builds, or that the generator cannot follow in three steps, when the project has another lambda with the same row type. An example is a list of the project that holds a lambda of another assembly.
+- A lambda that a caller in another project gives to a method that is not generic, such as `Add(Expression<Func<Order, object>> rule)`. The build of the library can report QK012.
+- `dynamic` rows that a generic method of the project gets.
+- A generic method that calls itself with a larger type, such as `Walk<T>` with a call of `Walk<List<T>>`. The generator follows eight levels.
+- A filter in an app that does not see QueryKit. This occurs when a library references the package with `PrivateAssets="compile"`. The generator does not run in the app, so the app needs its own reference to the package.
 
 Two cases have no `QueryKitType` line that helps, so QK007 gives another fix. A call in a `.razor` file that filters an anonymous type must move to a `.cs` file. A type that another generator declares must move to a referenced project.
 
@@ -948,11 +954,11 @@ SQL text:
 
 30. A derived `bool` property loses its `CAST(... AS boolean)`. The rows are the same.
 
-Types that the build of this project cannot see, each with a build warning:
+Types that the build of this project cannot see, each with a build report (section 3.7 gives the level and the cases with no report):
 
-52. A type that a filter gets only through a generic interface or base type of another project, when only a method body of a project without QueryKit names it, needs `QueryKitType` (QK013).
-53. A member whose type is in an assembly that the project does not reference does not resolve, and neither do the members of such a base type. `HasConversion<string>` does not build a type when another constructor names such a type (QK011, QK002).
-54. A member whose type has the same full name in two referenced assemblies does not resolve, when the project can access both types (QK011).
+52. A type that a filter gets only through a generic interface or base type of another project, when only a method body of another project names it, needs `QueryKitType` (QK013).
+53. A member whose type is in, or is built on a type of, an assembly that the project does not reference does not resolve, and neither do the members of such a base type. `HasConversion<string>` does not build a type when another constructor names such a type (QK011, QK002).
+54. A member whose type has the same full name in two referenced assemblies, or in the project and in a reference, does not resolve, when the project can access both types (QK011).
 55. A derived property whose lambda is in another assembly needs `QueryKitType` for the type that the lambda returns, unless a filter reaches the type in another way (QK012).
 56. A library that uses QueryKit and was built without the generator needs a new build, or `QueryKitType` for the types that it filters (QK014).
 57. A public generic method of a library cannot filter an anonymous type for its callers (QK008).
