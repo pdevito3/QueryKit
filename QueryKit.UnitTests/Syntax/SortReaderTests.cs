@@ -12,8 +12,8 @@ public class SortReaderTests
     [InlineData(" Title  DESC , Age asc", "Title desc, Age asc")]
     [InlineData("-Author.Name", "Author.Name desc")]
     [InlineData("-Title asc", "Title desc")]
-    [InlineData("-Title nonsense", "Title desc")]
-    [InlineData("- Title", " desc")]
+    [InlineData("-Title DESC", "Title desc")]
+    [InlineData("-", " desc")]
     [InlineData("Title desc nulls last", "Title desc")]
     [InlineData("Title,,Age,", "Title asc,  asc, Age asc,  asc")]
     [InlineData("years-old desc", "years-old desc")]
@@ -25,8 +25,10 @@ public class SortReaderTests
     [Theory]
     [InlineData("Title Down")]
     [InlineData("Title - desc")]
+    [InlineData("-Title nonsense")]
+    [InlineData("- Title")]
     [InlineData("Title de\u017fc")]
-    public void a_wrong_direction_throws_the_exception_of_v1(string sort)
+    public void a_wrong_direction_throws_the_exception_of_a_sort(string sort)
     {
         var read = () => Read.Sort(sort);
         var parse = () => SortParser.ParseSort<object>(sort);

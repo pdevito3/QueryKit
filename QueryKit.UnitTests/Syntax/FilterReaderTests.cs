@@ -32,6 +32,10 @@ public class FilterReaderTests
     [InlineData("abcdefab-0000-0000-0000-000000000000", "Guid'abcdefab-0000-0000-0000-000000000000'")]
     [InlineData("Active", "Bare'Active'")]
     [InlineData("Author.Name", "Bare'Author.Name'")]
+    [InlineData("new", "Bare'new'")]
+    [InlineData("nullable", "Bare'nullable'")]
+    [InlineData("null.x", "Bare'null.x'")]
+    [InlineData("NULL", "Bare'NULL'")]
     [InlineData("@\"x\"", "@Text'x'")]
     [InlineData("@ 5", "@Number'5'")]
     [InlineData("\"(a) && b == 'c'\"", "Text'(a) && b == 'c''")]
@@ -42,6 +46,8 @@ public class FilterReaderTests
     [InlineData("\"\"\"  \"\"\"", "Text'  '")]
     [InlineData("\"\"\"\"a\"\"\"b\"\"\"\"", "Text'a\"\"\"b'")]
     [InlineData("[1 , \"a, b\",x,null]", "List(Number'1', Text'a, b', Bare'x', Null'null')")]
+    [InlineData("[ 1\t]", "List(Number'1')")]
+    [InlineData("[ nope , null ]", "List(Bare'nope', Null'null')")]
     public void values(string value, string node)
     {
         Read.Filter($"a == {value}").Should().Be($"Compare ==(Name'a', {node})");
@@ -50,11 +56,15 @@ public class FilterReaderTests
     [Theory]
     [InlineData("(a, b) == 1", "Compare ==(PropertyList(Name'a', Name'b'), Number'1')")]
     [InlineData("(Title) @=* \"C\"", "Compare @=*(PropertyList(Name'Title'), Text'C')")]
+    [InlineData(" (a, b) == 1", "Compare ==(PropertyList(Name'a', Name'b'), Number'1')")]
+    [InlineData("( (a) == 1 )", "Compare ==(PropertyList(Name'a'), Number'1')")]
     [InlineData("((a) == 1 || (b , c) == 2)", "Or(Compare ==(PropertyList(Name'a'), Number'1'), Compare ==(PropertyList(Name'b', Name'c'), Number'2'))")]
     [InlineData("(a + 1) > 2", "Compare >(Add(Name'a', Number'1'), Number'2')")]
     [InlineData("(a - b * -2 - c) > d", "Compare >(Subtract(Subtract(Name'a', Multiply(Name'b', Number'-2')), Name'c'), Bare'd')")]
     [InlineData("((a + b) * c) > (d)", "Compare >(Multiply(Add(Name'a', Name'b'), Name'c'), Name'd')")]
     [InlineData("((a + b) > 1)", "Compare >(Add(Name'a', Name'b'), Number'1')")]
+    [InlineData("((a + b)) > 1", "Compare >(Add(Name'a', Name'b'), Number'1')")]
+    [InlineData("(( ((a + b)) ) > ((c)))", "Compare >(Add(Name'a', Name'b'), Name'c')")]
     [InlineData("( ( (a + b) %== 1 ) )", "Compare %==(Add(Name'a', Name'b'), Number'1')")]
     [InlineData("((a + b) > 1 && (c) == 2)", "And(Compare >(Add(Name'a', Name'b'), Number'1'), Compare ==(PropertyList(Name'c'), Number'2'))")]
     public void a_parenthesis_is_a_list_arithmetic_or_a_group(string filter, string tree)
@@ -87,7 +97,7 @@ public class FilterReaderTests
     }
 
     [Fact]
-    public void sounds_like_aliases_work_unlike_in_v1()
+    public void the_sounds_like_operators_have_aliases()
     {
         var config = new QueryKitConfiguration(c =>
         {

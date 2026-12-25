@@ -41,18 +41,15 @@ internal static class SortReader
     private static SyntaxNode ReadClause(ReadOnlySpan<char> text, int start, int end)
     {
         var name = Word(text, start, end);
+        var isDescending = IsDescending(Word(text, name.Start + name.Length, end).In(text));
         if (name.In(text).StartsWith('-'))
         {
-            // The '-' decides, so v1 does not look at a direction after the name
-            var property = new TextSpan(name.Start + 1, name.Length - 1);
-            return new SyntaxNode(NodeKind.Name, property) { Flags = NodeFlags.Descending };
+            // The '-' decides, also before a name with "asc"
+            isDescending = true;
+            name = new TextSpan(name.Start + 1, name.Length - 1);
         }
 
-        var direction = Word(text, name.Start + name.Length, end).In(text);
-        return new SyntaxNode(NodeKind.Name, name)
-        {
-            Flags = IsDescending(direction) ? NodeFlags.Descending : NodeFlags.None
-        };
+        return new SyntaxNode(NodeKind.Name, name) { Flags = isDescending ? NodeFlags.Descending : NodeFlags.None };
     }
 
     // The next word of a clause, or an empty span at the end of the clause

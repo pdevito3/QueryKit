@@ -1,0 +1,15 @@
+Breaks: a word that starts with "null" is null
+Run: real values
+Expect: FAIL c: the reader gives Compare ==(Name
+
+--- a/QueryKit/Syntax/FilterLexer.cs
++++ b/QueryKit/Syntax/FilterLexer.cs
+@@ -209,7 +209,7 @@ internal ref struct FilterLexer(ReadOnlySpan<char> text, NameTable names)
+         return true;
+     }
+ 
+-    private readonly SyntaxNode Word(TextSpan word) => new(word.In(_text).SequenceEqual("null") ? NodeKind.Null : NodeKind.Bare, word);
++    private readonly SyntaxNode Word(TextSpan word) => new(word.In(_text).StartsWith("null") ? NodeKind.Null : NodeKind.Bare, word);
+ 
+     private bool TryLiteral(out SyntaxNode literal)
+     {

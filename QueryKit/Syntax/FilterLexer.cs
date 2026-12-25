@@ -24,15 +24,12 @@ internal ref struct FilterLexer(ReadOnlySpan<char> text, NameTable names)
 
     public readonly bool IsAt(char c) => Position < _text.Length && _text[Position] == c;
 
-    public bool SkipWhiteSpace()
+    public void SkipWhiteSpace()
     {
-        var start = Position;
         while (Position < _text.Length && char.IsWhiteSpace(_text[Position]))
         {
             Position++;
         }
-
-        return Position > start;
     }
 
     public bool TryTake(char c)
@@ -181,14 +178,6 @@ internal ref struct FilterLexer(ReadOnlySpan<char> text, NameTable names)
     /// <summary>A value on the right of an operator, except a list.</summary>
     public bool TryValue(out SyntaxNode value)
     {
-        // v1 takes every unquoted value that starts with a small n for null, so it does not read a word such as "new"
-        if (IsAt('n') && !Rest.StartsWith("null"))
-        {
-            Reach(Rest.CommonPrefixLength("null"));
-            value = default;
-            return false;
-        }
-
         if (TryLiteral(out value))
         {
             return true;
@@ -199,7 +188,7 @@ internal ref struct FilterLexer(ReadOnlySpan<char> text, NameTable names)
             return false;
         }
 
-        value = new SyntaxNode(NodeKind.Bare, word);
+        value = Word(word);
         return true;
     }
 
@@ -216,9 +205,11 @@ internal ref struct FilterLexer(ReadOnlySpan<char> text, NameTable names)
             return false;
         }
 
-        item = new SyntaxNode(NodeKind.Bare, word);
+        item = Word(word);
         return true;
     }
+
+    private readonly SyntaxNode Word(TextSpan word) => new(word.In(_text).SequenceEqual("null") ? NodeKind.Null : NodeKind.Bare, word);
 
     private bool TryLiteral(out SyntaxNode literal)
     {
@@ -235,11 +226,6 @@ internal ref struct FilterLexer(ReadOnlySpan<char> text, NameTable names)
         }
 
         var rest = Rest;
-        if (rest.StartsWith("null"))
-        {
-            return TakeLiteral(NodeKind.Null, 4, out literal);
-        }
-
         var reached = 0;
         var (kind, length) = (NodeKind.Guid, ValueFormats.Guid(rest, ref reached));
         if (length == 0)

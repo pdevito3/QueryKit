@@ -35,7 +35,7 @@ internal struct ParenthesisScan()
         var inRun = true;
         var openOfRun = 0;
         var innermostOfRun = -1;
-        var innermostHasOperator = false;
+        var hasOperator = false;
 
         while (true)
         {
@@ -64,7 +64,7 @@ internal struct ParenthesisScan()
             while (!lexer.TryArithmeticOperator(out _))
             {
                 var closesRun = open == openOfRun;
-                if (!lexer.IsAt(')') || open == 1 && !innermostHasOperator)
+                if (!lexer.IsAt(')') || open == 1 && !hasOperator)
                 {
                     return;
                 }
@@ -72,12 +72,11 @@ internal struct ParenthesisScan()
                 lexer.Position++;
                 if (closesRun)
                 {
-                    if (innermostHasOperator && IsCompared(ref lexer))
+                    if (hasOperator && IsCompared(ref lexer))
                     {
                         _arithmetic = innermostOfRun;
                     }
 
-                    innermostHasOperator = false;
                     innermostOfRun = text[..innermostOfRun].LastIndexOf('(');
                     openOfRun--;
                 }
@@ -91,7 +90,7 @@ internal struct ParenthesisScan()
                 lexer.SkipWhiteSpace();
             }
 
-            innermostHasOperator |= open == openOfRun;
+            hasOperator = true;
         }
     }
 

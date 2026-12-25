@@ -67,8 +67,11 @@ internal static class CountedSpan
 
     public static bool StartsWith(this ReadOnlySpan<char> text, char c) => text.Length > 0 && text[0] == c;
 
-    public static bool StartsWith(this ReadOnlySpan<char> text, ReadOnlySpan<char> start)
-        => text.CommonPrefixLength(start) == start.Length;
+    public static bool SequenceEqual(this ReadOnlySpan<char> text, ReadOnlySpan<char> other)
+    {
+        Work.Read(Math.Min(text.Length, other.Length));
+        return text.Uncounted.SequenceEqual(other.Uncounted);
+    }
 
     public static int CommonPrefixLength(this ReadOnlySpan<char> text, ReadOnlySpan<char> other)
     {
