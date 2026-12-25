@@ -1,17 +1,10 @@
 namespace QueryKit.Exceptions;
 
-using Sprache;
-
 public sealed class ParsingException : QueryKitException
 {
     public ParsingException(Exception exception)
-        : base(BuildMessage(exception), exception)
+        : base(BaseMessage, exception)
     {
-        if (exception is ParseException parseException)
-        {
-            Line = parseException.Position.Line;
-            Column = parseException.Position.Column;
-        }
     }
 
     // A filter value that does not convert to the type of its property. The client sent the value and the property,
@@ -25,7 +18,7 @@ public sealed class ParsingException : QueryKitException
     }
 
     internal ParsingException(int line, int column)
-        : base(BuildMessage(line, column))
+        : base($"{BaseMessage} Failed at Line {line}, Column {column}.")
     {
         Line = line;
         Column = column;
@@ -50,18 +43,4 @@ public sealed class ParsingException : QueryKitException
     public int? Column { get; }
 
     private const string BaseMessage = "There was a parsing failure, likely due to an invalid comparison or logical operator. You may also be missing double quotes surrounding a string or guid.";
-
-    private static string BuildMessage(int line, int column) => $"{BaseMessage} Failed at Line {line}, Column {column}.";
-
-    private static string BuildMessage(Exception exception)
-    {
-        // Sprache.Position holds only a line and a column, so it is safe to expose to a client.
-        // The full exception.Message can name internal parser rules or .NET types, so it stays server-side on InnerException.
-        if (exception is ParseException parseException)
-        {
-            return BuildMessage(parseException.Position.Line, parseException.Position.Column);
-        }
-
-        return BaseMessage;
-    }
 }

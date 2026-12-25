@@ -165,11 +165,34 @@ FAIL c: the reader Reads, and the reference Rejects
 Decide who is right before you change anything:
 
 1. Read the text with the rules in `docs/v2/design.md` section 4. Write down the tree that they give.
-2. Compare with v1: `V1Grammar.Ask` in `tools/GrammarCheck` asks the published package if v1 reads the text. A break that section 9 of the design lists is not a bug. Before v1 left the source tree, `Reference.cs` agreed with it on 5,543,403 texts.
+2. Ask the published v1 package if it reads the text, with the program below. A break that section 9 of the design lists is not a bug. Before v1 left the source tree, `Reference.cs` agreed with it on 5,543,403 texts.
 3. Decide:
    - **The reader is wrong.** It is a real bug. Report the text and the harm. Do not weaken the reference, the scope, or the limit to make the check green.
    - **The reference is wrong.** Correct the rule in `Reference.cs`.
    - **The grammar changed on purpose.** Name the section of the design that says so. Then change the reference and the numbers in `Expected`.
+
+To ask v1, save this file outside the repository as `ask.cs`, and run `dotnet run ask.cs -- '((a+a))==1'`:
+
+```csharp
+#:package QueryKit@1.18.0
+using QueryKit;
+using QueryKit.Configuration;
+using QueryKit.Exceptions;
+
+var config = new QueryKitConfiguration(settings => settings.AllowUnknownProperties = true);
+foreach (var text in args)
+{
+    try
+    {
+        FilterParser.ParseFilter<object>(text, config);
+        Console.WriteLine($"reads    {text}");
+    }
+    catch (ParsingException e) when (e.Line is not null)
+    {
+        Console.WriteLine($"rejects  {text}");
+    }
+}
+```
 
 A red a, b, or d does not depend on the reference, so it is almost always a real bug. For d, look first for a loop that reads the same text again. Raise a limit only when you can say why the cost is still linear.
 

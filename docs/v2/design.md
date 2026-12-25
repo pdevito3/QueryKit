@@ -112,7 +112,7 @@ public sealed class ComparisonOperator : IEquatable<ComparisonOperator>, ICompar
     public string Operator();
     public bool IsCountOperator();
     public bool IsStringComparisonOperator();
-    public Expression GetExpression<T>(Expression left, Expression right, Type? dbContextType, CaseInsensitiveMode mode = CaseInsensitiveMode.Lower);
+    public Expression GetExpression<T>(Expression left, Expression right, Type? dbContextType, CaseInsensitiveMode caseMode = CaseInsensitiveMode.Lower);
     // FromName, TryFromName, FromValue, TryFromValue, int conversions, CompareTo, and < <= > >=.
     // Equality and order use Value only, as SmartEnum does: "==" equals "==*".
 }
@@ -726,7 +726,7 @@ QueryKit.Benchmarks/
 
 `Microsoft.CodeAnalysis.BannedApiAnalyzers` enforces that ban at 4.14.0 or later. Version 3.3.4 accepts the namespace entry and reports nothing.
 
-Sprache and Ardalis.SmartEnum are no longer dependencies. The package then has none.
+The package has no dependencies. `Microsoft.CodeAnalysis.PublicApiAnalyzers` compares the public API with `QueryKit/PublicAPI.Shipped.txt`, and each warning of the library is an error.
 
 ## 8. Order of work
 
@@ -761,7 +761,7 @@ About 29 private nested types in the tests must become `internal` in U5, because
 
 1. Only net10.0 and net11.0 are supported.
 2. A bare word on the right side throws `ParsingException`, unless it is one of the values listed at the top (#111). On the right of a property list, a property name is a bare word too. v1 read it as text.
-3. The operator classes do not inherit SmartEnum. `When` and `Then` are gone, and a failed `FromName` or `FromValue` throws `QueryKitParsingException`. The package no longer brings in Ardalis.SmartEnum and Sprache.
+3. The operator classes do not inherit SmartEnum. `When` and `Then` are gone, and a failed `FromName` or `FromValue` throws `QueryKitParsingException`, also for an empty name. `ComparisonOperator.List` is in the order of `Value` and not of `Name`. The package no longer brings in Ardalis.SmartEnum and Sprache.
 4. `FilterParser.LogicalOperatorParser` is gone. Its type comes from Sprache.
 5. Non-public members do not resolve, and neither does a public property with a private getter. Public fields still do (#108).
 6. `== null` on a collection property that is declared non-nullable throws `QueryKitParsingException` (#211).

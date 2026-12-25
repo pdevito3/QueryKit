@@ -47,7 +47,7 @@ build_driver() {
   [[ -f "$DRIVER_DLL" ]] || die "build succeeded but $DRIVER_DLL is missing."
   mv "$STATE_DIR/build-started" "$STATE_DIR/built-at"
   git -C "$REPO" rev-parse --short HEAD >"$STATE_DIR/built-rev"
-  git -C "$REPO" status --porcelain -- QueryKit | wc -l | tr -d ' ' >"$STATE_DIR/built-dirty-files"
+  git -C "$REPO" status --porcelain -- QueryKit QueryKit.Generator | wc -l | tr -d ' ' >"$STATE_DIR/built-dirty-files"
 }
 
 cmd_up() {
@@ -112,7 +112,7 @@ cmd_doctor() {
   if [[ -f "$DRIVER_DLL" ]]; then ok "driver built at $DRIVER_DLL"; else bad "driver dll missing. Run 'qk rebuild'."; fi
   local stale built_at="$STATE_DIR/built-at"
   [[ -f "$built_at" ]] || built_at="$DRIVER_DLL"
-  stale="$(find "$REPO/QueryKit" "$SKILL_DIR/harness/Driver" \( -name bin -o -name obj \) -prune -o \
+  stale="$(find "$REPO/QueryKit" "$REPO/QueryKit.Generator" "$SKILL_DIR/harness/Driver" \( -name bin -o -name obj \) -prune -o \
            \( -name '*.cs' -o -name '*.csproj' \) -newer "$built_at" -print 2>/dev/null | head -5)"
   if [[ -z "$stale" ]]; then ok "driver build is newer than every QueryKit and driver source file"
   else bad "driver is stale. Changed since build: $(echo "$stale" | sed "s|$REPO/||" | tr '\n' ' '). Run 'qk rebuild'."; fi

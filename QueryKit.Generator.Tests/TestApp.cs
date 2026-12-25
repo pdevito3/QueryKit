@@ -126,7 +126,7 @@ internal sealed record BuiltApp(
                 File.WriteAllBytes(Path.Combine(folder.FullName, app.Name + ".dll"), app.Image);
             }
 
-            foreach (var library in (string[])["QueryKit.dll", "QueryKit.Generator.Tests.dll", "Ardalis.SmartEnum.dll", "Sprache.dll"])
+            foreach (var library in (string[])["QueryKit.dll", "QueryKit.Generator.Tests.dll"])
             {
                 File.Copy(Path.Combine(AppContext.BaseDirectory, library), Path.Combine(folder.FullName, library));
             }
