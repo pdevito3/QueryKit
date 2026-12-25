@@ -31,10 +31,6 @@ An allowed difference looks like this. `Id` and `Field` are regular expressions.
 
 About 60 harvested tests fail their own assertions, because they run on memory instead of PostgreSQL. `diff.sh` reads only the recorded calls, so this is not a failure.
 
-## Grammar: `./grammar.sh [folder]`
-
-`grammar.sh` runs each text of the same corpus through the v2 reader in `QueryKit/Syntax` and compares it with the recorded v1 results: what is a filter or a sort, and what is not. The folder holds `v1.jsonl` and `v1-harvest.jsonl` from `diff.sh`, and the default is `results`. v1 stops at its first error, so the script also asks the grammar of the published v1 package about each text that v1 refused. It then gives 20,000 generated texts to both sides, and `QK_SEEDS` changes that number. The output is the number of cases for each group and result. The exit code is 1 when a case disagrees or is missing.
-
 ## SQL: `./sql.sh [folder]`
 
 `sql.sh` starts a PostgreSQL container and runs each case of the same corpus on it through EF Core, one time for each side. It compares the SQL, the parameters, and the rows. It also runs two filters that differ only in values for each operator, and compares how many queries EF Core compiles for the second one. The folder holds `v1-harvest.jsonl` from `diff.sh`, and the default is `results`. `SqlCheck/allowed-differences.json` and `SqlCheck/expected-counts.json` have the same rules as the files of `diff.sh`.
@@ -45,6 +41,7 @@ About 60 harvested tests fail their own assertions, because they run on memory i
 
 - `parser` runs the reader in `QueryKit/Syntax` on every token sequence up to a bound.
 - `registration` checks a TLA+ model of `QueryKit/Generated/QueryKitMetadata.cs` in every order of the threads. It needs Docker or Java.
+- `steps` runs the links between the clauses of a filter for rows in memory on every and/or tree up to a bound.
 
 ## Speed and memory: `./bench.sh`
 
