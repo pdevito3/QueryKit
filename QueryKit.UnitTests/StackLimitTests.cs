@@ -63,7 +63,7 @@ public class StackLimitTests
     public void a_filter_throws_when_the_thread_that_reads_the_rows_has_too_little_stack(string filter, int stackSize)
     {
         var rows = Enumerable.Empty<Node>();
-        OnThread(128 * 1024 * 1024, () => rows = Rows().ApplyQueryKitFilter(Filters[filter](TooLong(stackSize)), NoDepthLimit)).Should().BeNull();
+        OnThread(256 * 1024 * 1024, () => rows = Rows().ApplyQueryKitFilter(Filters[filter](TooLong(stackSize)), NoDepthLimit)).Should().BeNull();
 
         OnThread(stackSize, () => rows.Count()).Should().BeOfType<InsufficientExecutionStackException>();
     }
@@ -90,7 +90,7 @@ public class StackLimitTests
     public void a_sort_throws_when_the_thread_that_reads_the_rows_has_too_little_stack(string sort, int stackSize)
     {
         var rows = Enumerable.Empty<Node>();
-        OnThread(128 * 1024 * 1024, () => rows = Rows().Append(new Node { Id = 0 }).ApplyQueryKitSort(Sorts[sort](TooLong(stackSize)))).Should().BeNull();
+        OnThread(256 * 1024 * 1024, () => rows = Rows().Append(new Node { Id = 0 }).ApplyQueryKitSort(Sorts[sort](TooLong(stackSize)))).Should().BeNull();
 
         OnThread(stackSize, () => rows.ToList()).Should().BeOfType<InsufficientExecutionStackException>();
     }

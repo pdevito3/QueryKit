@@ -16,7 +16,7 @@ internal static class StackGuard
     public const int Interval = 32;
 
     // More than one level needs, also in code that the JIT did not optimize yet
-    private const int BytesPerLevel = 512;
+    private const int BytesPerLevel = 768;
 
     /// <summary>Uses as much stack as the levels need, so that the filter fails while QueryKit builds it and not at the first row.</summary>
     /// <param name="levels">The levels inside each other.</param>
