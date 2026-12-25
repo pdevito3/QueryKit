@@ -1,0 +1,24 @@
+Breaks: a loop reads the parts after the one that decides the result
+Run: blocks
+Expect: FAIL b
+
+--- a/QueryKit/Memory/StepRange.cs
++++ b/QueryKit/Memory/StepRange.cs
+@@ -149,14 +149,12 @@ internal sealed class LoopStep : Step
+ 
+     private bool Matches(object? row)
+     {
++        var result = IsAnd;
+         foreach (var part in _parts)
+         {
+-            if (part.Test(row) != IsAnd)
+-            {
+-                return !IsAnd;
+-            }
++            result = IsAnd ? result & part.Test(row) : result | part.Test(row);
+         }
+ 
+-        return IsAnd;
++        return result;
+     }
+ }

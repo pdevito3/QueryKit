@@ -21,11 +21,21 @@ internal sealed record Tree(bool And, Tree? Left, Tree? Right)
         return chain;
     }
 
-    public override string ToString()
-    {
-        var clause = 0;
-        return Text(this);
+    /// <summary>The filter as C# writes it. A long chain of clauses is short: <c>(c0 &amp;&amp; ... &amp;&amp; c32)</c>.</summary>
+    public override string ToString() => Text(0);
 
-        string Text(Tree tree) => tree.Left is null ? $"c{clause++}" : $"({Text(tree.Left)} {(tree.And ? "&&" : "||")} {Text(tree.Right!)})";
+    private string Text(int first)
+    {
+        if (Left is null)
+        {
+            return $"c{first}";
+        }
+
+        var (op, last) = (And ? "&&" : "||", first + Clauses - 1);
+        return Clauses > 4 && IsChain
+            ? $"(c{first} {op} ... {op} c{last})"
+            : $"({Left.Text(first)} {op} {Right!.Text(first + Left.Clauses)})";
     }
+
+    private bool IsChain => Right!.Left is null && (Left!.Left is null || Left.And == And && Left.IsChain);
 }

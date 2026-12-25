@@ -1,0 +1,4 @@
+# The code that the check "steps" covers. Only `tools/formal.sh confirm steps` writes this file.
+covers QueryKit/Memory/StepRange.cs
+covers QueryKit/Memory/StepBuilder.cs
+covers QueryKit/Generated/Step.cs

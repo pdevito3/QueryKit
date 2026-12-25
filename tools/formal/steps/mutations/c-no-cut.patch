@@ -1,0 +1,15 @@
+Breaks: a long filter makes one long chain of calls, which overflows the stack
+Run: long
+Expect: FAIL c
+
+--- a/QueryKit/Memory/StepRange.cs
++++ b/QueryKit/Memory/StepRange.cs
+@@ -9,7 +9,7 @@ using Generated;
+ internal readonly struct StepRange
+ {
+     /// <summary>A step calls the next one, so a long chain of links could overflow the stack.</summary>
+-    private const int MaximumSteps = 32;
++    private const int MaximumSteps = 100_000;
+ 
+     private readonly Step _first;
+     private readonly int _count;
