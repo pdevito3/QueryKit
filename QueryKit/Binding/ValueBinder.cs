@@ -39,10 +39,7 @@ internal readonly ref struct ValueBinder(ReadOnlySpan<char> filter, ref readonly
                 return new BoundValue(BoundValueKind.Value, QueryKitMetadata.Of<int>(), count);
             }
 
-            while (shape.Item is { } item)
-            {
-                shape = item;
-            }
+            shape = OperandType.LastItem(shape);
         }
         else if (mapping is { UsesConversion: true, ConversionTargetType: { } target } && !IsKnown(shape.NotNull.Type))
         {

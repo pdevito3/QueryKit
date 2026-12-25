@@ -42,5 +42,6 @@ This version has breaking changes. Read the [migration guide](migration.md) befo
 - You can compare a derived property that returns a number or a date.
 - A derived property can contain an inner lambda that has its own parameter.
 - A path through two collections to a collection of values works, such as `Kids.Kids.Tags`.
+- A filter or a sort that reads the items of a type that is a collection of itself, such as a `JObject`, throws a `QueryKitParsingException`. In 1.18.0 it did not end.
 - The texts that you set in `SoundsLikeOperator` and `DoesNotSoundLikeOperator` work.
 - A filter that is too deep for the stack in QueryKit's own code throws a `ParsingException`. It stopped the process before.
