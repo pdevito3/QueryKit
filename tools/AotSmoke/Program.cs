@@ -31,6 +31,8 @@ var config = new QueryKitConfiguration(x =>
     x.Property<Order>(o => o.Address.City).HasQueryName("city");
     x.Property<Order>(o => o.Weight).PreventFilter().PreventSort();
     x.DerivedProperty<Order>(o => o.Customer + "/" + o.Address.City).HasQueryName("label");
+    x.DerivedProperty<Order>(o => o.Weight > 40 ? Size.Large : Size.Small).HasQueryName("size");
+    x.DerivedProperty<Order>(o => o.Lines.Where(l => l.Quantity > 90)).HasQueryName("bigkids");
     x.CustomOperation<Order>((o, op, value) => o.Lines.Sum(l => l.Quantity) > (int)value).HasQueryName("quantityOver");
 });
 
@@ -43,7 +45,7 @@ var config = new QueryKitConfiguration(x =>
     ("Number ^^ [1, 2, 300]", 2), ("Number !^^ [1, 2]", 98), ("Address.City == \"city 3\"", 10), ("Tags ^$ \"even\"", 50), ("Tags !^$ \"even\"", 50), ("Tags #> 1", 50), ("Lines.Sku == \"s7\"", 1), ("Lines.Quantity %< 5", 5),
     ("(Number < 10 || Number > 90) && Paid == true", 3), ("(Customer, Note) @=* \"note 1\"", 10), ("(Number + 1) > 95", 5), ("Total > Number", 99)
 ];
-(string Filter, int Count)[] configured = [("buyer == \"Ann 2\"", 1), ("city == \"city 3\" && Number < 50", 5), ("Weight > 1000", 100), ("label @= \"city 4\"", 10), ("quantityOver > 97", 2)];
+(string Filter, int Count)[] configured = [("buyer == \"Ann 2\"", 1), ("city == \"city 3\" && Number < 50", 5), ("Weight > 1000", 100), ("label @= \"city 4\"", 10), ("quantityOver > 97", 2), ("size ^^ [Large]", 19), ("bigkids #> 0", 9)];
 (string Sort, int[] First)[] sorts =
 [
     ("Number desc", [99, 98, 97]), ("-Paid, Number", [0, 5, 10]), ("Status desc, Number desc", [98, 95, 92]), ("Address.City, Number", [0, 10, 20]), ("Discount, Number desc", [96, 92, 88]), ("Due", [0, 1, 2]), ("Customer desc", [99, 97, 95])
@@ -96,6 +98,9 @@ void Check<T>(string name, T expected, Func<T> run)
 }
 
 public enum Status { New, Sent, Done }
+
+// Only a derived property has this type
+public enum Size { Small, Large }
 
 public sealed class Order
 {

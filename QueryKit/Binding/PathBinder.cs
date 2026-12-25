@@ -14,12 +14,12 @@ internal enum PropertyKind : byte
 }
 
 /// <summary>A name of a filter or a sort, resolved against the type of the row and the configuration.</summary>
-internal readonly struct BoundProperty
+internal readonly struct BoundProperty(in BoundPath path = default)
 {
     public required PropertyKind Kind { get; init; }
 
     /// <summary>Set for a member and for a derived property.</summary>
-    public BoundPath Path { get; init; }
+    public readonly BoundPath Path = path;
 
     /// <summary>The names of the members joined with '.'. Null when there is no configuration that needs it.</summary>
     public string? MemberPath { get; init; }
@@ -73,7 +73,7 @@ internal readonly struct PathBinder(TypeShape row, IQueryKitConfiguration? confi
             return property;
         }
 
-        return new BoundProperty { Kind = property.Kind, Path = property.Path.Parent, MemberPath = path[..end], Mapping = mapping };
+        return new BoundProperty(property.Path.Parent) { Kind = property.Kind, MemberPath = path[..end], Mapping = mapping };
     }
 
     private BoundProperty Resolve(ReadOnlySpan<char> name, string? mappedPath)
@@ -90,7 +90,7 @@ internal readonly struct PathBinder(TypeShape row, IQueryKitConfiguration? confi
             var mapping = _mappings?.GetPropertyInfo(memberPath);
             if (mapping is not null || !UsesAllowList)
             {
-                return new BoundProperty { Kind = PropertyKind.Member, Path = members, MemberPath = memberPath, Mapping = mapping };
+                return new BoundProperty(members) { Kind = PropertyKind.Member, MemberPath = memberPath, Mapping = mapping };
             }
 
             unknownSegment = name.ToString();
@@ -105,10 +105,9 @@ internal readonly struct PathBinder(TypeShape row, IQueryKitConfiguration? confi
 
             if (QueryKitPropertyMappings.FindByQueryName(_mappings.DerivedPropertyMappings, name) is { DerivedExpression: { } body } derived)
             {
-                return new BoundProperty
+                return new BoundProperty(new BoundPath(body, derived.DerivedParameter!))
                 {
                     Kind = PropertyKind.Derived,
-                    Path = new BoundPath(body, derived.DerivedParameter!),
                     MemberPath = body is MemberExpression ? derived.Name : null,
                     Mapping = derived,
                     UnknownSegment = unknownSegment

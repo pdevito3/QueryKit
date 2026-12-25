@@ -1,6 +1,7 @@
 namespace QueryKit.Trees;
 
 using System.Linq.Expressions;
+using Binding;
 using Generated;
 
 /// <summary>Joins two operands. Numbers of two types take the wider type, and an operand that cannot be null becomes nullable.</summary>
@@ -9,7 +10,7 @@ internal static class BinaryTrees
     /// <summary>Compares with the wider type that a comparison takes. An int and a uint give a uint.</summary>
     public static Expression Compare(ExpressionType kind, Expression left, Expression right)
     {
-        (left, right) = WithOneType(left, right, ComparisonOrder);
+        (left, right) = WithOneType(left, right, NumberTypes.ForComparison);
         return Join(kind, left, right);
     }
 
@@ -20,7 +21,7 @@ internal static class BinaryTrees
         return Join(kind, left, right);
     }
 
-    public static (Expression Left, Expression Right) WithArithmeticType(Expression left, Expression right) => WithOneType(left, right, ArithmeticRank);
+    public static (Expression Left, Expression Right) WithArithmeticType(Expression left, Expression right) => WithOneType(left, right, NumberTypes.ForArithmetic);
 
     /// <summary>Joins two operands as they are.</summary>
     public static Expression Join(ExpressionType kind, Expression left, Expression right)
@@ -57,24 +58,12 @@ internal static class BinaryTrees
         }
     }
 
-    private static (Expression Left, Expression Right) WithOneType(Expression left, Expression right, Func<Type, int> order)
+    private static (Expression Left, Expression Right) WithOneType(Expression left, Expression right, Func<Type, Type, Type?> wider)
     {
-        if (left.Type == right.Type)
+        var (leftType, rightType) = (NotNullable(left.Type), NotNullable(right.Type));
+        if (left.Type == right.Type || wider(leftType, rightType) is not { } type)
         {
             return (left, right);
-        }
-
-        var (leftType, rightType) = (NotNullable(left.Type), NotNullable(right.Type));
-        var type = leftType;
-        if (leftType != rightType)
-        {
-            var (leftOrder, rightOrder) = (order(leftType), order(rightType));
-            if (leftOrder < 0 || rightOrder < 0)
-            {
-                return (left, right);
-            }
-
-            type = leftOrder >= rightOrder ? leftType : rightType;
         }
 
         if (leftType != left.Type || rightType != right.Type)
@@ -88,27 +77,4 @@ internal static class BinaryTrees
     private static Expression WithType(Expression operand, Type type) => operand.Type == type ? operand : ConversionTemplates.Convert(operand, type);
 
     private static Type NotNullable(Type type) => Nullable.GetUnderlyingType(type) ?? type;
-
-    private static int ComparisonOrder(Type type) => IsNumber(type)
-        ? Type.GetTypeCode(type) switch
-        {
-            TypeCode.Byte => 0,
-            TypeCode.SByte => 1,
-            var code => (int)code
-        }
-        : -1;
-
-    private static int ArithmeticRank(Type type) => IsNumber(type)
-        ? Type.GetTypeCode(type) switch
-        {
-            TypeCode.SByte or TypeCode.Byte => 1,
-            TypeCode.Int16 or TypeCode.UInt16 => 2,
-            TypeCode.Int32 or TypeCode.UInt32 => 3,
-            TypeCode.Int64 or TypeCode.UInt64 => 4,
-            var code => (int)code
-        }
-        : -1;
-
-    // Type.GetTypeCode gives the code of the underlying number for an enum
-    private static bool IsNumber(Type type) => !type.IsEnum && Type.GetTypeCode(type) is >= TypeCode.SByte and <= TypeCode.Decimal;
 }

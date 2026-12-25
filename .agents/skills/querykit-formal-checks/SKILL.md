@@ -1,6 +1,6 @@
 ---
 name: querykit-formal-checks
-description: Exhaustive checks of two parts of QueryKit. One runs the filter and sort reader in QueryKit/Syntax on every token sequence up to a bound. The other checks a TLA+ model of the type registration in every order of threads. Use it when you change a file in QueryKit/Syntax, the grammar in docs/v2/design.md section 4, QueryKit/Generated/QueryKitMetadata.cs, QueryKit/Generated/TypeShape.cs, or QueryKit.Generator/RegistrationEmitter.cs, when tools/formal.sh or the Formal Checks workflow is red, or when you add a formal check for another part of QueryKit.
+description: Exhaustive checks of three parts of QueryKit. One runs the filter and sort reader in QueryKit/Syntax on every token sequence up to a bound. One checks a TLA+ model of the type registration in every order of threads. One runs the linked steps of a filter in memory on every and/or tree up to a bound. Use it when you change a file in QueryKit/Syntax, the grammar in docs/v2/design.md section 4, QueryKit/Generated/QueryKitMetadata.cs, QueryKit/Generated/TypeShape.cs, QueryKit/Generated/Step.cs, QueryKit/Memory/StepRange.cs, QueryKit/Memory/StepBuilder.cs, or QueryKit.Generator/RegistrationEmitter.cs, when tools/formal.sh or the Formal Checks workflow is red, or when you add a formal check for another part of QueryKit.
 ---
 
 # QueryKit formal checks
@@ -9,6 +9,7 @@ description: Exhaustive checks of two parts of QueryKit. One runs the filter and
 |---|---|---|
 | `parser` | The filter and sort reader | Runs the real code on every text of a stated finite set |
 | `registration` | The type metadata that many assemblies register while threads read it | Runs TLC on a TLA+ model, in every order of the threads |
+| `steps` | The links between the clauses of a filter for rows in memory | Runs the real code on every and/or tree of a stated finite set, with every result of its clauses |
 
 No mature verifier runs on C#. No check uses random input or a time limit.
 
@@ -21,10 +22,11 @@ No mature verifier runs on C#. No check uses random input or a time limit.
 | `tools/formal.sh confirm <target>` | Runs the full check, then moves the record |
 | `tools/formal/parser/check.sh real clauses` | One scope in one build, for a fast loop. The builds are `counted` and `real` |
 | `tools/formal/registration/check.sh triples` | One scope of the model: `pairs`, `triples`, or `ends` |
+| `tools/formal/steps/check.sh blocks` | One scope of the trees: `small`, `blocks`, `parts`, `combs`, or `long` |
 
 Each command exits with 1 on a failure, and uses 4 threads.
 
-- `parser` needs the exact SDK in `tools/formal/global.json` and a .NET 10 runtime.
+- `parser` and `steps` need the exact SDK in `tools/formal/global.json` and a .NET 10 runtime.
 - `registration` runs Java from a pinned Docker image. Without Docker, it uses the Java of the machine, version 11 or later. It downloads one version of `tla2tools.jar` to `~/.cache/querykit-formal`, and compares its checksum before each use.
 
 ## Target: parser
@@ -99,6 +101,40 @@ Each `.cfg` file is one scope. `Expect` is its exact number of states, and the c
 - The time that a lookup waits. If an initializer waits for a thread, and that thread filters, the app hangs. This is true for each .NET initializer.
 - A module initializer that filters in the same assembly as the generated code. It runs first, so the lookup fails each time and not at random. The app can call `<Assembly>Shapes.Load()` first.
 
+## Target: steps
+
+A filter for rows in memory has no expression tree and no `Compile()`. Each clause is a step with a link for true and a link for false. The links are the `&&` and the `||`. A wrong link returns wrong rows, or runs a clause that a null check before it protects.
+
+It covers `StepRange.cs` and `StepBuilder.cs` in `QueryKit/Memory`, and `QueryKit/Generated/Step.cs`. The check calls the real `StepBuilder.Join`. Its own clause only writes down that the filter reads it.
+
+| Property | What holds for each tree and each result of its clauses | Harm when it breaks |
+|---|---|---|
+| a | The steps give the result of `&&` and `||` in C# | The app shows wrong rows |
+| b | The steps read the same clauses as C#, in the same order | `Home != null && Home.City == "x"` throws, because the second clause runs for a null |
+| c | No more clauses than a fixed number are on the stack at the same time | A long filter overflows the stack, which stops the process |
+
+`Checker.InCSharp` is the reference. It runs `&&` and `||` of C# on the tree. The check does not run each combination of results. It runs each way through the tree: the clauses that C# reads, with their results. One way stands for every combination of the clauses that C# does not read. The check adds these up, and it is red when the sum is not 2 to the power of the number of clauses.
+
+### Bounds of the trees
+
+`StepRange` links up to 32 clauses. A larger part gets a `LoopStep`, which runs its parts one after the other. `Scopes.cs` lists each scope:
+
+- `small` is every tree with up to 9 clauses. It has no loop.
+- `blocks` is one, two, or three chains, with lengths near the bound of 32 and its multiples. So each side of a join is a clause, a chain, or a loop.
+- `parts` is a chain near the bound, with the same small tree of 2, 3, or 4 clauses as each part.
+- `combs` is a tree of 31 to 34 clauses with one clause on one side of each join. The operator changes after a fixed number of joins.
+- `long` is a chain of 1,000 clauses.
+
+Each scope states its exact number of trees and of ways, and the check is red when a number differs.
+
+### What the steps check does not cover
+
+- A tree outside the scopes. A bug that needs four chains with loops can pass.
+- What a clause does with a row. `QueryKit.AotTests` compares about 89,000 filters and sorts with the result of the expression tree.
+- The order in which `FilterBinder` joins the clauses. `QueryKit.UnitTests` covers it.
+- The depth of nested parentheses. `FilterBinder` refuses a filter that is nested too deep.
+- The links of an item of a collection. A clause on items is one step here.
+
 ## When covered code changes
 
 The guard is red after each edit of a covered file, also after a harmless one. Do these steps:
@@ -107,6 +143,7 @@ The guard is red after each edit of a covered file, also after a harmless one. D
 2. Decide whether the check still describes the code.
    - `parser`: A new grammar rule needs a rule in `Reference.cs`, written from the design and not from the reader. A new kind of token or operator needs a token in a scope of `Scopes.cs`.
    - `registration`: Compare each changed method with the labels that have its name in `Registration.tla`. A new read or write of a shared field needs its own label. An edit of the operators, the members, or the LINQ calls of a shape needs nothing. The check stays green when the model is out of date, so only this comparison finds it.
+   - `steps`: When the bound of 32 changes, change `Cut` in `Scopes.cs` to the same number. A new way to join two parts needs a scope that has trees on both sides of its condition.
 3. Run `tools/formal.sh check <target>`. If it is red, read the next section.
 4. Run `tools/formal.sh mutate <target>`. If a patch does not apply, make the same break again and write the patch again. If the change adds a decision that no patch breaks, add a patch.
 5. Commit the code. Then run `tools/formal.sh confirm <target>`, and commit the record.
@@ -158,6 +195,18 @@ Then find out who is right:
    - **The app does not fail.** The model permits a step that the code or the runtime does not. Correct that label.
 
 `FAIL: scope ... expects ... states` with no property means that the model or a scope changed. Find out which one before you change `Expect`.
+
+## When the steps check is red
+
+The report gives the smallest tree, and the clauses with their results (1 is true) in the order of reading:
+
+```text
+FAIL b: C# reads c0=0, and the steps read c0=0 c1=0
+     scope: small, 429,003 trees are red
+     tree:  (c0 && c1)
+```
+
+The reference is `&&` and `||` of C#, so a red a or b is a real bug. Do not weaken the scope. For c, look for a join that makes a chain of links longer than the bound. `expects ... trees` with no property letter means that a scope changed.
 
 ## Add a target
 

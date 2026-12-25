@@ -22,7 +22,7 @@ jobs:
           dotnet-version: 10.0.405
           global-json-file: tools/formal/global.json
 
-      - name: Check each text and each order of threads up to the bounds
+      - name: Check each text, each order of threads, and each and/or tree up to the bounds
         run: tools/formal.sh check
 
   # On its own runner, so that it runs beside the check

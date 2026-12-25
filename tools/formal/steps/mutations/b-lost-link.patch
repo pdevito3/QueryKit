@@ -1,0 +1,15 @@
+Breaks: a join forgets the clauses of its left side that wait for a link
+Run: small
+Expect: FAIL b
+
+--- a/QueryKit/Memory/StepRange.cs
++++ b/QueryKit/Memory/StepRange.cs
+@@ -55,7 +55,7 @@ internal readonly struct StepRange
+         {
+             left._yes.LinkYes(right._first);
+             left._no.Last.No = right._no.First;
+-            linked = new StepRange(left._first, count, right._yes, new Waiting(left._no.First, right._no.Last));
++            linked = new StepRange(left._first, count, right._yes, right._no);
+         }
+         else
+         {

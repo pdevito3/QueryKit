@@ -62,7 +62,7 @@ Probe.Filter(anonymous, "Age", ">", 5);
 Probe.Filter(anonymous, "Kid.Tag", "==", "t9");
 Probe.Sort(anonymous, "Age");
 
-return ParserChecks.Run(rows, families) + OperatorChecks.Run() == 0 ? 0 : 1;
+return ParserChecks.Run(rows, families) + OperatorChecks.Run() + MemoryChecks.Run() == 0 ? 0 : 1;
 
 void Values<V>(string name, params V[] values)
 {

@@ -72,6 +72,22 @@ public sealed class ComparisonOperator : IEquatable<ComparisonOperator>, ICompar
         => Value is OperatorValue.NotEqual or OperatorValue.CountNotEqual or OperatorValue.DoesNotHave or OperatorValue.NotIn or OperatorValue.DoesNotSoundLike
             or >= OperatorValue.NotContains and <= OperatorValue.NotEndsWith;
 
+    internal bool IsEquality => Value is OperatorValue.Equal or OperatorValue.NotEqual;
+
+    internal ExpressionType Kind => Value switch
+    {
+        OperatorValue.NotEqual or OperatorValue.CountNotEqual => ExpressionType.NotEqual,
+        OperatorValue.GreaterThan or OperatorValue.CountGreaterThan => ExpressionType.GreaterThan,
+        OperatorValue.LessThan or OperatorValue.CountLessThan => ExpressionType.LessThan,
+        OperatorValue.GreaterThanOrEqual or OperatorValue.CountGreaterThanOrEqual => ExpressionType.GreaterThanOrEqual,
+        OperatorValue.LessThanOrEqual or OperatorValue.CountLessThanOrEqual => ExpressionType.LessThanOrEqual,
+        _ => ExpressionType.Equal
+    };
+
+    /// <summary>True when the operator calls a method of the text on each side, so neither side can be the null of a filter.</summary>
+    internal bool NeedsText(bool isText)
+        => IsStringComparisonOperator() || CaseInsensitive && isText && (IsEquality || Value is OperatorValue.Has or OperatorValue.DoesNotHave);
+
     public static ComparisonOperator EqualsOperator(bool caseInsensitive = false, bool usesAll = false) => Get(OperatorValue.Equal, caseInsensitive, usesAll);
     public static ComparisonOperator NotEqualsOperator(bool caseInsensitive = false, bool usesAll = false) => Get(OperatorValue.NotEqual, caseInsensitive, usesAll);
     public static ComparisonOperator GreaterThanOperator(bool caseInsensitive = false, bool usesAll = false) => Get(OperatorValue.GreaterThan, caseInsensitive, usesAll);

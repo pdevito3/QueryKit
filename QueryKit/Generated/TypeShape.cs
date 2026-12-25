@@ -27,8 +27,8 @@ public abstract class TypeShape
     /// <summary>The operators that the type declares.</summary>
     internal abstract UserOperator[] Operators { get; }
 
-    /// <summary>Compares a value of the type itself, for a clause on the items of a collection. Null when the type does not have the operator.</summary>
-    internal abstract Step? Test(in BoundClause clause);
+    /// <summary>What a filter or a sort of rows in memory does with values of the type.</summary>
+    internal abstract TypeSteps InMemory { get; }
 
     // The LINQ calls on a collection whose items have this type.
     internal abstract MethodCallExpression Any(Expression items, Expression test, ParameterExpression item);
@@ -117,8 +117,7 @@ public class TypeShape<T>(
 
     private protected override TypeShape Current => QueryKitMetadata.Of<T>();
 
-    internal override Step? Test(in BoundClause clause)
-        => clause.Value is null && !typeof(T).IsValueType ? NullTests.Step<Itself>(clause.Operator) : null;
+    internal override TypeSteps InMemory => ObjectSteps<T>.Instance;
 
     internal override MethodCallExpression Any(Expression items, Expression test, ParameterExpression item) => ItemCalls<T>.Any(items, test, item);
 
@@ -177,7 +176,7 @@ public sealed class ValueShape<V, TKind>(
 {
     internal override Type OrNull => typeof(V?);
 
-    internal override Step? Test(in BoundClause clause) => TKind.Step(new InnerStepMaker<V, V, Same<V>>(), clause.Operator, (V)clause.Value!);
+    internal override TypeSteps InMemory => ValueSteps<V, TKind>.Instance;
 }
 
 /// <summary>A <c>V?</c>. Its members are <c>HasValue</c> and <c>Value</c>.</summary>
@@ -196,10 +195,7 @@ public sealed class NullableShape<V, TKind>() : TypeShape<V?>(
     internal override Expression ToExpression(object? value, bool asParameter)
         => asParameter ? base.ToExpression(value, asParameter) : NullableTrees<V>.Literal(value);
 
-    internal override Step? Test(in BoundClause clause)
-        => clause.Value is null
-            ? new InnerNullableStep<V?, V, Same<V?>, Never<V>>(default, NullTests.OfNull(clause.Operator), NullTests.OfValue(clause.Operator))
-            : TKind.Step(new InnerNullableStepMaker<V?, V, Same<V?>>(NullTests.OfValue(clause.Operator)), clause.Operator, (V)clause.Value);
+    internal override TypeSteps InMemory => NullableSteps<V, TKind>.Instance;
 
     private readonly struct HasValue : IInnerGet<V?, bool> { public static bool Get(in V? owner) => owner.HasValue; }
     private readonly struct Value : IInnerGet<V?, V> { public static V Get(in V? owner) => owner!.Value; }
@@ -236,35 +232,32 @@ public sealed class TextConstructor<T>(Func<Expression<Func<string, T>>> templat
 [EditorBrowsable(EditorBrowsableState.Never)]
 public abstract class UserOperator
 {
-    private protected UserOperator(ExpressionType kind, Type left, Type right)
+    private protected UserOperator(OperatorCall call)
     {
-        Kind = kind;
-        Left = left;
-        Right = right;
+        Call = call;
     }
 
-    internal ExpressionType Kind { get; }
+    /// <summary>The operator for rows in memory.</summary>
+    internal OperatorCall Call { get; }
 
-    internal Type Left { get; }
+    internal ExpressionType Kind => Call.Kind;
 
-    internal Type Right { get; }
+    internal Type Left => Call.Left;
+
+    internal Type Right => Call.Right;
 
     internal abstract Expression On(Expression left, Expression right);
-
-    internal abstract object? Call(object? left, object? right);
 }
 
 [EditorBrowsable(EditorBrowsableState.Never)]
 public sealed class UserOperator<TLeft, TRight, TResult>(
     ExpressionType kind,
     Func<Expression<Func<TLeft, TRight, TResult>>> template,
-    Func<TLeft, TRight, TResult> call) : UserOperator(kind, typeof(TLeft), typeof(TRight))
+    Func<TLeft, TRight, TResult> call) : UserOperator(new OperatorCall<TLeft, TRight, TResult>(kind, call))
 {
     private BinaryExpression? _body;
 
     // The operator itself goes into the tree, so a V? operand lifts it as in C#, and nothing looks it up by its name.
     internal override Expression On(Expression left, Expression right)
         => Expression.MakeBinary(Kind, left, right, liftToNull: false, (_body ??= (BinaryExpression)template().Body).Method);
-
-    internal override object? Call(object? left, object? right) => call((TLeft)left!, (TRight)right!);
 }

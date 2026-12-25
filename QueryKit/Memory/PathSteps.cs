@@ -40,36 +40,3 @@ internal readonly struct Same<V> : IInnerGet<V, V>
 {
     public static V Get(in V owner) => owner;
 }
-
-internal sealed class ObjectItemsStep<TGet>(Step item, bool all) : Step where TGet : struct, IObjectGet
-{
-    public override bool Test(object? row)
-    {
-        foreach (var value in (IEnumerable<object?>)(TGet.Get(row!) ?? throw new ArgumentNullException("source")))
-        {
-            if (item.Test(value) != all)
-            {
-                return Go(!all, row);
-            }
-        }
-
-        return Go(all, row);
-    }
-}
-
-// TItem is always a value type. It has no constraint, because the member that makes the step cannot prove it.
-internal sealed class ValueItemsStep<TItem, TGet>(InnerStep<TItem> item, bool all) : Step where TGet : struct, IObjectGet
-{
-    public override bool Test(object? row)
-    {
-        foreach (var value in (IEnumerable<TItem>)(TGet.Get(row!) ?? throw new ArgumentNullException("source")))
-        {
-            if (item.Is(in value) != all)
-            {
-                return Go(!all, row);
-            }
-        }
-
-        return Go(all, row);
-    }
-}
