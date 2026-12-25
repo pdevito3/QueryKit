@@ -8,7 +8,11 @@ using Microsoft.CodeAnalysis;
 /// types from the use. For <c>Page&lt;T&gt; Search&lt;T&gt;(...)</c>, a trigger is the method <c>Search&lt;T&gt;</c>.
 /// </summary>
 /// <param name="Names">The names that a use of the trigger has in the source.</param>
-internal sealed record Carrier(ISymbol Trigger, ITypeSymbol Pattern, IReadOnlyList<string> Names);
+internal sealed record Carrier(ISymbol Trigger, ITypeSymbol Pattern, IReadOnlyList<string> Names)
+{
+    /// <summary>The pattern that the trigger was found for. The pattern of an extension method has the type parameters of its other form.</summary>
+    public ITypeSymbol Source { get; init; } = Pattern;
+}
 
 /// <summary>Finds the methods and types whose type parameters reach a QueryKit call.</summary>
 internal sealed class Carriers(Compilation compilation)
@@ -28,7 +32,7 @@ internal sealed class Carriers(Compilation compilation)
             INamedTypeSymbol type => OfType(type, pattern),
             IMethodSymbol method => OfMethod(method, pattern),
             _ => []
-        });
+        }).Select(carrier => carrier with { Source = pattern });
     }
 
     private static ISymbol[] Owners(ITypeSymbol pattern)
@@ -161,20 +165,14 @@ internal sealed class Carriers(Compilation compilation)
             ? [trigger.Name, trigger.Name.Substring(0, trigger.Name.Length - "Attribute".Length)]
             : [trigger.Name]);
 
-    /// <summary>The types that referenced assemblies filter for their callers.</summary>
-    public IEnumerable<ITypeSymbol> Imported()
+    /// <summary>The types that referenced assemblies filter for their callers, each with the assembly that filters it.</summary>
+    public IEnumerable<(ITypeSymbol Pattern, IAssemblySymbol Filter)> Imported()
     {
-        foreach (var assembly in compilation.SourceModule.ReferencedAssemblySymbols)
+        foreach (var assembly in compilation.SourceModule.ReferencedAssemblySymbols.Where(UsesQueryKit))
         {
-            if (assembly.Name == "QueryKit" || !UsesQueryKit(assembly))
+            foreach (var pattern in LacksGenerator(assembly) ? VisibleTypeParameters(assembly) : Ids(assembly).Select(Read).OfType<ITypeSymbol>())
             {
-                continue;
-            }
-
-            var ids = Ids(assembly).ToArray();
-            foreach (var pattern in ids.Length == 0 ? VisibleTypeParameters(assembly) : ids.Select(Read).OfType<ITypeSymbol>())
-            {
-                yield return pattern;
+                yield return (pattern, assembly);
             }
         }
     }
@@ -185,8 +183,11 @@ internal sealed class Carriers(Compilation compilation)
             .Where(attribute => attribute.AttributeClass?.ToDisplayString() == AttributeName && attribute.ConstructorArguments.Length == 1)
             .Select(attribute => attribute.ConstructorArguments[0].Value as string ?? "");
 
+    /// <summary>The assembly uses QueryKit, and the generator did not run on it.</summary>
+    public static bool LacksGenerator(IAssemblySymbol assembly) => UsesQueryKit(assembly) && !Ids(assembly).Any();
+
     private static bool UsesQueryKit(IAssemblySymbol assembly)
-        => assembly.Modules.Any(module => module.ReferencedAssemblies.Any(reference => reference.Name == "QueryKit"));
+        => assembly.Name != "QueryKit" && assembly.Modules.Any(module => module.ReferencedAssemblies.Any(reference => reference.Name == "QueryKit"));
 
     // The generator did not run on this assembly, so any of its type parameters can reach a filter.
     private IEnumerable<ITypeSymbol> VisibleTypeParameters(IAssemblySymbol assembly)
@@ -218,29 +219,31 @@ internal sealed class Carriers(Compilation compilation)
     /// <summary>The id that tells a project that references this one about a carrier. Null when the carrier is of no use to it.</summary>
     public string? Export(Carrier carrier)
     {
-        var trigger = carrier.Trigger.OriginalDefinition;
-        if (!Owners(carrier.Pattern).All(owner => owner.ContainingAssembly.Is(compilation.Assembly))
-            || !trigger.IsVisibleOutside(_hasFriends)
-            || trigger is INamedTypeSymbol { IsExtension: true } or { ContainingType.IsExtension: true }
-            || trigger.GetDocumentationCommentId() is not { } declaration)
+        if (!IsForCallers(carrier) || carrier.Pattern.AnonymousTypes().Any())
         {
             return null;
         }
 
         // The caller knows the type parameters of the trigger only, so each one must stand for a single type parameter of the pattern.
+        var trigger = carrier.Trigger.OriginalDefinition;
         var arguments = Arguments(carrier.Trigger);
         var parameters = Arguments(trigger).Cast<ITypeParameterSymbol>().ToArray();
-        if (arguments.OfType<ITypeParameterSymbol>().Distinct<ISymbol>(SymbolEqualityComparer.Default).Count() != parameters.Length
-            || !carrier.Pattern.Variables().All(variable => arguments.Contains(variable, SymbolEqualityComparer.Default)))
-        {
-            return null;
-        }
+        return arguments.OfType<ITypeParameterSymbol>().Distinct<ISymbol>(SymbolEqualityComparer.Default).Count() == parameters.Length
+               && carrier.Pattern.Variables().All(variable => arguments.Contains(variable, SymbolEqualityComparer.Default))
+            ? Id(Rename(carrier.Pattern, arguments.Cast<ITypeParameterSymbol>(), parameters))
+            : Id(carrier.Source);
+    }
 
-        var pattern = Rename(carrier.Pattern, arguments.Cast<ITypeParameterSymbol>(), parameters);
-        return pattern is ITypeParameterSymbol parameter && parameter.ContainingSymbol.Is(trigger)
+    /// <summary>A project that references this one can use the carrier.</summary>
+    public bool IsForCallers(Carrier carrier)
+        => Owners(carrier.Pattern).All(owner => owner.ContainingAssembly.Is(compilation.Assembly))
+           && carrier.Trigger.OriginalDefinition is var trigger && trigger.IsVisibleOutside(_hasFriends)
+           && trigger is not (INamedTypeSymbol { IsExtension: true } or { ContainingType.IsExtension: true });
+
+    private static string Id(ITypeSymbol pattern)
+        => pattern is ITypeParameterSymbol parameter && parameter.ContainingSymbol.GetDocumentationCommentId() is { } declaration
             ? declaration + "#" + parameter.Ordinal.ToString(CultureInfo.InvariantCulture)
             : DocumentationCommentId.CreateReferenceId(pattern);
-    }
 
     private static ITypeSymbol[] Arguments(ISymbol symbol) => symbol switch
     {

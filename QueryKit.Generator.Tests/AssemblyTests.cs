@@ -137,12 +137,83 @@ public class AssemblyTests
         var holder = new TestApp("public class Holder { public int Id { get; set; } = 1; public Shared.Order Order { get; set; } = new(); }")
         {
             Name = "LibC", RunsGenerator = false, References = [first]
-        };
-        var app = TestApp.Of("", """
+        }.Build();
+        BuiltApp App(BuiltApp other) => (TestApp.Of("", """
             _ = new List<Holder>().ApplyQueryKitFilter("Id == 1");
             Probe.Members<Holder>();
-            """) with { References = [first, second, holder.Build()] };
+            """) with { References = [first, other, holder] }).Build();
 
+        var app = App(second);
+        app.Places.Should().Equal("QK011 App.cs(6): ApplyQueryKitFilter");
+        app.Reports[0].GetMessage(null).Should().Be(
+            "A filter cannot find 'Holder.Order', because its type is in more than one referenced assembly. Give the reference to the other assembly an extern alias.");
         app.Run().Should().Equal("members of Holder -> Id");
+
+        var repaired = App(second with { Aliases = ["other"] });
+        repaired.Reports.Should().BeEmpty();
+        repaired.Run().Should().Equal("members of Holder -> Id Order");
+    }
+
+    [Theory]
+    [InlineData("App")]
+    [InlineData("Other")]
+    public void an_internal_type_of_another_assembly_with_the_same_name(string friend)
+    {
+        var domain = new TestApp("namespace Shared; public enum Status { New, Done } public class Order { public int Id { get; set; } public Status Status { get; set; } }") { Name = "Domain", RunsGenerator = false }.Build();
+        var client = new TestApp($"[assembly: System.Runtime.CompilerServices.InternalsVisibleTo(\"{friend}\")] namespace Shared {{ internal enum Status {{ New }} }}")
+            { Name = "Client", RunsGenerator = false }.Build();
+        var app = (TestApp.Of("", """
+            _ = new List<Shared.Order>().ApplyQueryKitFilter("Id == 1");
+            Probe.Members<Shared.Order>();
+            """) with { References = [domain, client] }).Build();
+
+        // C# lets a friend see both types, so the name is of use to no one.
+        app.Places.Should().Equal(friend == "App" ? ["QK011 App.cs(6): ApplyQueryKitFilter"] : []);
+        app.Run().Should().Equal(friend == "App" ? "members of Order -> Id" : "members of Order -> Id Status");
+    }
+
+    [Fact]
+    public void a_namespace_with_the_name_of_a_keyword()
+    {
+        var domain = new TestApp("namespace acme.@internal.@event; public class Order { public int Id { get; set; } = 1; }") { Name = "Domain", RunsGenerator = false }.Build();
+
+        (TestApp.Of("public class Row { public acme.@internal.@event.Order Order { get; set; } = new(); }", """
+            _ = new List<Row>().ApplyQueryKitFilter("Order.Id == 1");
+            Probe.Filter([new Row()], "Order.Id", "==", 1);
+            """) with { References = [domain] }).Run().Should().Equal("Order.Id == 1 -> 1");
+    }
+
+    [Fact]
+    public void an_assembly_that_the_app_does_not_reference()
+    {
+        var deep = new TestApp("""
+            namespace Deep;
+            public class Audited { public DateTime Created { get; set; } }
+            public class Extra { public int Id { get; set; } }
+            public enum Kind { A, B }
+            """) { Name = "Deep", RunsGenerator = false }.Build();
+        var domain = new TestApp("""
+            using Deep;
+            public class Order : Audited { public int Id { get; set; } = 1; public Kind Kind { get; set; } public Extra[] Extras { get; set; } = []; public Email? Email { get; set; } public Money Money { get; set; } }
+            public class Email { public Email(string text) { } public Email(Extra extra) { } public int Id { get; set; } }
+            public readonly record struct Money(int V) { public static Money operator +(Money a, Kind b) => a; }
+            """) { Name = "Domain", RunsGenerator = false, References = [deep] }.Build();
+        BuiltApp App(params BuiltApp[] references) => (TestApp.Of("", """
+            _ = new List<Order>().ApplyQueryKitFilter("Id == 1", new QueryKitConfiguration(config => config.Property<Order>(x => x.Email!).HasConversion<string>()));
+            Probe.Members<Order>();
+            Probe.Members<Money>();
+            """) with { References = [.. references] }).Build();
+
+        var app = App(domain);
+        app.Places.Distinct().Should().BeEquivalentTo("QK002 App.cs(6): HasConversion<string>", "QK011 App.cs(6): ApplyQueryKitFilter");
+        app.Reports.Select(report => report.GetMessage(null)).Should().BeEquivalentTo(
+            "QueryKit cannot make a 'Email' from the text of a filter, because another constructor has a parameter whose type is in the assembly 'Deep', which this project does not reference. A comparison with a value throws. Add a reference to 'Deep'.",
+            "A filter cannot find the members that 'Order' inherits, because its base type 'Audited' is in the assembly 'Deep', which this project does not reference. Add a reference to 'Deep'.",
+            "A filter cannot find 'Order.Kind', because its type is in the assembly 'Deep', which this project does not reference. Add a reference to 'Deep'.",
+            "A filter cannot find 'Order.Extras', because its type is in the assembly 'Deep', which this project does not reference. Add a reference to 'Deep'.");
+
+        var repaired = App(domain, deep);
+        repaired.Reports.Should().BeEmpty();
+        repaired.Run().Should().Equal("members of Order -> Id Kind Extras Email Money Created", "members of Money -> V");
     }
 }

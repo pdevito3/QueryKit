@@ -1,5 +1,6 @@
 namespace QueryKit.Generator;
 
+using System.Collections.Immutable;
 using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -9,6 +10,14 @@ internal sealed record TypeProblem(string Reason, string Fix = "Make it internal
 {
     /// <summary>The type belongs to another assembly, which does not show it.</summary>
     public bool IsHidden { get; init; }
+
+    /// <summary>No filter can compare such a type, with or without generated code.</summary>
+    public bool IsUnfilterable { get; init; }
+
+    /// <summary>Null when the compiler knows each type in <paramref name="type"/>.</summary>
+    public static TypeProblem? OfUnknown(ITypeSymbol type) => type.Unknown() is not { } unknown ? null
+        : unknown.ContainingAssembly is not { } assembly ? new TypeProblem("unknown")
+        : new TypeProblem($"in the assembly '{assembly.Name}', which this project does not reference", $"Add a reference to '{assembly.Name}'.");
 }
 
 /// <summary>Writes the names of types, and says which types generated code cannot name.</summary>
@@ -51,9 +60,9 @@ internal sealed class TypeNames(Compilation compilation)
             case IDynamicTypeSymbol or ITypeParameterSymbol:
                 return null;
             case IPointerTypeSymbol or IFunctionPointerTypeSymbol:
-                return new TypeProblem("a pointer", UseOwnType);
+                return new TypeProblem("a pointer", UseOwnType) { IsUnfilterable = true };
             case INamedTypeSymbol { IsRefLikeType: true }:
-                return new TypeProblem("a ref struct", UseOwnType);
+                return new TypeProblem("a ref struct", UseOwnType) { IsUnfilterable = true };
             case INamedTypeSymbol { IsAnonymousType: true } anonymous:
                 return anonymous.GetMembers().OfType<IPropertySymbol>().Select(property => Problem(property.Type)).FirstOrDefault(problem => problem is not null);
             case INamedTypeSymbol named and not IErrorTypeSymbol:
@@ -64,7 +73,7 @@ internal sealed class TypeNames(Compilation compilation)
 
                 return problem ?? named.Arguments().Select(Problem).FirstOrDefault(inner => inner is not null);
             default:
-                return new TypeProblem("unknown", UseOwnType);
+                return TypeProblem.OfUnknown(type);
         }
     }
 
@@ -105,15 +114,22 @@ internal sealed class TypeNames(Compilation compilation)
         }
 
         // Generated code starts each name with global::
-        if (compilation.GetMetadataReference(type.ContainingAssembly)?.Properties.Aliases is { IsEmpty: false } aliases && !aliases.Contains("global"))
+        if (Aliases(type) is { IsEmpty: false } aliases && !aliases.Contains("global"))
         {
             return new TypeProblem("in an assembly that has only an extern alias", $"Add the alias 'global' to the reference: Aliases=\"global,{string.Join(",", aliases)}\".");
         }
 
+        // The first lookup is fast, and it finds nothing when two assemblies have the name.
         return type.ContainingAssembly.Is(compilation.Assembly) || compilation.GetTypeByMetadataName(MetadataName(type)).Is(type)
+               || !compilation.GetTypesByMetadataName(MetadataName(type)).Any(other => !other.Is(type) && HidesName(other))
             ? null
-            : new TypeProblem("in more than one referenced assembly", UseOwnType);
+            : new TypeProblem("in more than one referenced assembly", "Give the reference to the other assembly an extern alias.");
     }
+
+    private ImmutableArray<string>? Aliases(INamedTypeSymbol type) => compilation.GetMetadataReference(type.ContainingAssembly)?.Properties.Aliases;
+
+    private bool HidesName(INamedTypeSymbol other)
+        => compilation.IsSymbolAccessibleWithin(other, compilation.Assembly) && (Aliases(other) is not { IsEmpty: false } aliases || aliases.Contains("global"));
 
     private static bool HasStaticAbstractMember(INamedTypeSymbol type)
     {
@@ -130,8 +146,7 @@ internal sealed class TypeNames(Compilation compilation)
 
     private static string MetadataName(INamedTypeSymbol type)
         => type.ContainingType is { } outer ? MetadataName(outer) + "+" + type.MetadataName
-            : type.ContainingNamespace is { IsGlobalNamespace: false } space ? space.ToDisplayString() + "." + type.MetadataName
-            : type.MetadataName;
+            : WriteNamespace(new StringBuilder(), type.ContainingNamespace, isCode: false).Append(type.MetadataName).ToString();
 
     private static StringBuilder Write(StringBuilder text, ITypeSymbol type, IReadOnlyList<INamedTypeSymbol>? anonymous, bool isCode)
     {
@@ -184,14 +199,10 @@ internal sealed class TypeNames(Compilation compilation)
         return named.TypeArguments.Length == 0 ? text : text.Append('>');
     }
 
-    private static void WriteNamespace(StringBuilder text, INamespaceSymbol? space, bool isCode)
-    {
-        if (space is { IsGlobalNamespace: false })
-        {
-            WriteNamespace(text, space.ContainingNamespace, isCode);
-            text.Append(isCode ? Escape(space.Name) : space.Name).Append('.');
-        }
-    }
+    private static StringBuilder WriteNamespace(StringBuilder text, INamespaceSymbol? space, bool isCode)
+        => space is { IsGlobalNamespace: false }
+            ? WriteNamespace(text, space.ContainingNamespace, isCode).Append(isCode ? Escape(space.Name) : space.Name).Append('.')
+            : text;
 
     private static string? Keyword(ITypeSymbol type)
         => type.WithNullableAnnotation(NullableAnnotation.None).ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat) is var name && SyntaxFacts.GetKeywordKind(name) != SyntaxKind.None ? name : null;

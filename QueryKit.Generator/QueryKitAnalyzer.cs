@@ -16,7 +16,8 @@ public sealed class QueryKitAnalyzer : DiagnosticAnalyzer
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
     [
         Diagnostics.PrivateType, Diagnostics.NoTextConstructor, Diagnostics.TooDeep, Diagnostics.SkippedMember, Diagnostics.UnusableSoundsLike,
-        Diagnostics.OldLanguage, Diagnostics.NoShape, Diagnostics.MaybeNoShape, Diagnostics.MissingMember, Diagnostics.MaybePrivateType
+        Diagnostics.OldLanguage, Diagnostics.NoShape, Diagnostics.MaybeNoShape, Diagnostics.MissingMember, Diagnostics.MaybePrivateType,
+        Diagnostics.LostMember, Diagnostics.UnknownType, Diagnostics.UnseenUse, Diagnostics.NoGenerator
     ];
 
     public override void Initialize(AnalysisContext context)
@@ -51,8 +52,11 @@ public sealed class QueryKitAnalyzer : DiagnosticAnalyzer
             }
 
             var walk = TypeDescriber.Run(_compilation, roots, context.CancellationToken);
-            var shapes = Shapes();
+            var imported = Shapes(_compilation.SourceModule.ReferencedAssemblySymbols);
+            var shapes = Shapes(_compilation.SourceModule.ReferencedAssemblySymbols.Add(_compilation.Assembly));
             ReportTypes(roots, walk, shapes);
+            ReportMembers(walk, imported);
+            ReportUnseenTypes(discovery);
             ReportConversions(discovery);
             ReportSoundsLike();
 
@@ -75,7 +79,7 @@ public sealed class QueryKitAnalyzer : DiagnosticAnalyzer
                 {
                     if (root.Kind != RootKind.Call && problem.IsHidden)
                     {
-                        Report(Diagnostics.MaybeNoShape, root.Site, _names.Key(root.Type), "generated code cannot name it: it is " + problem.Reason, problem.Fix);
+                        Report(Diagnostics.MaybeNoShape, root.Site, User(root), _names.Key(root.Type), "generated code cannot name it: it is " + problem.Reason, problem.Fix);
                     }
                     else
                     {
@@ -88,32 +92,94 @@ public sealed class QueryKitAnalyzer : DiagnosticAnalyzer
             {
                 Report(Diagnostics.TooDeep, root.Site, _names.Key(root.Type), _names.Key(type));
             }
+        }
 
-            foreach (var (member, reason) in walk.Skipped)
+        // The build of a reference that has a shape of the type also made these reports.
+        private void ReportMembers(TypeDescriber walk, Dictionary<string, HashSet<string>> imported)
+        {
+            foreach (var (member, type, root, reason, fix) in walk.Skipped.Where(skipped => !imported.ContainsKey(_names.Key(skipped.Of))))
             {
-                Report(Diagnostics.SkippedMember, member, $"{member.ContainingType.Name}.{member.Name}", reason);
+                if (fix is null)
+                {
+                    Report(Diagnostics.SkippedMember, member, $"{member.ContainingType.Name}.{member.Name}", reason);
+                }
+                else
+                {
+                    var name = member is ITypeSymbol ? $"the members that '{member.Name}' inherits" : $"'{member.ContainingType.Name}.{member.Name}'";
+                    var location = member.Locations.FirstOrDefault(location => location.IsInSource) ?? root.Site?.GetLocation();
+                    context.ReportDiagnostic(Diagnostic.Create(Diagnostics.LostMember, location ?? Location.None, name, reason, fix));
+                }
             }
         }
+
+        private void ReportUnseenTypes(Discovery discovery)
+        {
+            foreach (var root in discovery.Unknown)
+            {
+                if (TypeProblem.OfUnknown(root.Type) is { } problem)
+                {
+                    Report(Diagnostics.MaybeNoShape, root.Site, User(root), root.Type.ToDisplayString(), "it is " + problem.Reason, problem.Fix);
+                }
+            }
+
+            foreach (var (site, isDynamic) in discovery.Untyped)
+            {
+                Report(Diagnostics.UnknownType, site, isDynamic
+                    ? ["the type of dynamic rows", "Cast the rows to a list or a query of their type."]
+                    : ["the lambda of this derived property", "Write the lambda in this project. If you cannot, add a QueryKitType attribute for the type that it returns, and turn off this warning."]);
+            }
+
+            foreach (var assembly in _compilation.SourceModule.ReferencedAssemblySymbols.Where(Carriers.LacksGenerator))
+            {
+                Report(Diagnostics.NoGenerator, site: null, assembly.Name);
+            }
+
+            // A library has callers that can hold the missing use.
+            if (_compilation.Options.OutputKind == OutputKind.DynamicallyLinkedLibrary)
+            {
+                foreach (var (trigger, pattern, _) in discovery.Unnamable)
+                {
+                    Report(Diagnostics.MaybeNoShape, trigger, $"A project that uses '{trigger.Name}'", pattern.ToDisplayString(),
+                        "it cannot see an anonymous type of this project", "Use a record or a class in place of the anonymous type.");
+                }
+
+                return;
+            }
+
+            var named = _compilation.SourceModule.ReferencedAssemblySymbols.Add(_compilation.Assembly)
+                .SelectMany(assembly => Discovery.NamedTypes(assembly, context.CancellationToken)).Select(root => root.Type).ToArray();
+            foreach (var (trigger, filter, pattern) in discovery.Unseen)
+            {
+                if (!named.Any(type => Symbols.Match(pattern, type, new(SymbolEqualityComparer.Default))))
+                {
+                    var owner = pattern.Variables().First().ContainingSymbol;
+                    context.ReportDiagnostic(Diagnostic.Create(Diagnostics.UnseenUse,
+                        owner.Locations.FirstOrDefault(location => location.IsInSource) ?? Location.None, filter.Name, trigger.ToDisplayString()));
+                }
+            }
+        }
+
+        private static string User(Root root) => root.In is { } assembly ? $"The assembly '{assembly.Name}'" : "This use";
 
         private void ReportConversions(Discovery discovery)
         {
             foreach (var (type, site) in discovery.TextConversions)
             {
                 if ((type.NullableValue() ?? type) is INamedTypeSymbol { TypeKind: not TypeKind.Enum } value
-                    && !ValueKindFinder.IsBuiltIn(value) && !TypeDescriber.HasTextConstructor(value))
+                    && !ValueKindFinder.IsBuiltIn(value) && TypeDescriber.TextProblem(value) is { } problem)
                 {
-                    Report(Diagnostics.NoTextConstructor, site, _names.Key(value));
+                    Report(Diagnostics.NoTextConstructor, site, _names.Key(value), problem.Reason, problem.Fix);
                 }
             }
         }
 
         private void ReportSoundsLike()
         {
-            var named = Discovery.NamedTypes(_compilation, context.CancellationToken).ToArray();
+            var named = Discovery.NamedTypes(_compilation.Assembly, context.CancellationToken).ToArray();
             foreach (var method in SoundsLikeTypes.Of(_compilation, named, context.CancellationToken))
             {
                 var type = method.ContainingType;
-                if (_names.Problem(type) is { } problem)
+                if ((_names.Problem(type) ?? _names.Problem(method.ReturnType)) is { } problem)
                 {
                     Report(Diagnostics.UnusableSoundsLike, method, type.Name, problem.Reason, problem.Fix);
                 }
@@ -140,7 +206,7 @@ public sealed class QueryKitAnalyzer : DiagnosticAnalyzer
                     }
                     else
                     {
-                        Report(Diagnostics.MaybeNoShape, root.Site, _names.Key(root.Type), Diagnostics.CannotSee, fix);
+                        Report(Diagnostics.MaybeNoShape, root.Site, User(root), _names.Key(root.Type), Diagnostics.CannotSee, fix);
                     }
                 }
             }
@@ -165,17 +231,17 @@ public sealed class QueryKitAnalyzer : DiagnosticAnalyzer
             {
                 if (!exported.Contains(id))
                 {
-                    Report(Diagnostics.MaybeNoShape, trigger, trigger.Name, Diagnostics.CannotSee,
+                    Report(Diagnostics.MaybeNoShape, trigger, "This use", trigger.Name, Diagnostics.CannotSee,
                         "A project that references this one gets no metadata for the types that it uses here. Add this line to a .cs file: "
                         + $"[assembly: QueryKit.Generated.QueryKitCarrier({ShapeEmitter.Literal(id)})]");
                 }
             }
         }
 
-        private Dictionary<string, HashSet<string>> Shapes()
+        private Dictionary<string, HashSet<string>> Shapes(IEnumerable<IAssemblySymbol> assemblies)
         {
             var shapes = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
-            foreach (var attribute in _compilation.SourceModule.ReferencedAssemblySymbols.Append(_compilation.Assembly).SelectMany(assembly => assembly.GetAttributes()))
+            foreach (var attribute in assemblies.SelectMany(assembly => assembly.GetAttributes()))
             {
                 if (attribute.ConstructorArguments.Length == 2 && attribute.AttributeClass?.ToDisplayString() == ShapeAttribute
                     && attribute.ConstructorArguments[0].Value is string type && attribute.ConstructorArguments[1].Value is string members)

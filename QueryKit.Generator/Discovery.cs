@@ -17,7 +17,11 @@ internal enum RootKind
     Derived
 }
 
-internal sealed record Root(ITypeSymbol Type, SyntaxNode? Site, RootKind Kind);
+/// <param name="Site">The use in the source. Null when an attribute of a reference or the signature in <paramref name="In"/> names the type.</param>
+internal sealed record Root(ITypeSymbol Type, SyntaxNode? Site, RootKind Kind, IAssemblySymbol? In = null);
+
+/// <summary>A generic member of <paramref name="Trigger"/>'s assembly that <paramref name="Filter"/> filters, and whose users are out of sight.</summary>
+internal sealed record Unseen(ISymbol Trigger, IAssemblySymbol Filter, ITypeSymbol Pattern);
 
 /// <summary>Finds the types that the project filters. The generator and the analyzer both run it.</summary>
 internal sealed class Discovery
@@ -41,6 +45,8 @@ internal sealed class Discovery
     private readonly HashSet<ITypeSymbol> _patterns = new(SymbolEqualityComparer.Default);
     private readonly Queue<Root> _work = new();
     private readonly Dictionary<ISymbol, List<Carrier>> _carriers = new(SymbolEqualityComparer.Default);
+    private readonly Dictionary<ITypeSymbol, IAssemblySymbol> _exporters = new(SymbolEqualityComparer.Default);
+    private readonly List<(ITypeSymbol Pattern, ITypeSymbol Type)> _closings = [];
     private readonly Dictionary<ISymbol, List<(ISymbol Symbol, SyntaxNode Site)>> _uses = new(SymbolEqualityComparer.Default);
     private readonly Dictionary<ITypeSymbol, Root> _roots = new(SymbolEqualityComparer.Default);
 
@@ -64,8 +70,43 @@ internal sealed class Discovery
             .Select(group => (group.Key, group.First().Trigger))
             .OrderBy(export => export.Key, StringComparer.Ordinal);
 
+    /// <summary>The carriers of anonymous types that another project can use. No id can name such a type.</summary>
+    public IEnumerable<Carrier> Unnamable
+        => _carriers.Values.SelectMany(carriers => carriers).Where(carrier => _finder.IsForCallers(carrier) && carrier.Pattern.AnonymousTypes().Any());
+
     /// <summary>Each <c>HasConversion&lt;string&gt;</c>, with the type of its property.</summary>
     public List<(ITypeSymbol Type, SyntaxNode Site)> TextConversions { get; } = [];
+
+    /// <summary>The derived properties whose lambda no source shows, and the calls on <c>dynamic</c> rows.</summary>
+    public List<(SyntaxNode Site, bool IsDynamic)> Untyped { get; } = [];
+
+    /// <summary>The types that a reference filters and that hold a type the compiler does not know.</summary>
+    public List<Root> Unknown { get; } = [];
+
+    /// <summary>
+    /// The interfaces and base types that a filter in another assembly implements, when no use of them is in sight. A method body in a
+    /// project without QueryKit can still have one.
+    /// </summary>
+    public IEnumerable<Unseen> Unseen
+    {
+        get
+        {
+            var closed = new HashSet<ITypeSymbol>(_closings.Select(closing => closing.Type).Where(type => !type.Variables().Any()), SymbolEqualityComparer.Default);
+            while (_closings.Count(closing => closed.Contains(closing.Type) && closed.Add(closing.Pattern)) > 0)
+            {
+            }
+
+            return _carriers.Values.SelectMany(carriers => carriers)
+                .GroupBy(carrier => carrier.Trigger.OriginalDefinition, SymbolEqualityComparer.Default)
+                .Where(uses => !uses.Any(carrier => closed.Contains(carrier.Source)))
+                .Select(uses => uses.Select(carrier => new Unseen(uses.Key!, Filter(carrier.Source), carrier.Source))
+                    .FirstOrDefault(unseen => !unseen.Filter.Is(unseen.Trigger.ContainingAssembly)))
+                .OfType<Unseen>();
+        }
+    }
+
+    // The assembly whose code filters the type parameters of a pattern.
+    private IAssemblySymbol Filter(ITypeSymbol pattern) => _exporters.TryGetValue(pattern, out var exporter) ? exporter : pattern.Variables().First().ContainingAssembly;
 
     public static Discovery Run(Compilation compilation, CancellationToken cancellation)
     {
@@ -76,13 +117,14 @@ internal sealed class Discovery
 
     private void Run()
     {
-        foreach (var type in NamedTypes(_compilation, _cancellation))
+        foreach (var type in NamedTypes(_compilation.Assembly, _cancellation))
         {
             _work.Enqueue(type);
         }
 
-        foreach (var pattern in _finder.Imported())
+        foreach (var (pattern, exporter) in _finder.Imported())
         {
+            _exporters[pattern] = exporter;
             _work.Enqueue(new Root(pattern, null, RootKind.Carrier));
         }
 
@@ -95,8 +137,9 @@ internal sealed class Discovery
         {
             _cancellation.ThrowIfCancellationRequested();
             var next = _work.Dequeue();
-            if (next.Type.HasError())
+            if (next.Type.Unknown() is not null)
             {
+                Unknown.Add(next);
                 continue;
             }
 
@@ -107,7 +150,7 @@ internal sealed class Discovery
                     _roots[next.Type] = next;
                 }
             }
-            else if (next.Type.Depth() <= MaxOpenDepth && !next.Type.AnonymousTypes().Any() && _patterns.Add(next.Type))
+            else if (next.Type.Depth() <= MaxOpenDepth && _patterns.Add(next.Type))
             {
                 foreach (var carrier in _finder.Of(next.Type))
                 {
@@ -117,9 +160,9 @@ internal sealed class Discovery
         }
     }
 
-    /// <summary>The types that <c>QueryKitType</c> names.</summary>
-    public static IEnumerable<Root> NamedTypes(Compilation compilation, CancellationToken cancellation)
-        => compilation.Assembly.GetAttributes()
+    /// <summary>The types that <c>QueryKitType</c> names in an assembly.</summary>
+    public static IEnumerable<Root> NamedTypes(IAssemblySymbol assembly, CancellationToken cancellation)
+        => assembly.GetAttributes()
             .Where(attribute => attribute.AttributeClass?.ToDisplayString() == "QueryKit.QueryKitTypeAttribute")
             .Where(attribute => attribute.ConstructorArguments.Length == 1
                                 && attribute.ConstructorArguments[0].Value is ITypeSymbol and not INamedTypeSymbol { IsUnboundGenericType: true })
@@ -147,6 +190,14 @@ internal sealed class Discovery
         {
             Read(name);
         }
+
+        if (key is INamedTypeSymbol { IsExtension: false } type && !type.ContainingAssembly.Is(_compilation.Assembly))
+        {
+            foreach (var (use, assembly) in SignatureUses.Of(type, _compilation, _cancellation))
+            {
+                Apply(carrier, use, null, assembly);
+            }
+        }
     }
 
     // Binds each use of a name. Binding is the slow part, so a name that no carrier has is never bound.
@@ -165,6 +216,9 @@ internal sealed class Discovery
                 var info = _derived.Model(tree).GetSymbolInfo(node, _cancellation);
                 switch (info.Symbol ?? info.CandidateSymbols.FirstOrDefault())
                 {
+                    case IMethodSymbol method when IsQueryKitCall(method) && info.CandidateReason == CandidateReason.LateBound:
+                        Untyped.Add((node, true));
+                        break;
                     case IMethodSymbol method when IsQueryKitCall(method):
                         ReadCall(method, node);
                         break;
@@ -188,7 +242,7 @@ internal sealed class Discovery
         if (method.Name != "HasConversion")
         {
             _work.Enqueue(new Root(type, node, RootKind.Call));
-            ReadDerivedProperties(node, _work.Enqueue);
+            ReadLambdas(node, method.Name);
         }
         else if (type.SpecialType == SpecialType.System_String)
         {
@@ -227,24 +281,38 @@ internal sealed class Discovery
         }
     }
 
-    private void Apply(Carrier carrier, ISymbol use, SyntaxNode site)
+    private void Apply(Carrier carrier, ISymbol use, SyntaxNode? site, IAssemblySymbol? assembly = null)
     {
         var map = new Dictionary<ITypeParameterSymbol, ITypeSymbol>(SymbolEqualityComparer.Default);
         if (Symbols.Match(carrier.Trigger, use, map) && map.Count > 0)
         {
-            _work.Enqueue(new Root(carrier.Pattern.With(map, _compilation), site, RootKind.Carrier));
-            ReadDerivedProperties(site, _work.Enqueue);
+            var type = carrier.Pattern.With(map, _compilation);
+            _closings.Add((carrier.Source, type));
+            _work.Enqueue(new Root(type, site, RootKind.Carrier, assembly));
+            if (site is not null)
+            {
+                ReadLambdas(site, name: null);
+            }
         }
     }
 
-    private void ReadDerivedProperties(SyntaxNode site, Action<Root> add)
+    /// <param name="name">The name of the QueryKit method. Null for a call that can pass its lambda on to a derived property.</param>
+    private void ReadLambdas(SyntaxNode site, string? name)
     {
-        if (_readCalls.Add(site))
+        if (!_readCalls.Add(site))
         {
-            foreach (var type in _derived.OfCall(site))
-            {
-                add(new Root(type, site, RootKind.Derived));
-            }
+            return;
+        }
+
+        var isComplete = true;
+        foreach (var type in name is null or "DerivedProperty" ? _derived.OfDerivedProperty(site, out isComplete) : _derived.OfCall(site))
+        {
+            _work.Enqueue(new Root(type, site, RootKind.Derived));
+        }
+
+        if (name is not null && !isComplete)
+        {
+            Untyped.Add((site, false));
         }
     }
 }

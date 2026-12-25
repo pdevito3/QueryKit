@@ -52,7 +52,7 @@ public sealed class QueryKitGenerator : IIncrementalGenerator
         var discovery = Discovery.Run(compilation, cancellation);
         var types = TypeDescriber.Run(compilation, discovery.Roots, cancellation).Types.Select(type => type.Model);
         var names = new TypeNames(compilation);
-        var methods = SoundsLikeTypes.Of(compilation, Discovery.NamedTypes(compilation, cancellation), cancellation)
+        var methods = SoundsLikeTypes.Of(compilation, Discovery.NamedTypes(compilation.Assembly, cancellation), cancellation)
             .Where(method => !method.ContainingType.Variables().Any() && names.Problem(method.ContainingType) is null && names.Problem(method.ReturnType) is null)
             .Select(method => new SoundsLikeModel(names.Of(method.ContainingType), names.Of(method.ReturnType)));
         return new Plan(

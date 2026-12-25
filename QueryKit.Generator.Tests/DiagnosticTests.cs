@@ -86,17 +86,30 @@ public class DiagnosticTests
                 public ref int Reference => ref _id;
                 public ReadOnlySpan<char> Text => "";
                 internal int Internal { get; set; }
-                public System.Reflection.MethodInfo? Method { get; set; }
                 private int _id;
             }
             """, """_ = new List<Row>().ApplyQueryKitFilter("Id == 1");""").Build();
 
-        app.Places.Should().Equal("QK004 App.cs(4): Secret", "QK004 App.cs(5): Reference", "QK004 App.cs(6): Text", "QK004 App.cs(8): Method");
+        app.Places.Should().Equal("QK004 App.cs(4): Secret", "QK004 App.cs(5): Reference", "QK004 App.cs(6): Text");
         app.Reports.Select(report => report.Severity).Should().AllBeEquivalentTo(Microsoft.CodeAnalysis.DiagnosticSeverity.Info);
     }
 
+    [Theory]
+    [InlineData("public System.Reflection.MethodInfo? Member { get; set; }", "its type is a reflection type. ")]
+    [InlineData("public INumber<int>? Member { get; set; }", "its type is an interface with a static abstract member, and C# allows no such type argument. ")]
+    public void QK011_a_member_whose_type_generated_code_cannot_use(string member, string reason)
+    {
+        var app = TestApp.Of($$"""
+            public class Row { public int Id { get; set; } {{member}} }
+            public interface INumber<T> { static abstract T Zero { get; } }
+            """, """_ = new List<Row>().ApplyQueryKitFilter("Id == 1");""").Build();
+
+        app.Places.Should().Equal("QK011 App.cs(1): Member");
+        app.Reports[0].GetMessage(null).Should().StartWith("A filter cannot find 'Row.Member', because " + reason);
+    }
+
     [Fact]
-    public void QK004_a_collection_whose_item_type_generated_code_cannot_name()
+    public void QK011_a_collection_whose_item_type_generated_code_cannot_name()
     {
         var app = TestApp.Of("""
             public class Order { public int Id { get; set; } = 1; public History Log { get; set; } = new(); public Inner Inner { get; set; } }
@@ -114,8 +127,8 @@ public class DiagnosticTests
             Console.WriteLine(new[] { new { Log = new History(), Id = 4 } }.ApplyQueryKitFilter("Id == 4").Count());
             """).Build();
 
-        app.Places.Should().Equal("QK004 App.cs(1): Log", "QK004 App.cs(16): Log", "QK004 App.cs(2): Log");
-        app.Reports[0].GetMessage(null).Should().Be("QueryKit does not serve 'Order.Log', because its item type is private");
+        app.Places.Should().Equal("QK011 App.cs(1): Log", "QK011 App.cs(16): Log", "QK011 App.cs(2): Log");
+        app.Reports[0].GetMessage(null).Should().Be("A filter cannot find 'Order.Log', because its item type is private. Make it internal or public.");
         app.Run().Should().Equal("1", "1", "1");
     }
 
@@ -272,7 +285,7 @@ public class DiagnosticTests
             """).Build();
 
         app.Places.Should().Equal("QK010 App.cs(4): Search");
-        app.Reports[0].Severity.Should().Be(Microsoft.CodeAnalysis.DiagnosticSeverity.Info);
+        app.Reports[0].Severity.Should().Be(Microsoft.CodeAnalysis.DiagnosticSeverity.Error, "a warning is an error in this app, and an information is not");
     }
 
     [Fact]
