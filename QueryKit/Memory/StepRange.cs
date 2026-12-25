@@ -1,5 +1,6 @@
 namespace QueryKit.Memory;
 
+using System.Runtime.CompilerServices;
 using Generated;
 
 /// <summary>
@@ -149,6 +150,8 @@ internal sealed class LoopStep : Step
 
     private bool Matches(object? row)
     {
+        // The thread that reads the rows can have a smaller stack than the thread that built the filter
+        RuntimeHelpers.EnsureSufficientExecutionStack();
         foreach (var part in _parts)
         {
             if (part.Test(row) != IsAnd)

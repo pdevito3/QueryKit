@@ -10,12 +10,14 @@ using FluentAssertions;
 public class InMemoryStepsTests
 {
     [Fact]
-    public void a_filter_allocates_the_same_bytes_for_each_number_of_rows()
+    public void a_filter_allocates_nothing_for_each_row()
     {
         const string filter = """(Name == "n1" || Age >= 40) && Home.City != "c3" && Tags @=* "B" """;
-        var (few, many) = (People(10), People(10_000));
+        const int rows = 10_000;
+        var people = People(rows);
 
-        BytesForOne(() => many.ApplyQueryKitFilter(filter).Count()).Should().Be(BytesForOne(() => few.ApplyQueryKitFilter(filter).Count()));
+        // One object for each row is at least 24 bytes. The filter itself allocates about 1 KB, and the JIT changes that number.
+        BytesForOne(() => people.ApplyQueryKitFilter(filter).Count()).Should().BeLessThan(rows);
     }
 
     [Fact]
@@ -65,6 +67,29 @@ public class InMemoryStepsTests
         thread.Join();
 
         deepest.Should().BeGreaterThan(500);
+    }
+
+    [Fact]
+    public void a_deep_filter_throws_when_the_thread_that_reads_the_rows_has_too_little_stack()
+    {
+        const int depth = 4_000;
+        var levels = Enumerable.Range(0, depth).Select(i => i % 2 == 0 ? "(Age >= 0 && " : "(Age < 0 || ");
+        var filter = string.Concat(levels) + "Age == 7" + new string(')', depth);
+        IEnumerable<Person>? rows = null;
+        Exception? error = null;
+
+        Run(() => rows = People(10).ApplyQueryKitFilter(filter), stackSize: 16 * 1024 * 1024);
+        Run(() => error = Record.Exception(() => rows!.Count()), stackSize: 256 * 1024);
+
+        rows!.Single().Age.Should().Be(7);
+        error.Should().BeOfType<InsufficientExecutionStackException>();
+
+        static void Run(Action action, int stackSize)
+        {
+            var thread = new Thread(() => action(), stackSize);
+            thread.Start();
+            thread.Join();
+        }
     }
 
     // v1 changes the case with the culture of the thread. In tr-TR, the lower case of 'I' is a dotless i.
