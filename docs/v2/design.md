@@ -641,6 +641,8 @@ v1 threw for a null on the path and for a null collection (break 51), and for a 
 
 **Where memory and PostgreSQL differ.** EF Core reads the text of a `Guid` as `COALESCE(key::text, '')`. A null `Guid` on a path is then an empty text, so `Author.Key @= ""` matches a row with no author, and `Author.Key @= Editor.Key` matches when `Editor` is null. In memory, a null text does not contain any text. `Books == null` is false for each row in SQL, because a table has no null collection of entities. In memory, it finds a null list.
 
+**Unsigned numbers.** C# has no operator for an `int` and a `uint`, and v1 converted the negative number, so -1 became 4294967295. In memory, `NumberTypes` now picks a type that holds both sides, and unsigned arithmetic uses the type of the column in PostgreSQL: `int`, `long`, or `decimal` for a `ulong`. So a `ulong` divided by a number can have a fraction, as `numeric` has. The tree keeps the types of v1, because another type adds a cast to the SQL of a plain column. A list with `AsQueryable()` runs that tree, so it keeps the fault of v1. Only a negative number in the text of the filter changes the tree: it is a `long` or a `decimal` when the arithmetic has an unsigned member. In v1, the SQL of `(UInt + -1) > 0` had 4294967295. A signed and an unsigned column of one size compare with a cast to the signed type, as in v1, so PostgreSQL throws for a value above that type, and memory gives the row.
+
 v2 also keeps the exceptions that v1 throws while rows are read: `OverflowException` and `DivideByZeroException` from arithmetic, `InvalidOperationException` from a sort on a type that has no order, and anything that a user's own lambda throws.
 
 `float` and `double` use the C# operators, so NaN behaves as it did. `DateTime`, `Guid`, and similar types do not implement the generic operator interfaces, so the `Ordered` kind uses `IComparable<V>` and `IEquatable<V>`.
@@ -937,6 +939,7 @@ Rules that copied an odd behavior of v1, and now follow one plain rule:
 49. An unquoted `null` in a list is a null, as it is outside a list. `Rating ^^ [5, null]` finds the empty ones, and `!^^` leaves them out. In v1 it was the text `null`: wrong rows for a text, and an exception for the other types. A type that cannot be null still throws `ParsingException`. The text `"null"` in quotes is a text.
 50. An item of a collection compares with a property that differs only in null, such as an `int` with an `int?`. `Kids.Age == Rating` works in both directions. v1 threw `ParsingException`. Two different number types still throw.
 51. For rows in memory, a null on the path is a null value, and a null collection has no items. The filter gives the rows of a database (section 6.2). v1 threw `NullReferenceException`, `ArgumentNullException`, or `InvalidOperationException`. A relation that the app did not load is null too, so the filter no longer throws for it. The tree and the SQL are the same.
+70. A signed number compares with an unsigned one by its value, and unsigned arithmetic can give a negative number. In v1, -1 beside a `uint` was 4294967295, so rows in memory were wrong. The same is true in SQL for a negative number in the text of the filter beside an unsigned member.
 
 Configuration:
 

@@ -36,7 +36,7 @@ internal readonly struct ClauseTrees(ParameterExpression row)
             else
             {
                 var operand = results.Pop();
-                var (left, right) = WithOneType(results.Pop(), operand);
+                var (left, right) = WithOneType(results.Pop(), operand, NumberTypes.ForArithmeticInMemory);
                 results.Push(BinaryTrees.Join(term.Operator, left, right));
             }
         }
@@ -47,13 +47,13 @@ internal readonly struct ClauseTrees(ParameterExpression row)
 
     private static Expression Compare(ComparisonOperator op, Expression left, Expression right)
     {
-        (left, right) = WithOneType(left, right);
+        (left, right) = WithOneType(left, right, NumberTypes.ForComparisonInMemory);
         return BinaryTrees.Join(op.Kind, left, right);
     }
 
-    private static (Expression Left, Expression Right) WithOneType(Expression left, Expression right)
+    private static (Expression Left, Expression Right) WithOneType(Expression left, Expression right, Func<Type, Type, Type?> wider)
     {
-        (left, right) = BinaryTrees.WithArithmeticType(left, right);
+        (left, right) = BinaryTrees.WithOneType(left, right, wider);
         return (AllowsNull(right.Type) ? OrNull(left) : left, AllowsNull(left.Type) ? OrNull(right) : right);
     }
 

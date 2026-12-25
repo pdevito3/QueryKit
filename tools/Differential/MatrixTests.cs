@@ -105,6 +105,12 @@ public class MatrixTests
         "", " ", "&&", "||", "Age", "Age >", "> 1", "Age > 1 &&", "&& Age > 1", "Age > 1 || ", "Age > 1 & Age < 2", "Age > 1 | Age < 2", "Age > 1 Age < 2", "Age > 1, Age < 2", "Age = 1", "Age === 1", "Age => 1", "Age =< 1", "Age <> 1", "Age !> 1", "Age ! = 1", "! Age == 1", "!(Age == 1)", "not Age == 1", "Age == 1;", "Age == 1 --", "Age == 1 // x", "Age == $1", "Age == {1}", "Age == @", "Age @ 1", "Age == 1 2", "Age == == 1", "Age == 1 == 1", "Age .. Name == 1", ".Age == 1", "Age. == 1", "Author..Name == 1", "Author. Name == 1", "1Age == 1", "Age-1 == 1", "_Age == 1", "Äge == 1", "Name == ☃", "Name == \"☃\"", "Name\0 == 1", "Name == \u00a0\"salt\"", "Name ==\r\n\"salt\"", "Favorite", "Title == \"chicken & waffles\" && Favorite", "Active == true && ", "%Age == 1", "Age %%== 1", "Age ==** 1", "Age == *", "#Age > 1", "[Age] == 1", "\"Age\" == 1", "Name == \"\\\"", "Name == \"a\\\\\"", "Name == \\"
     ];
 
+    // A filter that joins the list above changes the typing mistake in each filter after it, so later filters have their own list
+    private static readonly string[] MoreFilters =
+    [
+        "Shorter < Unsigned", "Unsigned >= Rating", "(Unsigned + -1) > 0"
+    ];
+
     private static readonly string[] Sorts =
     [
         "Name", "name", "Name asc", "Name desc", "Name ASC", "Name DESC", "-Name", "- Name", "-Name asc", "+Name", "Name  desc", "Name\tdesc", " Name desc ", "Name desc extra", "Name down", "Name,Age", "Name, Age desc", "Status desc, -Age", "Status,,Age", ",", ",Name", "Name,", "", " ", "-", "Status; Age",
@@ -169,6 +175,9 @@ public class MatrixTests
 
     [Fact]
     public void Every_filter_with_every_configuration() => ForEachConfig("filter", Filters, Filter);
+
+    [Fact]
+    public void More_filters_with_every_configuration() => ForEachConfig("more filter", MoreFilters, Filter);
 
     [Fact]
     public void Every_sort_with_every_configuration() => ForEachConfig("sort", Sorts, Sort);

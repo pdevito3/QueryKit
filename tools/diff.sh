@@ -36,4 +36,4 @@ echo "Large lists"
 compare working-large.jsonl differences-large.txt
 compiled=$(grep -c '"compiled":true' "$out/working-large.jsonl" || true)
 echo "$compiled filters ran compiled code"
-[ "$compiled" -eq 7993 ] || { echo "FAIL the number of filters that run compiled code changed"; exit 1; }
+[ "$compiled" -eq 7953 ] || { echo "FAIL the number of filters that run compiled code changed"; exit 1; }

@@ -511,6 +511,16 @@ A path through three collections works in a database query. EF Core threw an `Ar
 
 `Parts.Stock == Rating` works when `Stock` is an `int` and `Rating` is an `int?`, and also in the other direction. The same is true for each other type and its nullable type. QueryKit 1.18.0 threw a `ParsingException`. You do not need to do anything.
 
+### Signed and unsigned numbers compare by value (break 70)
+
+This change applies to members of the types `ushort`, `uint`, and `ulong`, and to an `sbyte` beside a `byte`. QueryKit 1.18.0 changed a negative number to a large one for these types. In a list in memory, `Balance < Stock` skipped a row with a `Balance` of -1 when `Stock` is a `uint`. Now it finds the row, as a database does.
+
+Arithmetic on these types can also give a negative number. When `Stock` is 2, `(Stock - 5) > 0` is false. In a list in memory, a `ulong` divided by a number can have a fraction, as in PostgreSQL.
+
+In a database, this changes only a filter with a negative number, such as `(Stock + -1) > 0`. The SQL of QueryKit 1.18.0 had 4294967295 in the place of -1.
+
+A list with `AsQueryable()` still gives the old result. Call `ApplyQueryKitFilter` on the list itself.
+
 ## Costs to know about
 
 - In an app that you publish with Native AOT, the generated code adds about 2.7 KB for each member of each type that you filter.
