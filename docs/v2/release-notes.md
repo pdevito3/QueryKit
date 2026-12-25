@@ -50,6 +50,7 @@ This version has breaking changes. Read the [migration guide](migration.md) befo
 
 - You can compare a derived property that returns a number or a date.
 - You can use the in operators, such as `^^`, with a derived property that returns a `bool`.
+- The count operators, such as `#>`, work on a collection that is a struct, such as an `ImmutableArray<string>`.
 - A derived property can contain an inner lambda that has its own parameter.
 - A path through two collections to a collection of values works, such as `Kids.Kids.Tags`.
 - A path through three collections works in EF Core.

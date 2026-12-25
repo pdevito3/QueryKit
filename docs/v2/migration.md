@@ -352,7 +352,7 @@ If you gave two operators the same alias, the operator with the lower `Value` wi
 
 ### Load each relation that a filter reads (break 51)
 
-This change applies to rows in memory, such as a list. A null on the path of a filter does not throw. The value is null, as in a database. Two filters can still give other rows than PostgreSQL: a text operator on a null `Guid`, such as `Supplier.Key @= ""`, and `Parts == null`. In memory, a null `Guid` does not contain any text, and a null list is equal to null.
+This change applies to rows in memory, such as a list. A null on the path of a filter does not throw. The value is null, as in a database. Three filters can still give other rows than PostgreSQL: a text operator on a null `Guid`, such as `Supplier.Key @= ""`, `Parts == null`, and two arrays that both have a null item, such as `Tags ^^ Supplier.Tags`. In memory, a null `Guid` does not contain any text, a null list is equal to null, and a null item matches a null item.
 
 | Filter | Row | 1.18.0 | 2.0 |
 | --- | --- | --- | --- |
