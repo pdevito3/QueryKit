@@ -59,7 +59,7 @@ internal readonly struct TextTest(in BoundClause clause) : ITest<string?>
     private readonly NullTest _ofNull = new(clause);
     private readonly string _other = (string)clause.Value!;
 
-    // v1 changed the case of the value for each row, so the culture of the thread that reads the rows counts
+    // ToLower() runs for each row, so the culture of the thread that reads the rows counts
     private readonly CultureInfo _culture = CultureInfo.CurrentCulture;
     private readonly string _changed = clause.Operator.CaseInsensitive ? TextMatch.WithCase((string)clause.Value!, clause.CaseMode) : "";
 

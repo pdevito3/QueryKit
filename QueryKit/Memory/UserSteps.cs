@@ -57,7 +57,7 @@ internal sealed class TrueStep : Step
     public override bool Test(object? row) => Go(true, row);
 }
 
-/// <summary>A selector that gives an object holds a bool, because v1 can compare no other type after the conversion back.</summary>
+/// <summary>A selector that gives an object holds a bool. No other type can compare after the conversion back.</summary>
 internal sealed class UnboxedBoolOperand(Operand<object> inner) : Operand<bool>(typeof(bool))
 {
     public override bool TryRead(object? row, out bool value)

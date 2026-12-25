@@ -145,7 +145,7 @@ internal sealed class TypeDescriber
             new(anonymous.Select(shape => Describe(shape, anonymous))))));
     }
 
-    // Properties come before fields, and the members of the type before the ones that it inherits, as in a lookup of v1.
+    // Properties come before fields, and the members of the type before the ones that it inherits.
     private IEnumerable<ISymbol> Members(ITypeSymbol type, bool report)
     {
         type = (type as INamedTypeSymbol)?.TupleUnderlyingType ?? type;

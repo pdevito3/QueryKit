@@ -6,8 +6,8 @@ using Generated;
 using Operators;
 
 /// <summary>
-/// v1 compiled an expression tree. When a type declares an operator as a method, the compiled code does not read the right side after a
-/// null on the left, so an error on the right does not show. An equality reads both sides, and so does every operator of a primitive type.
+/// The order in which a compiled expression tree reads two sides. When a type declares an operator as a method, it does not read the right
+/// side after a null on the left, so an error on the right does not show. An equality reads both sides, and so does every operator of a primitive type.
 /// </summary>
 internal static class LiftedCall
 {
