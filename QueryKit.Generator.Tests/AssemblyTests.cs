@@ -322,6 +322,21 @@ public class AssemblyTests
             : [$"A filter cannot find {report} the assembly 'Kernel', which this project does not reference. Add a reference to 'Kernel'."]);
     }
 
+    [Fact]
+    public void a_lost_member_of_a_type_that_an_operator_and_a_path_give_is_a_warning()
+    {
+        var app = WithoutKernel("""
+            public class Fee { public Page<Row> Page { get; set; } = null!; }
+            public class Page<T> where T : IDeep;
+            public class Row : IDeep;
+            public class Wrap { public Fee Fee { get; set; } = null!; }
+            public class Money { public static Fee operator +(Money a, Money b) => null!; public Wrap Wrap { get; set; } = null!; }
+            """, "Money");
+
+        // The test app makes an error of each warning.
+        app.Reports.Select(report => $"{report.Severity} {report.Id}").Should().Equal("Error QK011");
+    }
+
     [Theory]
     [InlineData("public static class Db { public static string SoundsLike(string s) => s; public static string SoundsLike(Extra e) => null!; }", "Extra")]
     [InlineData("public static class Db { public static string SoundsLike(string s) => s; public static string SoundsLike(string s, Extra? e = null) => null!; }", "Extra")]

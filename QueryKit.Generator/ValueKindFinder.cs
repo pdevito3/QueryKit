@@ -76,8 +76,7 @@ internal sealed class ValueKindFinder(TypeNames names)
         => Methods(type).Select(method => new OperatorModel(
             Binary[method.Name].Expression, Binary[method.Name].Symbol, names.Of(method.Parameters[0].Type), names.Of(method.Parameters[1].Type), names.Of(method.ReturnType)));
 
-    /// <summary>The types that an operator of the type gives. A filter compares such a value, or adds to it.</summary>
-    public IEnumerable<ITypeSymbol> Results(INamedTypeSymbol type) => Methods(type).Select(method => method.ReturnType);
+    public IEnumerable<ITypeSymbol> OperatorResults(INamedTypeSymbol type) => Methods(type).Select(method => method.ReturnType);
 
     private IEnumerable<IMethodSymbol> Methods(INamedTypeSymbol type)
         => type.GetMembers().OfType<IMethodSymbol>()

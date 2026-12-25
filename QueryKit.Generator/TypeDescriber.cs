@@ -25,7 +25,7 @@ internal sealed class TypeDescriber
     private readonly TypeNames _names;
     private readonly ValueKindFinder _kinds;
     private readonly Queue<(ITypeSymbol Type, int MaxDepth, Root Root)> _work = new();
-    private readonly Queue<(ITypeSymbol Type, int MaxDepth, Root Root)> _results = new();
+    private readonly Queue<(ITypeSymbol Type, int MaxDepth, Root Root)> _operatorResults = new();
     private readonly Dictionary<string, int> _depths = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Described> _described = new(StringComparer.Ordinal);
 
@@ -52,13 +52,13 @@ internal sealed class TypeDescriber
             describer.Add(root.Type, root.Type.Depth() + MaxExtraDepth, root);
         }
 
-        // A type is described once, so one that only an operator gives waits until no path can reach it.
-        while (describer._work.Count + describer._results.Count > 0)
+        // The first root of a type decides its reports, and a path gives stronger ones than an operator. So the paths go first.
+        while (describer._work.Count + describer._operatorResults.Count > 0)
         {
             cancellation.ThrowIfCancellationRequested();
             if (describer._work.Count == 0)
             {
-                var result = describer._results.Dequeue();
+                var result = describer._operatorResults.Dequeue();
                 describer.Add(result.Type, result.MaxDepth, result.Root);
                 continue;
             }
@@ -142,9 +142,9 @@ internal sealed class TypeDescriber
 
         var owner = value is null && anonymous.Length == 0 ? type as INamedTypeSymbol : null;
         var operators = owner is null ? [] : _kinds.Operators(owner);
-        foreach (var result in owner is null ? [] : _kinds.Results(owner))
+        foreach (var result in owner is null ? [] : _kinds.OperatorResults(owner))
         {
-            _results.Enqueue((result, maxDepth, root with { Kind = RootKind.Mention }));
+            _operatorResults.Enqueue((result, maxDepth, root with { Kind = RootKind.Mention }));
         }
 
         var kind = (value ?? type) is { IsValueType: true } compared ? _kinds.Of(compared, isShaped: true) : null;
