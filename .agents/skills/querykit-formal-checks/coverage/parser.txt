@@ -1,8 +1,8 @@
 # The code that the check "parser" covers. Only `tools/formal.sh confirm parser` writes this file.
-commit bc67facf5bff3d2a63f8aab813455173dc67b0e8
+commit f1c0e4aec4ca0afb83823cbe5ba5d290a3af81c5
 covers QueryKit/Syntax/*.cs
 4e4388e1a77d2ee8af573e5832bdb33708647b95 QueryKit/Syntax/FilterLexer.cs
-bfed7a32112fe7c7283458a224e2a3ecb217aef2 QueryKit/Syntax/FilterReader.cs
+6181474e56e542e0ab04615e59e0f53ac6036bb7 QueryKit/Syntax/FilterReader.cs
 4689e6e7773e20ee761cb0a337a8f88e16eaafb9 QueryKit/Syntax/NameTable.cs
 40c6e64e73d73c924a6cfb6c641af69008b3aade QueryKit/Syntax/ParenthesisScan.cs
 b8370d2f53490481440416722923e3aea8efa1ec QueryKit/Syntax/ParseError.cs
