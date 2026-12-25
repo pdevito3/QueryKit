@@ -1,6 +1,8 @@
 [
     { "Id": " filter: Title == nm$", "Field": "^(sql|rows)$", "V1": "^refused$|^$", "Count": 4, "Reason": "break 37: only the word null is null, and any other word follows the rule of its first letter" },
     { "Id": " filter: (Age \\^\\^ \\[ (9|25) , +(25|5) ?\\]|Title \\^\\^\\* \\[ \\\"[^\\\"]*\\\"\\])$", "Field": "^(sql|rows)$", "V1": "^(refused)?$", "Count": 36, "Reason": "break 38: whitespace after '[' and before ']' does not count" },
+    { "Id": " filter: Id == ParentId$", "Field": "^(sql|rows)$", "V1": "^(refused)?$", "Count": 24, "Reason": "break 48: a bare word beside a Guid is the name of a property" },
+    { "Id": " filter: (Rating \\^\\^ \\[(null|5), null\\]|Title \\^\\^ \\[null, \\\"l,?amb\\\"\\])$", "Field": "^(sql|rows)$", "Count": 56, "Reason": "break 49: an unquoted null in a list is a null" },
     { "Id": " filter: \\(Age? \\+ 1\\) > \\\"[^\\\"]*\\\"$", "Field": "^(sql|rows)$", "Count": 8, "Reason": "break 41: a quoted text beside arithmetic is a value and not a name" },
     { "Id": " filter: +(Ingredients\\.Id ==|Items\\.Guid (==|>) B\\.(Guid|Text)$|Keys %?!?(@=|_=|_-=)\\*? \\\")", "Field": "^(sql|rows)$", "Count": 118, "Reason": "break 42: a Guid in a collection compares as a Guid, and a text operator reads its text at any depth" },
     { "Id": " filter: \\(?([Ss]econdaryId|ParentId) %?([!=]=|[<>]=?)\\*? (null|\\\")", "Field": "^(sql|rows)$", "Count": 40, "Reason": "break 43: a value and a null for a Guid? have the type of the property" },
