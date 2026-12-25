@@ -28,7 +28,7 @@ Three limits hold whatever we build, so they come first.
 
 **A source generator never sees the output of another source generator.** A QueryKit call in a `.razor` file is such output, and so is a property that `[ObservableProperty]` makes from a field. An analyzer sees everything, so the package has one that compares the final compilation with the generated shapes. It turns each gap into a build error or warning that gives the fix (section 3.7).
 
-**"No `Compile()`" and "never slower at any row count" cannot both hold.** v2 was faster than v1 in every measured case up to 20,000 rows. From about 100,000 in-memory rows, a filter with several cheap clauses is slower, by up to 2 times. Section 6 has the numbers, and section 10 asks the user to accept the gap. Every time in this document is provisional, because the machine was loaded. The final benchmark (U9) decides what the README can claim.
+**"No `Compile()`" and "never slower at any row count" cannot both hold.** v2 was faster than v1 in every measured case up to 20,000 rows. From about 100,000 in-memory rows, a filter with several cheap clauses is slower, by up to about 3 times, and by up to about 5 times when a `Select` follows it. Section 6 has the numbers, and section 10 asks the user to accept the gap. Every time in this document is provisional, because the machine was loaded. The final benchmark (U9) decides what the README can claim.
 
 ## 2. Public API
 
@@ -207,9 +207,10 @@ public interface IInnerGet<TOwner, V> where TOwner : struct { static abstract V 
 public interface IValueKind<V> where V : struct
 {
     // null when the type does not have the operator. The binder then throws ParsingException.
-    static abstract Step? Step<TMaker>(TMaker maker, ComparisonOperator op, V value) where TMaker : struct, IStepMaker<V>;
+    static abstract Step? Step<TMaker>(TMaker maker, ComparisonOperator op) where TMaker : struct, IComparisonMaker<V>;
 }
-public interface IStepMaker<V> where V : struct { Step Make<TTest>(TTest test) where TTest : struct, ITest<V>; }
+public interface IComparison<V> where V : struct { static abstract bool Is(V left, V right); }
+public interface IComparisonMaker<V> where V : struct { Step Make<TComparison>() where TComparison : struct, IComparison<V>; }
 
 public readonly struct Numbers<V> : IValueKind<V> where V : struct, INumber<V>;                       // C# operators
 public readonly struct Ordered<V> : IValueKind<V> where V : struct, IComparable<V>, IEquatable<V>;    // dates, Guid
@@ -561,11 +562,11 @@ Each clause becomes one object. `&&` and `||` become links between the objects, 
 ```csharp
 public abstract class Step                      // public only because generated kinds name it
 {
-    public Step? Yes, No;                       // null means the result is known
+    internal Step? Yes, No;                     // null means the result is known
     public abstract bool Test(object? row);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected bool Go(bool result, object? row)
+    private protected bool Go(bool result, object? row)
     {
         if (result) { var yes = Yes; return yes is null || yes.Test(row); }
         var no = No;
@@ -573,7 +574,7 @@ public abstract class Step                      // public only because generated
     }
 }
 
-public interface ITest<V> { bool Is(V value); }              // GreaterThan<V>, In<V>, TextContains, ...
+internal interface ITest<V> { bool Is(V value); }            // ComparisonTest, ListTest, TextTest, ...
 
 internal sealed class ValueStep<V, TGet, TTest>(TTest test) : Step
     where V : struct where TGet : struct, IValueGet<V> where TTest : struct, ITest<V>
@@ -582,9 +583,11 @@ internal sealed class ValueStep<V, TGet, TTest>(TTest test) : Step
 }
 ```
 
-The other steps are `NullableStep`, `TextStep`, `PathStep` (an object on the way), `InnerStep` (a member of a struct), `CollectionStep` (any, all, and count), `PairStep` (property against property, and arithmetic), and `UserStep` (section 6.4).
+The other steps are `NullableStep`, `TextStep`, `PathStep` (an object on the way), `InnerStep` (a member of a struct), `ItemsStep` (any and all), `NotStep`, `PairStep` (property against property, arithmetic, and count), and the steps for a user's lambda (section 6.4).
 
 For `a && b || c`, the links are `a.Yes = b`, `a.No = c`, `b.No = c`. The JIT turns the last call into a jump, which the disassembly confirmed. AOT compiles the same code, but nothing guarantees the jump there or in debug builds. `StepBuilder` therefore cuts a chain after 32 steps and puts a loop over the parts, so a long filter cannot overflow the stack.
+
+A deep filter puts loops inside loops. The thread that reads the rows can have a smaller stack than the thread that built the filter, so each loop calls `RuntimeHelpers.EnsureSufficientExecutionStack`. It throws `InsufficientExecutionStackException`, and the process continues.
 
 The extension method hands the first step to LINQ:
 
@@ -606,9 +609,11 @@ v2 also keeps the exceptions that v1 throws while rows are read: `OverflowExcept
 
 `float` and `double` use the C# operators, so NaN behaves as it did. `DateTime`, `Guid`, and similar types do not implement the generic operator interfaces, so the `Ordered` kind uses `IComparable<V>` and `IEquatable<V>`.
 
-`Title @=* "x"` keeps `ToLower()`. The operators `==*`, `!=*`, `@=*`, and `!@=*` compare ordinally after the case change. When both texts are ASCII and the culture maps `I` and `i` to each other, these four compare without allocating. The result is the same: of 1,073 cultures, only Turkish and Azerbaijani change the case of an ASCII letter in another way. The prefix and suffix operators get no shortcut. They differ from an ordinal test on plain ASCII text in at least 20 languages.
+`Title @=* "x"` keeps `ToLower()`. The operators `==*`, `!=*`, `@=*`, and `!@=*` compare ordinally after the case change. The case change of a member writes to a buffer on the stack, or to a pooled one for a text of more than 128 characters. So it allocates nothing, in any culture. The prefix and suffix operators compare with the culture after the case change, as in v1. They differ from an ordinal test on plain ASCII text in at least 20 languages.
 
 ### 6.3 Large lists
+
+The table below comes from the prototype. The finished steps measured higher on the same loaded machine: 1.12 for one number, 1.18 for the typical filter, and 2.99 for 20 clauses at 100,000 rows. At 1,000,000 rows, 20 clauses and a `Select` measured 4.97.
 
 v1 pays for `Compile()` on every call: 43 to 90 us for one clause, and 430 to 690 us for 20. v2 has no such cost, so it is far ahead on small lists. v1 then runs one compiled method per row, while v2 makes one indirect call per clause.
 
@@ -645,7 +650,7 @@ We tried five ways to close the gap:
 
 ### 6.4 User-supplied expressions
 
-A derived property or custom operation arrives as an `Expression`. Only `Compile()` can run it. v2 calls `Compile()` on that lambda alone, the first time an in-memory filter uses it, and keeps the delegate on the mapping. A database query never compiles it.
+A derived property or custom operation arrives as an `Expression`. Only `Compile()` can run it. v2 calls `Compile()` on that lambda alone, the first time an in-memory filter uses it, and keeps the delegate in a weak table with the lambda as its key. A database query never compiles it.
 
 | | JIT | Native AOT |
 |---|---|---|
@@ -697,12 +702,13 @@ QueryKit/
   Syntax/          NameTable.cs  FilterLexer.cs  FilterReader.cs  ParenthesisScan.cs
                    SyntaxNode.cs  SyntaxBuffer.cs  SortReader.cs  ParseError.cs
   Binding/         FilterBinder.cs  PathBinder.cs  ValueBinder.cs  ValueReaders.cs  ArithmeticBinder.cs
-                   SortBinder.cs  BoundPath.cs  BoundClause.cs  OperandType.cs  IFilterBuilder.cs
+                   SortBinder.cs  BoundPath.cs  BoundClause.cs  OperandType.cs  NumberTypes.cs  IFilterBuilder.cs
   Trees/           TreeBuilder.cs  ComparisonTrees.cs  BinaryTrees.cs  TextTrees.cs  ListTrees.cs
                    ValueTrees.cs  PathTrees.cs  SortTrees.cs  OperatorTemplates.cs  CallTemplates.cs
                    ConversionTemplates.cs  FilterValue.cs  InListValues.cs
-  Memory/          StepBuilder.cs  ValueSteps.cs  TextSteps.cs  CollectionSteps.cs
-                   PairSteps.cs  UserStep.cs  TextTests.cs  SortKeys.cs
+  Memory/          StepBuilder.cs  StepRange.cs  ComparisonSteps.cs  ValueSteps.cs  TextSteps.cs  TextTests.cs
+                   Paths.cs  PathSteps.cs  CollectionSteps.cs  PairSteps.cs  Operands.cs  Arithmetic.cs
+                   OperatorCalls.cs  UserSteps.cs  TypeSteps.cs  SortKeys.cs
   Generated/       QueryKitMetadata.cs  TypeShape.cs  MemberShape.cs  Members.cs  Getters.cs  ValueKinds.cs
                    Step.cs  BuiltInShapes.cs  QueryKitCarrierAttribute.cs  QueryKitShapeAttribute.cs
 QueryKit.Generator/   netstandard2.0
@@ -787,7 +793,7 @@ Errors:
 
 22. A grammar error has a null `InnerException`, and its position is where the text goes wrong.
 23. A grammar error is reported before an unknown property or a bad value in the same text.
-24. An operator, a type, and a value that do not fit together throw `ParsingException`. v1 leaked `ArgumentException` for `null` with a type that cannot be null, for a text operator on a nullable number, for a list with a text operator, and for `~~` on a number.
+24. An operator, a type, and a value that do not fit together throw `ParsingException`. v1 leaked `ArgumentException` for `null` with a type that cannot be null, for a text operator on a nullable number, for a list with a text operator, and for `~~` on a number. A `BigInteger` property against a `byte`, `char`, `ushort`, or `uint` property also throws `ParsingException` for rows in memory. For an `IQueryable`, .NET still throws `AmbiguousMatchException`, as in v1.
 25. When a filter is so deep that QueryKit's own code runs out of stack, it throws `ParsingException`. In v1 it ended the process. A deep filter that QueryKit can build can still end the process inside EF Core or `Compile()`, as in v1. `MaxNestingDepth` prevents that.
 
 v1 faults that v2 fixes, so results change:
@@ -817,12 +823,12 @@ Two costs are not breaks, but users will see them. Under AOT, a member adds abou
 
 ## 10. Open question for the user
 
-**Is it acceptable that v2 is up to 2 times slower than v1 for a filter with several cheap clauses over more than about 100,000 in-memory rows?**
+**Which method runs a filter over a large in-memory list?** The steps are up to about 3 times slower than v1 at 100,000 rows, and up to about 5 times slower at 1,000,000 rows with 20 clauses and a `Select`. Database queries are not affected.
 
-- Yes, which is the recommendation. The worst measured case adds 11 ms to a scan of 1,000,000 rows. Below 20,000 rows, v2 wins every case. QueryKit then has one in-memory path, the same on JIT and AOT.
-- No. The only other option we found is one late `Compile()` on JIT, which breaks a stated goal. It narrows the gap for some filters and does not close it.
+- A, which is the recommendation. `Compile()` runs large lists on the JIT, and the steps run everything else. `Compile()` measured 0.56 to 1.05 of v1's time at 1,000,000 rows. QueryKit's own code gets no reflection, but .NET emits code for `Compile()`. A Native AOT app uses only the steps.
+- B. The steps run everything. QueryKit then has one in-memory path, the same on the JIT and under Native AOT.
 
-Nothing before U6 depends on the answer.
+Linked steps and a block method without `Compile()` were both measured. Neither reached v1 at 1,000,000 rows in every case.
 
 ## 11. Evidence
 
