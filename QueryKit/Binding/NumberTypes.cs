@@ -24,30 +24,33 @@ internal static class NumberTypes
             TypeCode.UInt32 => typeof(long),
             TypeCode.Int32 when other == typeof(uint) => typeof(long),
             TypeCode.UInt64 => typeof(decimal),
+            TypeCode.Int64 when other == typeof(ulong) => typeof(decimal),
             _ => type
         };
     }
 
-    /// <summary>For a comparison of two properties in memory. The type holds each value of both sides.</summary>
+    /// <summary>For a comparison of two properties of different types in memory. The type holds each value of both sides.</summary>
     public static Type? ForComparisonInMemory(Type left, Type right) => (Type.GetTypeCode(left), Type.GetTypeCode(right)) switch
     {
-        _ when left == right => left,
         _ when left.IsEnum || right.IsEnum => null,
         (TypeCode.SByte, TypeCode.Byte) or (TypeCode.Byte, TypeCode.SByte) => typeof(short),
-        (TypeCode.Int64, TypeCode.UInt64) => typeof(decimal),
         _ => ForArithmeticInMemory(left, right)
     };
 
     /// <summary>
     /// The type of a negative number in the tree of <paramref name="terms"/>. A tree converts an int to the type of an unsigned member,
-    /// and -1 is then 4294967295. Null when no member is unsigned, so the number stays an int.
+    /// and -1 is then 4294967295. Null when no member is unsigned, so the number stays an int. A decimal cannot hold each double, so it is
+    /// a double when the terms have one.
     /// </summary>
     public static Type? ForNegative(List<BoundTerm> terms)
     {
         Type? type = null;
+        var hasReal = false;
         foreach (var term in terms)
         {
-            type = term.Path is not { } path ? type : Type.GetTypeCode(path.Type.Shape.NotNull.Type) switch
+            var code = Type.GetTypeCode(term.Path?.Type.Shape.NotNull.Type ?? term.Number?.GetType());
+            hasReal |= code is TypeCode.Single or TypeCode.Double;
+            type = code switch
             {
                 TypeCode.UInt64 => typeof(decimal),
                 TypeCode.UInt16 or TypeCode.UInt32 => type ?? typeof(long),
@@ -55,7 +58,7 @@ internal static class NumberTypes
             };
         }
 
-        return type;
+        return type == typeof(decimal) && hasReal ? typeof(double) : type;
     }
 
     private static Type? Wider(Type left, Type right, Func<Type, int> order)

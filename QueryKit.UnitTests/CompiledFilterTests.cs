@@ -8,7 +8,7 @@ public class CompiledFilterTests
 {
     private static readonly string[] Comparisons = ["==", "!=", "<", "<=", ">", ">="];
     private static readonly string[] TextOperators = ["==", "!=", "@=", "!@=", "_=", "!_=", "_-=", "!_-=", "==*", "!=*", "@=*", "!_=*"];
-    private static readonly string[] Numbers = ["Age", "Rank", "Price", "Cost", "Total", "Boss.Age", "Boss.Rank", "Boss.Cost", "Boss.Boss.Age", "Boss.Rank.Value", "Boss.Spot.Low", "Boss.Spot.High"];
+    private static readonly string[] Numbers = ["Age", "Rank", "Price", "Cost", "Total", "Hits", "Boss.Hits", "Boss.Age", "Boss.Rank", "Boss.Cost", "Boss.Boss.Age", "Boss.Rank.Value", "Boss.Spot.Low", "Boss.Spot.High"];
     private static readonly string[] Texts = ["Name", "Nick", "Boss.Name", "Boss.Nick", "Boss.Boss.Nick", "Boss.Spot.Label"];
     private static readonly string[] Lists = ["Tags", "Scores", "Boss.Tags", "Boss.Scores", "Team", "Boss.Team", "Team.Tags"];
 
@@ -93,7 +93,7 @@ public class CompiledFilterTests
         {
             rows[i] = new Person
             {
-                Name = One("a", "b", "AB", ""), Nick = One("a", "Ab", null), Age = random.Next(4), Rank = random.Next(3) == 0 ? null : random.Next(4), Price = random.Next(4), Total = random.Next(-2, 3),
+                Name = One("a", "b", "AB", ""), Nick = One("a", "Ab", null), Age = random.Next(4), Rank = random.Next(3) == 0 ? null : random.Next(4), Price = random.Next(4), Total = random.Next(8) == 0 ? double.NaN : random.Next(-2, 3), Hits = random.Next(6) == 0 ? ulong.MaxValue : (ulong)random.Next(4),
                 Cost = random.Next(3) == 0 ? null : random.Next(4), Spot = new Spot(random.Next(4), random.Next(2) == 0 ? null : 2, One("a", "b", null)), Tags = random.Next(3) == 0 ? null : [.. rows.Take(random.Next(Math.Min(i, 2) + 1)).Select(x => x.Nick)],
                 Scores = random.Next(3) == 0 ? null : [.. Enumerable.Range(0, random.Next(3))], Ranks = random.Next(3) == 0 ? null : [.. rows.Take(random.Next(Math.Min(i, 2) + 1)).Select(x => x.Rank)], Badge = random.Next(3) == 0 ? null : new Badge(random.Next(3)), Medal = random.Next(3) == 0 ? null : new Medal(random.Next(3)), Boss = i < 5 || random.Next(4) == 0 ? null : rows[random.Next(i)], Team = random.Next(3) == 0 ? null : [.. rows.Take(random.Next(Math.Min(i, 2) + 1))]
             };
@@ -143,6 +143,7 @@ public class CompiledFilterTests
         public int? Rank { get; init; }
         public decimal Price { get; init; }
         public double Total { get; init; }
+        public ulong Hits { get; init; }
         public decimal? Cost { get; init; }
         public Spot Spot { get; init; }
         public List<string?>? Tags { get; init; }

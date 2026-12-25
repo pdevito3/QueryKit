@@ -1,6 +1,7 @@
 namespace QueryKit.Memory;
 
 using System.Linq.Expressions;
+using System.Numerics;
 using Binding;
 using Generated;
 using Operators;
@@ -17,27 +18,26 @@ internal readonly struct ClauseTrees(ParameterExpression row)
         var op = comparison.Operator;
         var left = op.IsCountOperator() ? Count(comparison.Left) : Read(comparison.Left);
         var right = comparison.HasRight ? Read(comparison.Right) : comparison.Value.Shape.ToExpression(comparison.Value.Value, asParameter: false);
-        return op.IsStringComparisonOperator() ? CompareText(op, left, right) : Compare(op, left, right);
+        return op.IsStringComparisonOperator() ? CompareText(op, left, right) : Compare(op, new(left), new(right));
     }
 
     public Expression CompareArithmetic(ComparisonOperator op, List<BoundTerm> terms)
     {
-        var results = new Stack<Expression>();
+        var results = new Stack<Number>();
         foreach (var term in terms)
         {
             if (term.Path is { } path)
             {
-                results.Push(Read(path));
+                results.Push(new(Read(path)));
             }
             else if (term.Number is { } number)
             {
-                results.Push(QueryKitMetadata.Of(number.GetType()).ToExpression(number, asParameter: false));
+                results.Push(new(QueryKitMetadata.Of(number.GetType()).ToExpression(number, asParameter: false)));
             }
             else
             {
                 var operand = results.Pop();
-                var (left, right) = WithOneType(results.Pop(), operand, NumberTypes.ForArithmeticInMemory);
-                results.Push(BinaryTrees.Join(term.Operator, left, right));
+                results.Push(Calculate(term.Operator, results.Pop(), operand));
             }
         }
 
@@ -45,15 +45,26 @@ internal readonly struct ClauseTrees(ParameterExpression row)
         return Compare(op, results.Pop(), second);
     }
 
-    private static Expression Compare(ComparisonOperator op, Expression left, Expression right)
+    private static Number Calculate(ExpressionType kind, in Number a, in Number b)
     {
-        (left, right) = WithOneType(left, right, NumberTypes.ForComparisonInMemory);
+        var (type, result) = a.Kind.With(b.Kind);
+        var (left, right) = WithOneType(a, b, type);
+        return result is null ? new(BinaryTrees.Join(kind, left, right))
+            : new(type == typeof(decimal) ? UnsignedArithmetic.Join(kind, left, right) : BinaryTrees.Join(kind, left, right), result.Value);
+    }
+
+    private static Expression Compare(ComparisonOperator op, in Number a, in Number b)
+    {
+        var type = a.ValueType == b.ValueType ? a.ValueType
+            : a.ValueType == typeof(BigInteger) || b.ValueType == typeof(BigInteger) ? typeof(BigInteger)
+            : NumberTypes.ForComparisonInMemory(a.Kind.Type, b.Kind.Type);
+        var (left, right) = WithOneType(a, b, type);
         return BinaryTrees.Join(op.Kind, left, right);
     }
 
-    private static (Expression Left, Expression Right) WithOneType(Expression left, Expression right, Func<Type, Type, Type?> wider)
+    private static (Expression Left, Expression Right) WithOneType(in Number a, in Number b, Type? type)
     {
-        (left, right) = BinaryTrees.WithOneType(left, right, wider);
+        var (left, right) = BinaryTrees.WithOneType(a.ReadyFor(type), b.ReadyFor(type), (_, _) => type);
         return (AllowsNull(right.Type) ? OrNull(left) : left, AllowsNull(left.Type) ? OrNull(right) : right);
     }
 
@@ -125,4 +136,21 @@ internal readonly struct ClauseTrees(ParameterExpression row)
     private static bool AllowsNull(Type type) => !type.IsValueType || Nullable.GetUnderlyingType(type) is not null;
 
     private static Expression OrNull(Expression value) => AllowsNull(value.Type) ? value : Expression.Convert(value, QueryKitMetadata.Of(value.Type).OrNull);
+
+    /// <summary>One side of an operator, with the same kind as <see cref="Operand.Number"/>.</summary>
+    private readonly record struct Number(Expression Value, NumberKind Kind)
+    {
+        public Number(Expression value) : this(value, NumberKind.Of(NotNullable(value)))
+        {
+        }
+
+        public Type ValueType => NotNullable(Value);
+
+        public Expression ReadyFor(Type? type)
+            => Kind.HasULong && type == typeof(decimal) && (ValueType == typeof(double) || ValueType == typeof(float))
+                ? UnsignedArithmetic.ToDecimal(Value, AllowsNull(Value.Type) ? typeof(decimal?) : typeof(decimal))
+                : Value;
+
+        private static Type NotNullable(Expression value) => Nullable.GetUnderlyingType(value.Type) ?? value.Type;
+    }
 }

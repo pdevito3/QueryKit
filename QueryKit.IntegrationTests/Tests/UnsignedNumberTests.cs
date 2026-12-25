@@ -12,9 +12,9 @@ public class UnsignedNumberTests : TestBase
 
     private static readonly Reading[] Rows =
     [
-        new() { Id = 1, SByte = -1, Short = -1, Int = -1, Long = -1, MaybeInt = -1, Byte = 1, UShort = 1, UInt = 1, ULong = 1, MaybeUInt = 1 },
-        new() { Id = 2, SByte = 3, Short = -300, Int = -70_000, Long = -5_000_000_000, MaybeInt = null, Byte = 200, UShort = 2, UInt = 0, ULong = 3, MaybeUInt = 5 },
-        new() { Id = 3, SByte = -5, Short = 7, Int = 2, Long = 7, MaybeInt = 0, Byte = 0, UShort = 7, UInt = 9, ULong = 0, MaybeUInt = null },
+        new() { Id = 1, SByte = -1, Short = -1, Int = -1, Long = -1, MaybeInt = -1, Double = 1e30, Byte = 1, UShort = 1, UInt = 1, ULong = 1, MaybeUInt = 1 },
+        new() { Id = 2, SByte = 3, Short = -300, Int = -70_000, Long = -5_000_000_000, MaybeInt = null, Double = -2.5, Byte = 200, UShort = 2, UInt = 0, ULong = 3, MaybeUInt = 5 },
+        new() { Id = 3, SByte = -5, Short = 7, Int = 2, Long = 7, MaybeInt = 0, Double = 3, Byte = 0, UShort = 7, UInt = 9, ULong = 0, MaybeUInt = null },
         new() { Id = 4 }
     ];
 
@@ -45,6 +45,19 @@ public class UnsignedNumberTests : TestBase
                 await readings.Matches($"({right} - {left}) < Int");
                 await readings.Matches($"({left} * 3 / 2) > {right}");
             }
+        }
+    }
+
+    [Fact]
+    public async Task arithmetic_on_unsigned_numbers_compares_with_a_double_as_in_postgres()
+    {
+        await using var readings = await ReadingContext.Create();
+        foreach (var member in Unsigned.Where(name => name != "Byte"))
+        {
+            await readings.Matches($"({member} - 3) > Double");
+            await readings.Matches($"({member} + -3) > Double");
+            await readings.Matches($"({member} * {member}) < Double");
+            await readings.Matches($"({member} + Double) > -2");
         }
     }
 
@@ -110,6 +123,7 @@ public class UnsignedNumberTests : TestBase
         public int Int { get; set; }
         public long Long { get; set; }
         public int? MaybeInt { get; set; }
+        public double Double { get; set; }
         public byte Byte { get; set; }
         public ushort UShort { get; set; }
         public uint UInt { get; set; }

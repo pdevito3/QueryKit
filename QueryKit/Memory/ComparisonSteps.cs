@@ -63,9 +63,9 @@ internal readonly ref struct ComparisonSteps(ComparisonOperator op, ref readonly
 
         var a = _left.Read();
         var b = right ?? Constant(value);
-        if (right is not null)
+        if (right is not null && a.NotNullType != b.NotNullType)
         {
-            (a, b) = Arithmetic.Convert(a, b, NumberTypes.ForComparisonInMemory(a.NotNullType, b.NotNullType));
+            (a, b) = Arithmetic.Convert(a, b, NumberTypes.ForComparisonInMemory(a.Number.Type, b.Number.Type));
         }
 
         if (op.TakesList)

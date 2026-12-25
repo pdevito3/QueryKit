@@ -1,6 +1,7 @@
 namespace QueryKit.Memory;
 
 using System.Diagnostics.CodeAnalysis;
+using Binding;
 using Generated;
 
 /// <summary>
@@ -14,6 +15,9 @@ internal abstract class Operand(Type type)
 
     /// <summary>The type without the question mark.</summary>
     public Type NotNullType => Nullable.GetUnderlyingType(Type) ?? Type;
+
+    /// <summary>What picks the type of the next operator.</summary>
+    public virtual NumberKind Number => NumberKind.Of(NotNullType);
 
     public bool IsNullable => Nullable.GetUnderlyingType(Type) is not null;
 
