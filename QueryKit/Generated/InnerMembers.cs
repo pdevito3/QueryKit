@@ -17,13 +17,13 @@ public sealed class InnerMember<TOwner, V, TKind, TGet>(string name, Func<Expres
     internal override Step? Test(in BoundClause clause)
         => ValueTests.Step<V, TKind, InnerStepMaker<TOwner, V, TGet>>(default, clause);
 
-    internal override Step Through(Step next, bool? ofNull) => new InnerPathStep<TOwner, V, TGet>((InnerStep<V>)next, ofNull);
+    internal override Step Through(Step next, bool? ofNull) => new InnerPathStep<TOwner, V, TGet>(next as InnerStep<V> ?? new BoxedStep<V>(next), ofNull);
 
-    // A V? owns HasValue and Value, and its operand is an Operand<V>
+    // A V? owns HasValue and Value, and its operand is an Operand<V>. The Value can be a collection, which is read as an object.
     internal override Operand Read(Operand owner)
         => owner is Operand<TOwner> or Operand<object> ? new InnerMemberOperand<TOwner, V, TGet>(UnboxedOperand<TOwner>.Of(owner), typeof(V))
             : Name == "HasValue" ? owner.HasValue()
-            : owner.Value();
+            : Shape.InMemory.Normalize(owner.Value());
 
     internal override SortKey SortKey() => new InnerKey<TOwner, V, TGet>();
 }
