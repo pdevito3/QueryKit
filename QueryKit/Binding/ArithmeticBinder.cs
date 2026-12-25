@@ -58,7 +58,7 @@ internal readonly ref struct ArithmeticBinder(ReadOnlySpan<char> filter, ref rea
         }
 
         var text = _values.TextOf(node);
-        if (ValueBinder.ReadNumber(text) is null && !(node.Kind is NodeKind.Bare or NodeKind.Text && IsPropertyName(text)))
+        if (ValueBinder.ReadNumber(text) is null && node is not { Kind: NodeKind.Bare, Flags: NodeFlags.None })
         {
             throw new InvalidOperationException($"'{text}' is not a property or a number.");
         }
@@ -66,25 +66,6 @@ internal readonly ref struct ArithmeticBinder(ReadOnlySpan<char> filter, ref rea
 
     private static bool IsValue(in SyntaxNode node)
         => node.Kind is NodeKind.Bare or > NodeKind.PropertyList and < NodeKind.Add and not NodeKind.Name;
-
-    // v1 also reads a quoted property name on the right side of arithmetic
-    private static bool IsPropertyName(ReadOnlySpan<char> text)
-    {
-        if (text.IsEmpty || !char.IsLetter(text[0]) || text is "null")
-        {
-            return false;
-        }
-
-        foreach (var c in text)
-        {
-            if (!char.IsLetterOrDigit(c) && c is not ('_' or '.'))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
 
     private bool TryAddProperty(TextSpan name, bool mayIgnoreUnknown, IgnoredClauseBehavior ignored)
     {
