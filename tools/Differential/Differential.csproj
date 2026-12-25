@@ -2,4 +2,9 @@
 
     <Import Project="Corpus.props" />
 
+    <PropertyGroup>
+        <!-- RowFilter is only in this tree -->
+        <DefineConstants Condition="'$(Side)' != 'v1'">$(DefineConstants);WORKING</DefineConstants>
+    </PropertyGroup>
+
 </Project>
