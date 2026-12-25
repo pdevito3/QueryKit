@@ -702,7 +702,7 @@ The table shows the time divided by v1's time for parse, filter, and `ToList`, a
 
 **Which clauses compile.** `CompiledBuilder` binds each clause as a step first. The step decides whether the comparison is valid, so a wrong filter throws the same exception on both paths. For example, `Expression.MakeBinary` throws an `AmbiguousMatchException` for a `BigInteger` and a `byte`, and the step throws a `ParsingException`. The clause then also becomes a tree when compiled code is faster: a comparison of a member with a value or with a member, arithmetic, and a count. Every other clause stays a step, and the compiled code calls it. The steps are faster than compiled code for text without case, lists, and items of a collection, and they allocate nothing for each row. A filter that has only such clauses does not compile.
 
-**A null on the path in compiled code.** The tree of a clause reads a path as EF Core needs it, so it throws for a null. The compiled code first reads each object on the path into a local variable. When one is null, it calls the step of the clause, and the step has the null rules. A clause with a path of one member has no such check.
+**A null on the path in compiled code.** The tree for a database throws for a null on a path, so compiled code has its own trees in `ClauseTrees`. Such a tree puts each object on the path in a local variable. For a null, the value of the path is null, and C# then gives the null rules of section 6.2. The tree reads each member one time, as the steps do, because a getter can calculate its value or give another object at each read. A clause on a type with operators of the app stays a step: such an operator can take a class and a struct, and C# does not lift that. `CompiledFilterTests` compares the two paths on generated filters.
 
 **When it compiles.** `ApplyQueryKitFilter` compiles at the call, as v1 did. LINQ's own iterator then runs the test, with its fast loops for a list and an array, and an app that reads the result two times pays once. To compile at the first row, QueryKit needs its own iterator or one more call for each row. The cost is that `First()` on a large list also pays for `Compile()`: 0.02 to 0.7 ms, which is less than v1 paid on a list of any size.
 
@@ -811,7 +811,7 @@ QueryKit/
   Trees/           TreeBuilder.cs  ComparisonTrees.cs  BinaryTrees.cs  TextTrees.cs  ListTrees.cs
                    ValueTrees.cs  PathTrees.cs  SortTrees.cs  OperatorTemplates.cs  CallTemplates.cs
                    ConversionTemplates.cs  FilterValue.cs  InListValues.cs
-  Memory/          RowFilter.cs  CompiledBuilder.cs  StepBuilder.cs  StepRange.cs  ComparisonSteps.cs  ValueSteps.cs  TextSteps.cs  TextTests.cs
+  Memory/          RowFilter.cs  CompiledBuilder.cs  ClauseTrees.cs  StepBuilder.cs  StepRange.cs  ComparisonSteps.cs  ValueSteps.cs  TextSteps.cs  TextTests.cs
                    Paths.cs  PathSteps.cs  CollectionSteps.cs  PairSteps.cs  Operands.cs  Arithmetic.cs
                    OperatorCalls.cs  UserSteps.cs  TypeSteps.cs  SortKeys.cs  StackGuard.cs
   Generated/       QueryKitMetadata.cs  TypeShape.cs  MemberShape.cs  Members.cs  Getters.cs  ValueKinds.cs
@@ -825,7 +825,7 @@ QueryKit.PackageTests/    builds the package and the consumer apps
 QueryKit.Benchmarks/
 ```
 
-`Syntax` depends on nothing in QueryKit except configuration and exceptions. `Binding` depends on `Syntax` and `Generated`. `Trees` and `Memory` depend on `Binding`. `CompiledBuilder` is the only type of `Memory` that uses `Trees`, and `Trees` never uses `Memory`. The `GetExpression` methods in `Operators` call `Trees`.
+`Syntax` depends on nothing in QueryKit except configuration and exceptions. `Binding` depends on `Syntax` and `Generated`. `Trees` and `Memory` depend on `Binding`. `CompiledBuilder` and `ClauseTrees` are the only types of `Memory` that use `Trees`, and `Trees` never uses `Memory`. The `GetExpression` methods in `Operators` call `Trees`.
 
 `MemberPath.cs` reads the path from a mapping lambda such as `x => x.Address.City`. It reads `MemberExpression.Member.Name`, which is a `System.Reflection` type. `ParsingException.cs` reads `Type.Name` for its message. `QueryKit/.editorconfig` turns the reflection ban off for only these two files and for the files that the SDK writes in `obj`.
 

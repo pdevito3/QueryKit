@@ -93,12 +93,15 @@ internal sealed class ItemPath(Operand<object> collection, TypeSteps steps, Item
     /// <summary>The value in an item that <see cref="Read"/> gives.</summary>
     public Operand Value { get; } = nested?.Value ?? value ?? steps.Row;
 
-    /// <summary>Counts the items. A null array of a database row has no length, so its count is null. A null navigation has no items.</summary>
+    /// <summary>The count of a null collection. A null array of a database row has no length, so its count is null. A null navigation has no items.</summary>
+    public static int? CountOfNull(Type item) => item.IsValueType || item == typeof(string) ? null : 0;
+
+    /// <summary>Counts the items.</summary>
     public int? Count(object? row)
     {
         if (!collection.TryRead(row, out var items))
         {
-            return nested is null && (steps.Row.Type.IsValueType || steps.Row.Type == typeof(string)) ? null : 0;
+            return nested is null ? CountOfNull(steps.Row.Type) : 0;
         }
 
         if (nested is null)
