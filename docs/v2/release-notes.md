@@ -17,7 +17,7 @@ This version has breaking changes. Read the [migration guide](migration.md) befo
 - QueryKit works in an app that you publish with Native AOT. The app can parse filters and sorts, and it can filter and sort an `IEnumerable<T>`. EF Core cannot run a QueryKit filter under Native AOT, because EF Core does not support dynamic queries there.
 - The `QueryKitType` attribute registers a type that only run-time code names: `[assembly: QueryKitType(typeof(Order))]`.
 - `QueryKitMetadataException` tells you which type has no metadata, and which line to add.
-- The package has an analyzer. It reports a type or a member that QueryKit cannot read, with the fix, as `QK001` to `QK010`.
+- The package has an analyzer. It reports a type or a member that QueryKit cannot read, with the fix, as `QK001` to `QK014`.
 - The package has no dependencies. `Ardalis.SmartEnum` and `Sprache` are gone.
 
 ## Changed

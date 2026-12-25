@@ -59,6 +59,10 @@ foreach (var (filter, count) in configured)
 foreach (var (sort, first) in sorts)
     Check($"sort {sort}", string.Join(",", first), () => string.Join(",", rows.ApplyQueryKitSort(sort).Take(3).Select(x => x.Number)));
 Check("sort buyer desc [config]", 99, () => rows.ApplyQueryKitSort("buyer desc", config).First().Number);
+Check("decimal in the lambda of a derived property", 2, () => rows.ApplyQueryKitFilter("twice >= 294", new QueryKitConfiguration(x =>
+    x.DerivedProperty<Order>(o => o.Total * 2).HasQueryName("twice"))).Count());
+Check("decimal in the lambda of a custom operation", 1, () => rows.ApplyQueryKitFilter("totalOver > 147", new QueryKitConfiguration(x =>
+    x.CustomOperation<Order>((o, op, value) => o.Total > (int)value).HasQueryName("totalOver"))).Count());
 Check("unknown property throws", nameof(UnknownFilterPropertyException), () => ErrorOf("Nope == 1"));
 Check("malformed filter throws", nameof(ParsingException), () => ErrorOf("Number =="));
 

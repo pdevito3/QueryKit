@@ -69,15 +69,24 @@ internal static class Symbols
         _ => []
     };
 
+    /// <summary>The generic types in a type, and the type itself when it is one.</summary>
+    public static IEnumerable<INamedTypeSymbol> GenericTypes(this ITypeSymbol type) => type switch
+    {
+        IArrayTypeSymbol array => array.ElementType.GenericTypes(),
+        INamedTypeSymbol { IsGenericType: true } named => named.Arguments().SelectMany(GenericTypes).Append(named),
+        _ => []
+    };
+
     public static bool TakesOneString(this IMethodSymbol method)
         => method.Parameters.Length == 1 && method.Parameters[0] is { RefKind: RefKind.None, Type.SpecialType: SpecialType.System_String };
 
-    public static bool HasError(this ITypeSymbol type) => type switch
+    /// <summary>The first type in a type that the compiler does not know. Null when it knows them all.</summary>
+    public static IErrorTypeSymbol? Unknown(this ITypeSymbol type) => type switch
     {
-        IErrorTypeSymbol => true,
-        IArrayTypeSymbol array => array.ElementType.HasError(),
-        INamedTypeSymbol named => named.Arguments().Any(HasError),
-        _ => false
+        IErrorTypeSymbol unknown => unknown,
+        IArrayTypeSymbol array => array.ElementType.Unknown(),
+        INamedTypeSymbol named => named.Arguments().Select(Unknown).FirstOrDefault(unknown => unknown is not null),
+        _ => null
     };
 
     /// <summary>Puts types in the place of type parameters. A type parameter that the map does not have stays.</summary>
@@ -89,6 +98,11 @@ internal static class Symbols
                 return map.TryGetValue(parameter, out var argument) ? argument : parameter;
             case IArrayTypeSymbol array:
                 return compilation.CreateArrayTypeSymbol(array.ElementType.With(map, compilation), array.Rank);
+            case INamedTypeSymbol { IsAnonymousType: true } anonymous when anonymous.Variables().Any():
+                var properties = anonymous.GetMembers().OfType<IPropertySymbol>().ToArray();
+                var types = properties.Select(property => property.Type.With(map, compilation)).ToArray();
+                return compilation.CreateAnonymousTypeSymbol([.. types], [.. properties.Select(property => property.Name)],
+                    memberNullableAnnotations: [.. types.Select(member => member.NullableAnnotation)]);
             case INamedTypeSymbol { IsAnonymousType: false } named when named.Arguments().Any():
                 named = named.TupleUnderlyingType ?? named;
                 var definition = named.OriginalDefinition;

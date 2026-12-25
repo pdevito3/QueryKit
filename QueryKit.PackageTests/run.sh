@@ -63,6 +63,16 @@ for sdk in "$@"; do
         $'<p>orders 1</p>\n<p>invoices 1</p>\n<p>lines 1</p>\ntickets 1\nSize == 3 -> 1\nId == 1 -> 1\nId == 1 -> 1\nId == 1 -> 1' \
         "$(run Razor/App -p:Repaired=true)"
 
+    shop=$'Total > 5 -> 1\nVersion == 3 -> 1\nStatus == Paid -> 1\nSite.HostNameType == Dns -> 1\nEmail == "a@shop.example" -> 1\nlevel == High -> 1'
+    check "an app whose types and filters are in several projects" "$shop" "$(run Shop/Web)"
+    check "the report of a type that only a method body of a project names" "error QK013: 'Infrastructure' IRepository<T>" \
+        "$(run Shop/Web -p:HiddenUse=true | sed -nE "s/.*(error [A-Z]+[0-9]+: '[A-Za-z]+').*'Shop\.Application\.([^']+)'.*/\1 \2/p")"
+    check "the same app after the repair" "$shop" "$(run Shop/Web -p:HiddenUse=true -p:Repaired=true)"
+    build Shop/Web -p:HideKernel=compile -p:TreatWarningsAsErrors=false || true
+    check "the reports of an app that lacks a reference" \
+        $'warning QK002 Add a reference to \'Kernel\'.\nwarning QK011 Add a reference to \'Kernel\'.' \
+        "$(sed -nE 's/.*((warning|error) [A-Z]+[0-9]+):.* (Add a reference[^[]*\.).*/\1 \3/p' build.log | sort -u)"
+
     check "an F# app that loads the C# project" $'1\nTotal > 5 -> 1\nSize == Large -> 1' "$(run FSharp/App)"
     check "an F# app that does not" "QueryKitMetadataException Domain.Invoice" \
         "$(args=no run FSharp/App | sed -nE "s/^Unhandled exception\..*\.(QueryKitMetadataException): .*'(Domain\.Invoice)'.*/\1 \2/p")"

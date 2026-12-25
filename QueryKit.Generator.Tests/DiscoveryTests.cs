@@ -159,10 +159,12 @@ public class DiscoveryTests
 
         // Without the generator, the library exports only that Find has a type argument, so Row<Stat> needs a QueryKitType
         var find = hasGenerator ? "_ = " : "Func<int> find = () => ";
-        var lines = (TestApp.Of("using Lib;\n" + Rows, $"""
+        var app = (TestApp.Of("using Lib;\n" + Rows, $"""
             _ = new List<Order>().Search("Id == 1"); _ = new Repo<Item>(); {find}Rows.Find(new List<Row<Stat>>()); _ = new List<Unused>().Plain();
             {Members}
-            """) with { References = [library] }).Run();
+            """) with { References = [library] }).Build();
+        app.Places.Should().Equal(hasGenerator ? [] : ["QK014"]);
+        var lines = app.Run();
 
         lines[..3].Should().Equal("members of Order -> Id", "members of Item -> Id", "members of Stat -> Id");
         lines[3].Should().Contain(hasGenerator ? Missing : "members of Unused -> Id");
@@ -185,10 +187,12 @@ public class DiscoveryTests
             """) { Name = "Lib", RunsGenerator = hasGenerator }.Build();
         library.Reports.Should().BeEmpty();
 
-        var lines = (TestApp.Of("using Lib;\nclass Stats : Lib.Rows { public static int Count() => Find([new Stat()]); }" + Rows, $$"""
+        var app = (TestApp.Of("using Lib;\nclass Stats : Lib.Rows { public static int Count() => Find([new Stat()]); }" + Rows, $$"""
             Console.WriteLine(new List<Order> { new() }.Search() + new Repo<Item>().Count([new()]) + Stats.Count());
             {{Members}}
-            """) with { References = [library] }).Run();
+            """) with { References = [library] }).Build();
+        app.Places.Should().Equal(hasGenerator ? [] : ["QK014"]);
+        var lines = app.Run();
 
         lines[..4].Should().Equal("3", "members of Order -> Id", "members of Item -> Id", "members of Stat -> Id");
         lines[4].Should().Contain(Missing);
@@ -222,6 +226,72 @@ public class DiscoveryTests
 
         lines.Should().Equal("read 'Large' -> Large", "read 'Monday' -> Monday", "read 'Low' -> Low", "members of IEnumerable`1 ->");
     }
+
+    [Theory]
+    [InlineData("Rules.Method()", "public static Expression<Func<Row, object>> Method() => x => x.Id > 0 ? Level.High : Level.Low;")]
+    [InlineData("Rules.Method(1)", "public static Expression<Func<Row, object>> Method(int n) { return x => x.Id > n ? Level.High : Level.Low; }")]
+    [InlineData("Rules.Getter", "public static Expression<Func<Row, object>> Getter { get { return x => x.Id > 0 ? Level.High : Level.Low; } }")]
+    [InlineData("Rules.All[0]", "public static List<Expression<Func<Row, object>>> All = [x => x.Id > 0 ? Level.High : Level.Low];")]
+    [InlineData("Rules.Late", "public static Expression<Func<Row, object>> Late = null!; static Rules() => Late = x => x.Id > 0 ? Level.High : Level.Low;")]
+    public void a_derived_property_whose_lambda_is_not_in_the_call(string rule, string member)
+        => TestApp.Of($$"""
+            public enum Level { Low, High }
+            public class Row { public int Id { get; set; } }
+            public static class Rules { {{member}} }
+            """, $"""
+            _ = new QueryKitConfiguration(config => config.DerivedProperty<Row>({rule}!));
+            Probe.Read<Level>("High");
+            """).Run().Should().Equal("read 'High' -> High");
+
+    [Fact]
+    public void a_derived_property_whose_lambda_is_in_no_source()
+    {
+        var rules = new TestApp("""
+            public enum Level { Low, High }
+            public class Row { public int Id { get; set; } }
+            public static class Rules { public static Expression<Func<Row, object>> Level() => x => x.Id > 0 ? global::Level.High : global::Level.Low; }
+            """) { Name = "Rules", RunsGenerator = false }.Build();
+        TestApp App(string types) => TestApp.Of(types, "_ = new QueryKitConfiguration(config => config.DerivedProperty<Row>(Rules.Level()!));") with { References = [rules] };
+
+        var app = App("").Build();
+
+        app.Places.Should().Equal("QK012 App.cs(6): DerivedProperty<Row>");
+        app.Reports[0].GetMessage(null).Should().Contain("the lambda of this derived property").And.Contain("Write the lambda in this project");
+    }
+
+    [Fact]
+    public void a_member_of_a_framework_type_that_is_an_enum()
+        => TestApp.Of("public class Link { public Uri Site { get; set; } = new(\"https://a.example/b\"); public System.Text.Json.JsonElement Json { get; set; } }", """
+            Link[] rows = [new()];
+            _ = rows.ApplyQueryKitFilter("Site.HostNameType == Dns");
+            Probe.Filter(rows, "Site.HostNameType", "==", UriHostNameType.Dns);
+            Probe.Filter(rows, "Json.ValueKind", "==", System.Text.Json.JsonValueKind.Undefined);
+            """).Run().Should().Equal("Site.HostNameType == Dns -> 1", "Json.ValueKind == Undefined -> 1");
+
+    [Fact]
+    public void an_entity_with_ordinary_framework_members_has_no_report()
+        => TestApp.Of("""
+            public class Row
+            {
+                public int Id { get; set; } = 1;
+                public Uri? Site { get; set; }
+                public Version? Version { get; set; }
+                public System.IO.Stream? Stream { get; set; }
+                public Exception? Error { get; set; }
+                public Type? Type { get; set; }
+                public Func<int>? Function { get; set; }
+                public System.Globalization.CultureInfo? Culture { get; set; }
+                public System.Net.IPAddress? Address { get; set; }
+                public System.Threading.Tasks.Task<Row>? Task { get; set; }
+                public System.Text.Json.JsonDocument? Json { get; set; }
+                public System.Security.Claims.ClaimsPrincipal? User { get; set; }
+                public ReadOnlyMemory<byte> Memory { get; set; }
+                public Dictionary<string, List<Row>>? Map { get; set; }
+                public IQueryable<Row>? Query { get; set; }
+                public System.Numerics.Vector3 Vector { get; set; }
+                public Half Half { get; set; }
+            }
+            """, """Console.WriteLine(new[] { new Row() }.ApplyQueryKitFilter("Id == 1").Count());""").Run().Should().Equal("1");
 
     [Fact]
     public void the_walk_describes_a_framework_type_and_stops_at_its_members()
