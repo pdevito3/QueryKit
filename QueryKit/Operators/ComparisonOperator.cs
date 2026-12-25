@@ -155,10 +155,10 @@ public sealed class ComparisonOperator : IEquatable<ComparisonOperator>, ICompar
 
     /// <summary>Compares two expressions as a filter does.</summary>
     /// <exception cref="QueryKitMetadataException">The generator did not serve the type of <paramref name="left"/>.</exception>
-    public Expression GetExpression<T>(Expression left, Expression right, Type? dbContextType, CaseInsensitiveMode mode = CaseInsensitiveMode.Lower)
+    public Expression GetExpression<T>(Expression left, Expression right, Type? dbContextType, CaseInsensitiveMode caseMode = CaseInsensitiveMode.Lower)
     {
         var type = OperandType.Of(left.Type);
-        return ComparisonTrees.Compare(this, left, type, TakesList ? ListTrees.FromCaller(this, type, right, mode) : right, dbContextType, mode);
+        return ComparisonTrees.Compare(this, left, type, TakesList ? ListTrees.FromCaller(this, type, right, caseMode) : right, dbContextType, caseMode);
     }
 
     public int CompareTo(ComparisonOperator? other) => other is null ? 1 : Value.CompareTo(other.Value);

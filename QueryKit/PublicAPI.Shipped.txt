@@ -1,0 +1,550 @@
+#nullable enable
+QueryKit.Configuration.CaseInsensitiveMode
+QueryKit.Configuration.CaseInsensitiveMode.Lower = 0 -> QueryKit.Configuration.CaseInsensitiveMode
+QueryKit.Configuration.CaseInsensitiveMode.Upper = 1 -> QueryKit.Configuration.CaseInsensitiveMode
+QueryKit.Configuration.IQueryKitAllowList
+QueryKit.Configuration.IQueryKitAllowList.UseAllowList.get -> bool
+QueryKit.Configuration.IQueryKitConfiguration
+QueryKit.Configuration.IQueryKitConfiguration.AllowUnknownProperties.get -> bool
+QueryKit.Configuration.IQueryKitConfiguration.AllowUnknownProperties.set -> void
+QueryKit.Configuration.IQueryKitConfiguration.AndOperator.get -> string!
+QueryKit.Configuration.IQueryKitConfiguration.AndOperator.set -> void
+QueryKit.Configuration.IQueryKitConfiguration.CaseInsensitiveAppendix.get -> string!
+QueryKit.Configuration.IQueryKitConfiguration.CaseInsensitiveAppendix.set -> void
+QueryKit.Configuration.IQueryKitConfiguration.CaseInsensitiveComparison.get -> QueryKit.Configuration.CaseInsensitiveMode
+QueryKit.Configuration.IQueryKitConfiguration.CaseInsensitiveComparison.set -> void
+QueryKit.Configuration.IQueryKitConfiguration.ContainsOperator.get -> string!
+QueryKit.Configuration.IQueryKitConfiguration.ContainsOperator.set -> void
+QueryKit.Configuration.IQueryKitConfiguration.DbContextType.get -> System.Type?
+QueryKit.Configuration.IQueryKitConfiguration.DbContextType.set -> void
+QueryKit.Configuration.IQueryKitConfiguration.DoesNotHaveOperator.get -> string!
+QueryKit.Configuration.IQueryKitConfiguration.DoesNotHaveOperator.set -> void
+QueryKit.Configuration.IQueryKitConfiguration.DoesNotSoundLikeOperator.get -> string!
+QueryKit.Configuration.IQueryKitConfiguration.DoesNotSoundLikeOperator.set -> void
+QueryKit.Configuration.IQueryKitConfiguration.EndsWithOperator.get -> string!
+QueryKit.Configuration.IQueryKitConfiguration.EndsWithOperator.set -> void
+QueryKit.Configuration.IQueryKitConfiguration.EqualsOperator.get -> string!
+QueryKit.Configuration.IQueryKitConfiguration.EqualsOperator.set -> void
+QueryKit.Configuration.IQueryKitConfiguration.GreaterThanOperator.get -> string!
+QueryKit.Configuration.IQueryKitConfiguration.GreaterThanOperator.set -> void
+QueryKit.Configuration.IQueryKitConfiguration.GreaterThanOrEqualOperator.get -> string!
+QueryKit.Configuration.IQueryKitConfiguration.GreaterThanOrEqualOperator.set -> void
+QueryKit.Configuration.IQueryKitConfiguration.HasCountEqualToOperator.get -> string!
+QueryKit.Configuration.IQueryKitConfiguration.HasCountEqualToOperator.set -> void
+QueryKit.Configuration.IQueryKitConfiguration.HasCountGreaterThanOperator.get -> string!
+QueryKit.Configuration.IQueryKitConfiguration.HasCountGreaterThanOperator.set -> void
+QueryKit.Configuration.IQueryKitConfiguration.HasCountGreaterThanOrEqualOperator.get -> string!
+QueryKit.Configuration.IQueryKitConfiguration.HasCountGreaterThanOrEqualOperator.set -> void
+QueryKit.Configuration.IQueryKitConfiguration.HasCountLessThanOperator.get -> string!
+QueryKit.Configuration.IQueryKitConfiguration.HasCountLessThanOperator.set -> void
+QueryKit.Configuration.IQueryKitConfiguration.HasCountLessThanOrEqualOperator.get -> string!
+QueryKit.Configuration.IQueryKitConfiguration.HasCountLessThanOrEqualOperator.set -> void
+QueryKit.Configuration.IQueryKitConfiguration.HasCountNotEqualToOperator.get -> string!
+QueryKit.Configuration.IQueryKitConfiguration.HasCountNotEqualToOperator.set -> void
+QueryKit.Configuration.IQueryKitConfiguration.HasOperator.get -> string!
+QueryKit.Configuration.IQueryKitConfiguration.HasOperator.set -> void
+QueryKit.Configuration.IQueryKitConfiguration.InOperator.get -> string!
+QueryKit.Configuration.IQueryKitConfiguration.InOperator.set -> void
+QueryKit.Configuration.IQueryKitConfiguration.LessThanOperator.get -> string!
+QueryKit.Configuration.IQueryKitConfiguration.LessThanOperator.set -> void
+QueryKit.Configuration.IQueryKitConfiguration.LessThanOrEqualOperator.get -> string!
+QueryKit.Configuration.IQueryKitConfiguration.LessThanOrEqualOperator.set -> void
+QueryKit.Configuration.IQueryKitConfiguration.MaxPropertyDepth.get -> int?
+QueryKit.Configuration.IQueryKitConfiguration.MaxPropertyDepth.set -> void
+QueryKit.Configuration.IQueryKitConfiguration.NotContainsOperator.get -> string!
+QueryKit.Configuration.IQueryKitConfiguration.NotContainsOperator.set -> void
+QueryKit.Configuration.IQueryKitConfiguration.NotEndsWithOperator.get -> string!
+QueryKit.Configuration.IQueryKitConfiguration.NotEndsWithOperator.set -> void
+QueryKit.Configuration.IQueryKitConfiguration.NotEqualsOperator.get -> string!
+QueryKit.Configuration.IQueryKitConfiguration.NotEqualsOperator.set -> void
+QueryKit.Configuration.IQueryKitConfiguration.NotInOperator.get -> string!
+QueryKit.Configuration.IQueryKitConfiguration.NotInOperator.set -> void
+QueryKit.Configuration.IQueryKitConfiguration.NotStartsWithOperator.get -> string!
+QueryKit.Configuration.IQueryKitConfiguration.NotStartsWithOperator.set -> void
+QueryKit.Configuration.IQueryKitConfiguration.OrOperator.get -> string!
+QueryKit.Configuration.IQueryKitConfiguration.OrOperator.set -> void
+QueryKit.Configuration.IQueryKitConfiguration.PropertyMappings.get -> QueryKit.QueryKitPropertyMappings!
+QueryKit.Configuration.IQueryKitConfiguration.SoundsLikeOperator.get -> string!
+QueryKit.Configuration.IQueryKitConfiguration.SoundsLikeOperator.set -> void
+QueryKit.Configuration.IQueryKitConfiguration.StartsWithOperator.get -> string!
+QueryKit.Configuration.IQueryKitConfiguration.StartsWithOperator.set -> void
+QueryKit.Configuration.IQueryKitFilterBehavior
+QueryKit.Configuration.IQueryKitFilterBehavior.IgnoredClauseBehavior.get -> QueryKit.Configuration.IgnoredClauseBehavior
+QueryKit.Configuration.IQueryKitFilterBehavior.ParameterizeFilterValues.get -> bool
+QueryKit.Configuration.IQueryKitParseLimits
+QueryKit.Configuration.IQueryKitParseLimits.MaxInputLength.get -> int
+QueryKit.Configuration.IQueryKitParseLimits.MaxNestingDepth.get -> int
+QueryKit.Configuration.IgnoredClauseBehavior
+QueryKit.Configuration.IgnoredClauseBehavior.Remove = 1 -> QueryKit.Configuration.IgnoredClauseBehavior
+QueryKit.Configuration.IgnoredClauseBehavior.ReplaceWithTrue = 0 -> QueryKit.Configuration.IgnoredClauseBehavior
+QueryKit.Configuration.IgnoredClauseBehavior.Throw = 2 -> QueryKit.Configuration.IgnoredClauseBehavior
+QueryKit.Configuration.QueryKitConfiguration
+QueryKit.Configuration.QueryKitConfiguration.AllowUnknownProperties.get -> bool
+QueryKit.Configuration.QueryKitConfiguration.AllowUnknownProperties.set -> void
+QueryKit.Configuration.QueryKitConfiguration.AndOperator.get -> string!
+QueryKit.Configuration.QueryKitConfiguration.AndOperator.set -> void
+QueryKit.Configuration.QueryKitConfiguration.CaseInsensitiveAppendix.get -> string!
+QueryKit.Configuration.QueryKitConfiguration.CaseInsensitiveAppendix.set -> void
+QueryKit.Configuration.QueryKitConfiguration.CaseInsensitiveComparison.get -> QueryKit.Configuration.CaseInsensitiveMode
+QueryKit.Configuration.QueryKitConfiguration.CaseInsensitiveComparison.set -> void
+QueryKit.Configuration.QueryKitConfiguration.ContainsOperator.get -> string!
+QueryKit.Configuration.QueryKitConfiguration.ContainsOperator.set -> void
+QueryKit.Configuration.QueryKitConfiguration.DbContextType.get -> System.Type?
+QueryKit.Configuration.QueryKitConfiguration.DbContextType.set -> void
+QueryKit.Configuration.QueryKitConfiguration.DoesNotHaveOperator.get -> string!
+QueryKit.Configuration.QueryKitConfiguration.DoesNotHaveOperator.set -> void
+QueryKit.Configuration.QueryKitConfiguration.DoesNotSoundLikeOperator.get -> string!
+QueryKit.Configuration.QueryKitConfiguration.DoesNotSoundLikeOperator.set -> void
+QueryKit.Configuration.QueryKitConfiguration.EndsWithOperator.get -> string!
+QueryKit.Configuration.QueryKitConfiguration.EndsWithOperator.set -> void
+QueryKit.Configuration.QueryKitConfiguration.EqualsOperator.get -> string!
+QueryKit.Configuration.QueryKitConfiguration.EqualsOperator.set -> void
+QueryKit.Configuration.QueryKitConfiguration.GreaterThanOperator.get -> string!
+QueryKit.Configuration.QueryKitConfiguration.GreaterThanOperator.set -> void
+QueryKit.Configuration.QueryKitConfiguration.GreaterThanOrEqualOperator.get -> string!
+QueryKit.Configuration.QueryKitConfiguration.GreaterThanOrEqualOperator.set -> void
+QueryKit.Configuration.QueryKitConfiguration.HasCountEqualToOperator.get -> string!
+QueryKit.Configuration.QueryKitConfiguration.HasCountEqualToOperator.set -> void
+QueryKit.Configuration.QueryKitConfiguration.HasCountGreaterThanOperator.get -> string!
+QueryKit.Configuration.QueryKitConfiguration.HasCountGreaterThanOperator.set -> void
+QueryKit.Configuration.QueryKitConfiguration.HasCountGreaterThanOrEqualOperator.get -> string!
+QueryKit.Configuration.QueryKitConfiguration.HasCountGreaterThanOrEqualOperator.set -> void
+QueryKit.Configuration.QueryKitConfiguration.HasCountLessThanOperator.get -> string!
+QueryKit.Configuration.QueryKitConfiguration.HasCountLessThanOperator.set -> void
+QueryKit.Configuration.QueryKitConfiguration.HasCountLessThanOrEqualOperator.get -> string!
+QueryKit.Configuration.QueryKitConfiguration.HasCountLessThanOrEqualOperator.set -> void
+QueryKit.Configuration.QueryKitConfiguration.HasCountNotEqualToOperator.get -> string!
+QueryKit.Configuration.QueryKitConfiguration.HasCountNotEqualToOperator.set -> void
+QueryKit.Configuration.QueryKitConfiguration.HasOperator.get -> string!
+QueryKit.Configuration.QueryKitConfiguration.HasOperator.set -> void
+QueryKit.Configuration.QueryKitConfiguration.IgnoredClauseBehavior.get -> QueryKit.Configuration.IgnoredClauseBehavior
+QueryKit.Configuration.QueryKitConfiguration.IgnoredClauseBehavior.set -> void
+QueryKit.Configuration.QueryKitConfiguration.InOperator.get -> string!
+QueryKit.Configuration.QueryKitConfiguration.InOperator.set -> void
+QueryKit.Configuration.QueryKitConfiguration.LessThanOperator.get -> string!
+QueryKit.Configuration.QueryKitConfiguration.LessThanOperator.set -> void
+QueryKit.Configuration.QueryKitConfiguration.LessThanOrEqualOperator.get -> string!
+QueryKit.Configuration.QueryKitConfiguration.LessThanOrEqualOperator.set -> void
+QueryKit.Configuration.QueryKitConfiguration.MaxInputLength.get -> int
+QueryKit.Configuration.QueryKitConfiguration.MaxInputLength.set -> void
+QueryKit.Configuration.QueryKitConfiguration.MaxNestingDepth.get -> int
+QueryKit.Configuration.QueryKitConfiguration.MaxNestingDepth.set -> void
+QueryKit.Configuration.QueryKitConfiguration.MaxPropertyDepth.get -> int?
+QueryKit.Configuration.QueryKitConfiguration.MaxPropertyDepth.set -> void
+QueryKit.Configuration.QueryKitConfiguration.NotContainsOperator.get -> string!
+QueryKit.Configuration.QueryKitConfiguration.NotContainsOperator.set -> void
+QueryKit.Configuration.QueryKitConfiguration.NotEndsWithOperator.get -> string!
+QueryKit.Configuration.QueryKitConfiguration.NotEndsWithOperator.set -> void
+QueryKit.Configuration.QueryKitConfiguration.NotEqualsOperator.get -> string!
+QueryKit.Configuration.QueryKitConfiguration.NotEqualsOperator.set -> void
+QueryKit.Configuration.QueryKitConfiguration.NotInOperator.get -> string!
+QueryKit.Configuration.QueryKitConfiguration.NotInOperator.set -> void
+QueryKit.Configuration.QueryKitConfiguration.NotStartsWithOperator.get -> string!
+QueryKit.Configuration.QueryKitConfiguration.NotStartsWithOperator.set -> void
+QueryKit.Configuration.QueryKitConfiguration.OrOperator.get -> string!
+QueryKit.Configuration.QueryKitConfiguration.OrOperator.set -> void
+QueryKit.Configuration.QueryKitConfiguration.ParameterizeFilterValues.get -> bool
+QueryKit.Configuration.QueryKitConfiguration.ParameterizeFilterValues.set -> void
+QueryKit.Configuration.QueryKitConfiguration.PropertyMappings.get -> QueryKit.QueryKitPropertyMappings!
+QueryKit.Configuration.QueryKitConfiguration.QueryKitConfiguration(System.Action<QueryKit.Configuration.QueryKitSettings!>! configureSettings) -> void
+QueryKit.Configuration.QueryKitConfiguration.SoundsLikeOperator.get -> string!
+QueryKit.Configuration.QueryKitConfiguration.SoundsLikeOperator.set -> void
+QueryKit.Configuration.QueryKitConfiguration.StartsWithOperator.get -> string!
+QueryKit.Configuration.QueryKitConfiguration.StartsWithOperator.set -> void
+QueryKit.Configuration.QueryKitConfiguration.UseAllowList.get -> bool
+QueryKit.Configuration.QueryKitConfiguration.UseAllowList.set -> void
+QueryKit.Configuration.QueryKitData
+QueryKit.Configuration.QueryKitData.Configuration.get -> QueryKit.Configuration.QueryKitConfiguration?
+QueryKit.Configuration.QueryKitData.Configuration.set -> void
+QueryKit.Configuration.QueryKitData.Filters.get -> string?
+QueryKit.Configuration.QueryKitData.Filters.set -> void
+QueryKit.Configuration.QueryKitData.QueryKitData() -> void
+QueryKit.Configuration.QueryKitData.SortOrder.get -> string?
+QueryKit.Configuration.QueryKitData.SortOrder.set -> void
+QueryKit.Configuration.QueryKitSettings
+QueryKit.Configuration.QueryKitSettings.AllowUnknownProperties.get -> bool
+QueryKit.Configuration.QueryKitSettings.AllowUnknownProperties.set -> void
+QueryKit.Configuration.QueryKitSettings.AndOperator.get -> string!
+QueryKit.Configuration.QueryKitSettings.AndOperator.set -> void
+QueryKit.Configuration.QueryKitSettings.CaseInsensitiveAppendix.get -> string!
+QueryKit.Configuration.QueryKitSettings.CaseInsensitiveAppendix.set -> void
+QueryKit.Configuration.QueryKitSettings.CaseInsensitiveComparison.get -> QueryKit.Configuration.CaseInsensitiveMode
+QueryKit.Configuration.QueryKitSettings.CaseInsensitiveComparison.set -> void
+QueryKit.Configuration.QueryKitSettings.ContainsOperator.get -> string!
+QueryKit.Configuration.QueryKitSettings.ContainsOperator.set -> void
+QueryKit.Configuration.QueryKitSettings.CustomOperation<TModel>(System.Linq.Expressions.Expression<System.Func<TModel, QueryKit.Operators.ComparisonOperator!, object!, bool>!>! operationExpression) -> QueryKit.QueryKitCustomOperationMapping<TModel>!
+QueryKit.Configuration.QueryKitSettings.DbContextType.get -> System.Type?
+QueryKit.Configuration.QueryKitSettings.DbContextType.set -> void
+QueryKit.Configuration.QueryKitSettings.DerivedProperty<TModel>(System.Linq.Expressions.Expression<System.Func<TModel, object!>!>? propertySelector) -> QueryKit.QueryKitPropertyMapping<TModel>!
+QueryKit.Configuration.QueryKitSettings.DoesNotHaveOperator.get -> string!
+QueryKit.Configuration.QueryKitSettings.DoesNotHaveOperator.set -> void
+QueryKit.Configuration.QueryKitSettings.DoesNotSoundLikeOperator.get -> string!
+QueryKit.Configuration.QueryKitSettings.DoesNotSoundLikeOperator.set -> void
+QueryKit.Configuration.QueryKitSettings.EndsWithOperator.get -> string!
+QueryKit.Configuration.QueryKitSettings.EndsWithOperator.set -> void
+QueryKit.Configuration.QueryKitSettings.EqualsOperator.get -> string!
+QueryKit.Configuration.QueryKitSettings.EqualsOperator.set -> void
+QueryKit.Configuration.QueryKitSettings.GreaterThanOperator.get -> string!
+QueryKit.Configuration.QueryKitSettings.GreaterThanOperator.set -> void
+QueryKit.Configuration.QueryKitSettings.GreaterThanOrEqualOperator.get -> string!
+QueryKit.Configuration.QueryKitSettings.GreaterThanOrEqualOperator.set -> void
+QueryKit.Configuration.QueryKitSettings.HasCountEqualToOperator.get -> string!
+QueryKit.Configuration.QueryKitSettings.HasCountEqualToOperator.set -> void
+QueryKit.Configuration.QueryKitSettings.HasCountGreaterThanOperator.get -> string!
+QueryKit.Configuration.QueryKitSettings.HasCountGreaterThanOperator.set -> void
+QueryKit.Configuration.QueryKitSettings.HasCountGreaterThanOrEqualOperator.get -> string!
+QueryKit.Configuration.QueryKitSettings.HasCountGreaterThanOrEqualOperator.set -> void
+QueryKit.Configuration.QueryKitSettings.HasCountLessThanOperator.get -> string!
+QueryKit.Configuration.QueryKitSettings.HasCountLessThanOperator.set -> void
+QueryKit.Configuration.QueryKitSettings.HasCountLessThanOrEqualOperator.get -> string!
+QueryKit.Configuration.QueryKitSettings.HasCountLessThanOrEqualOperator.set -> void
+QueryKit.Configuration.QueryKitSettings.HasCountNotEqualToOperator.get -> string!
+QueryKit.Configuration.QueryKitSettings.HasCountNotEqualToOperator.set -> void
+QueryKit.Configuration.QueryKitSettings.HasOperator.get -> string!
+QueryKit.Configuration.QueryKitSettings.HasOperator.set -> void
+QueryKit.Configuration.QueryKitSettings.IgnoredClauseBehavior.get -> QueryKit.Configuration.IgnoredClauseBehavior
+QueryKit.Configuration.QueryKitSettings.IgnoredClauseBehavior.set -> void
+QueryKit.Configuration.QueryKitSettings.InOperator.get -> string!
+QueryKit.Configuration.QueryKitSettings.InOperator.set -> void
+QueryKit.Configuration.QueryKitSettings.LessThanOperator.get -> string!
+QueryKit.Configuration.QueryKitSettings.LessThanOperator.set -> void
+QueryKit.Configuration.QueryKitSettings.LessThanOrEqualOperator.get -> string!
+QueryKit.Configuration.QueryKitSettings.LessThanOrEqualOperator.set -> void
+QueryKit.Configuration.QueryKitSettings.MaxInputLength.get -> int
+QueryKit.Configuration.QueryKitSettings.MaxInputLength.set -> void
+QueryKit.Configuration.QueryKitSettings.MaxNestingDepth.get -> int
+QueryKit.Configuration.QueryKitSettings.MaxNestingDepth.set -> void
+QueryKit.Configuration.QueryKitSettings.MaxPropertyDepth.get -> int?
+QueryKit.Configuration.QueryKitSettings.MaxPropertyDepth.set -> void
+QueryKit.Configuration.QueryKitSettings.NotContainsOperator.get -> string!
+QueryKit.Configuration.QueryKitSettings.NotContainsOperator.set -> void
+QueryKit.Configuration.QueryKitSettings.NotEndsWithOperator.get -> string!
+QueryKit.Configuration.QueryKitSettings.NotEndsWithOperator.set -> void
+QueryKit.Configuration.QueryKitSettings.NotEqualsOperator.get -> string!
+QueryKit.Configuration.QueryKitSettings.NotEqualsOperator.set -> void
+QueryKit.Configuration.QueryKitSettings.NotInOperator.get -> string!
+QueryKit.Configuration.QueryKitSettings.NotInOperator.set -> void
+QueryKit.Configuration.QueryKitSettings.NotStartsWithOperator.get -> string!
+QueryKit.Configuration.QueryKitSettings.NotStartsWithOperator.set -> void
+QueryKit.Configuration.QueryKitSettings.OrOperator.get -> string!
+QueryKit.Configuration.QueryKitSettings.OrOperator.set -> void
+QueryKit.Configuration.QueryKitSettings.ParameterizeFilterValues.get -> bool
+QueryKit.Configuration.QueryKitSettings.ParameterizeFilterValues.set -> void
+QueryKit.Configuration.QueryKitSettings.Property<TModel>(System.Linq.Expressions.Expression<System.Func<TModel, object!>!>? propertySelector) -> QueryKit.QueryKitPropertyMapping<TModel>!
+QueryKit.Configuration.QueryKitSettings.PropertyMappings.get -> QueryKit.QueryKitPropertyMappings!
+QueryKit.Configuration.QueryKitSettings.PropertyMappings.set -> void
+QueryKit.Configuration.QueryKitSettings.QueryKitSettings() -> void
+QueryKit.Configuration.QueryKitSettings.SoundsLikeOperator.get -> string!
+QueryKit.Configuration.QueryKitSettings.SoundsLikeOperator.set -> void
+QueryKit.Configuration.QueryKitSettings.StartsWithOperator.get -> string!
+QueryKit.Configuration.QueryKitSettings.StartsWithOperator.set -> void
+QueryKit.Configuration.QueryKitSettings.UseAllowList.get -> bool
+QueryKit.Configuration.QueryKitSettings.UseAllowList.set -> void
+QueryKit.Exceptions.ParsingException
+QueryKit.Exceptions.ParsingException.Column.get -> int?
+QueryKit.Exceptions.ParsingException.Line.get -> int?
+QueryKit.Exceptions.ParsingException.ParsingException(System.Exception! exception) -> void
+QueryKit.Exceptions.ParsingException.ParsingException(string! value, string! propertyName, System.Type! targetType, System.Exception! exception) -> void
+QueryKit.Exceptions.ParsingException.PropertyName.get -> string?
+QueryKit.Exceptions.ParsingException.TargetType.get -> System.Type?
+QueryKit.Exceptions.ParsingException.Value.get -> string?
+QueryKit.Exceptions.PreventedPropertyException
+QueryKit.Exceptions.PreventedPropertyException.PropertyName.get -> string!
+QueryKit.Exceptions.QueryKitDbContextTypeException
+QueryKit.Exceptions.QueryKitDbContextTypeException.QueryKitDbContextTypeException(string! specificMessage) -> void
+QueryKit.Exceptions.QueryKitException
+QueryKit.Exceptions.QueryKitException.QueryKitException(string! message) -> void
+QueryKit.Exceptions.QueryKitException.QueryKitException(string! message, System.Exception! exception) -> void
+QueryKit.Exceptions.QueryKitInputLengthExceededException
+QueryKit.Exceptions.QueryKitInputLengthExceededException.QueryKitInputLengthExceededException(int length, int maxLength) -> void
+QueryKit.Exceptions.QueryKitMetadataException
+QueryKit.Exceptions.QueryKitMetadataException.QueryKitMetadataException(System.Type! type) -> void
+QueryKit.Exceptions.QueryKitMetadataException.Type.get -> System.Type!
+QueryKit.Exceptions.QueryKitNestingDepthExceededException
+QueryKit.Exceptions.QueryKitNestingDepthExceededException.QueryKitNestingDepthExceededException(int depth, int maxDepth) -> void
+QueryKit.Exceptions.QueryKitParsingException
+QueryKit.Exceptions.QueryKitParsingException.Operator.get -> string?
+QueryKit.Exceptions.QueryKitParsingException.QueryKitParsingException(string! message) -> void
+QueryKit.Exceptions.QueryKitParsingException.Reason.get -> QueryKit.Exceptions.QueryKitParsingReason
+QueryKit.Exceptions.QueryKitParsingReason
+QueryKit.Exceptions.QueryKitParsingReason.NeedsCollection = 4 -> QueryKit.Exceptions.QueryKitParsingReason
+QueryKit.Exceptions.QueryKitParsingReason.NeedsList = 2 -> QueryKit.Exceptions.QueryKitParsingReason
+QueryKit.Exceptions.QueryKitParsingReason.Other = 0 -> QueryKit.Exceptions.QueryKitParsingReason
+QueryKit.Exceptions.QueryKitParsingReason.RefusesNull = 3 -> QueryKit.Exceptions.QueryKitParsingReason
+QueryKit.Exceptions.QueryKitParsingReason.UnsupportedOperator = 1 -> QueryKit.Exceptions.QueryKitParsingReason
+QueryKit.Exceptions.QueryKitPropertyDepthExceededException
+QueryKit.Exceptions.QueryKitPropertyDepthExceededException.QueryKitPropertyDepthExceededException(string! propertyPath, int depth, int maxDepth) -> void
+QueryKit.Exceptions.SortParsingException
+QueryKit.Exceptions.SortParsingException.PropertyName.get -> string!
+QueryKit.Exceptions.SortParsingException.SortParsingException(string! propertyName) -> void
+QueryKit.Exceptions.SoundsLikeNotImplementedException
+QueryKit.Exceptions.SoundsLikeNotImplementedException.SoundsLikeNotImplementedException(string! dbContextType) -> void
+QueryKit.Exceptions.UnknownFilterPropertyException
+QueryKit.Exceptions.UnknownFilterPropertyException.PropertyName.get -> string!
+QueryKit.Exceptions.UnknownFilterPropertyException.UnknownFilterPropertyException(string! propertyName) -> void
+QueryKit.FilterParser
+QueryKit.Generated.CollectionMember<TOwner, TCollection, TItem, TGet>
+QueryKit.Generated.CollectionMember<TOwner, TCollection, TItem, TGet>.CollectionMember(string! name, bool allowsNull, System.Func<System.Linq.Expressions.Expression<System.Func<TOwner, TCollection>!>!>! template) -> void
+QueryKit.Generated.CollectionShape<TCollection, TItem>
+QueryKit.Generated.CollectionShape<TCollection, TItem>.CollectionShape(QueryKit.Generated.MemberShape![]! members, QueryKit.Generated.TextConstructor<TCollection>? fromText = null, QueryKit.Generated.ValueReader<TCollection>? read = null, QueryKit.Generated.UserOperator![]? operators = null) -> void
+QueryKit.Generated.EqualOnly<V>
+QueryKit.Generated.EqualOnly<V>.EqualOnly() -> void
+QueryKit.Generated.IComparison<V>
+QueryKit.Generated.IComparison<V>.Is(V left, V right) -> bool
+QueryKit.Generated.IComparisonMaker<V>
+QueryKit.Generated.IComparisonMaker<V>.Make<TComparison>() -> QueryKit.Generated.Step!
+QueryKit.Generated.IInnerGet<TOwner, V>
+QueryKit.Generated.IInnerGet<TOwner, V>.Get(in TOwner owner) -> V
+QueryKit.Generated.INullableGet<V>
+QueryKit.Generated.INullableGet<V>.Get(object! row) -> V?
+QueryKit.Generated.IObjectGet
+QueryKit.Generated.IObjectGet.Get(object! row) -> object?
+QueryKit.Generated.IValueGet<V>
+QueryKit.Generated.IValueGet<V>.Get(object! row) -> V
+QueryKit.Generated.IValueKind<V>
+QueryKit.Generated.IValueKind<V>.Step<TMaker>(TMaker maker, QueryKit.Operators.ComparisonOperator! op) -> QueryKit.Generated.Step?
+QueryKit.Generated.InnerCollectionMember<TOwner, TCollection, TItem, TGet>
+QueryKit.Generated.InnerCollectionMember<TOwner, TCollection, TItem, TGet>.InnerCollectionMember(string! name, bool allowsNull, System.Func<System.Linq.Expressions.Expression<System.Func<TOwner, TCollection>!>!>! template) -> void
+QueryKit.Generated.InnerMember<TOwner, V, TKind, TGet>
+QueryKit.Generated.InnerMember<TOwner, V, TKind, TGet>.InnerMember(string! name, System.Func<System.Linq.Expressions.Expression<System.Func<TOwner, V>!>!>! template) -> void
+QueryKit.Generated.InnerNullableMember<TOwner, V, TKind, TGet>
+QueryKit.Generated.InnerNullableMember<TOwner, V, TKind, TGet>.InnerNullableMember(string! name, System.Func<System.Linq.Expressions.Expression<System.Func<TOwner, V?>!>!>! template) -> void
+QueryKit.Generated.InnerObjectMember<TOwner, V, TGet>
+QueryKit.Generated.InnerObjectMember<TOwner, V, TGet>.InnerObjectMember(string! name, bool allowsNull, System.Func<System.Linq.Expressions.Expression<System.Func<TOwner, V>!>!>! template) -> void
+QueryKit.Generated.InnerTextMember<TOwner, TGet>
+QueryKit.Generated.InnerTextMember<TOwner, TGet>.InnerTextMember(string! name, bool allowsNull, System.Func<System.Linq.Expressions.Expression<System.Func<TOwner, string?>!>!>! template) -> void
+QueryKit.Generated.MemberShape
+QueryKit.Generated.MemberShape.AllowsNull.get -> bool
+QueryKit.Generated.MemberShape.IsField.get -> bool
+QueryKit.Generated.MemberShape.IsField.init -> void
+QueryKit.Generated.MemberShape.Name.get -> string!
+QueryKit.Generated.MemberShape<TOwner, V>
+QueryKit.Generated.NoOperators<V>
+QueryKit.Generated.NoOperators<V>.NoOperators() -> void
+QueryKit.Generated.NullableMember<TOwner, V, TKind, TGet>
+QueryKit.Generated.NullableMember<TOwner, V, TKind, TGet>.NullableMember(string! name, System.Func<System.Linq.Expressions.Expression<System.Func<TOwner, V?>!>!>! template) -> void
+QueryKit.Generated.NullableShape<V, TKind>
+QueryKit.Generated.NullableShape<V, TKind>.NullableShape() -> void
+QueryKit.Generated.Numbers<V>
+QueryKit.Generated.Numbers<V>.Numbers() -> void
+QueryKit.Generated.ObjectMember<TOwner, V, TGet>
+QueryKit.Generated.ObjectMember<TOwner, V, TGet>.ObjectMember(string! name, bool allowsNull, System.Func<System.Linq.Expressions.Expression<System.Func<TOwner, V>!>!>! template) -> void
+QueryKit.Generated.Ordered<V>
+QueryKit.Generated.Ordered<V>.Ordered() -> void
+QueryKit.Generated.QueryKitCarrierAttribute
+QueryKit.Generated.QueryKitCarrierAttribute.Id.get -> string!
+QueryKit.Generated.QueryKitCarrierAttribute.QueryKitCarrierAttribute(string! id) -> void
+QueryKit.Generated.QueryKitMetadata
+QueryKit.Generated.QueryKitShapeAttribute
+QueryKit.Generated.QueryKitShapeAttribute.Members.get -> string!
+QueryKit.Generated.QueryKitShapeAttribute.QueryKitShapeAttribute(string! type, string! members) -> void
+QueryKit.Generated.QueryKitShapeAttribute.Type.get -> string!
+QueryKit.Generated.Step
+QueryKit.Generated.TextConstructor<T>
+QueryKit.Generated.TextConstructor<T>.TextConstructor(System.Func<System.Linq.Expressions.Expression<System.Func<string!, T>!>!>! template, System.Func<string!, T>! create) -> void
+QueryKit.Generated.TextMember<TOwner, TGet>
+QueryKit.Generated.TextMember<TOwner, TGet>.TextMember(string! name, bool allowsNull, System.Func<System.Linq.Expressions.Expression<System.Func<TOwner, string?>!>!>! template) -> void
+QueryKit.Generated.TypeShape
+QueryKit.Generated.TypeShape.Find(System.ReadOnlySpan<char> name) -> QueryKit.Generated.MemberShape?
+QueryKit.Generated.TypeShape<T>
+QueryKit.Generated.TypeShape<T>.TypeShape(QueryKit.Generated.MemberShape![]! members, QueryKit.Generated.TextConstructor<T>? fromText = null, QueryKit.Generated.ValueReader<T>? read = null, QueryKit.Generated.UserOperator![]? operators = null) -> void
+QueryKit.Generated.UserOperator
+QueryKit.Generated.UserOperator<TLeft, TRight, TResult>
+QueryKit.Generated.UserOperator<TLeft, TRight, TResult>.UserOperator(System.Linq.Expressions.ExpressionType kind, System.Func<System.Linq.Expressions.Expression<System.Func<TLeft, TRight, TResult>!>!>! template, System.Func<TLeft, TRight, TResult>! call) -> void
+QueryKit.Generated.ValueMember<TOwner, V, TKind, TGet>
+QueryKit.Generated.ValueMember<TOwner, V, TKind, TGet>.ValueMember(string! name, System.Func<System.Linq.Expressions.Expression<System.Func<TOwner, V>!>!>! template) -> void
+QueryKit.Generated.ValueReader<T>
+QueryKit.Generated.ValueShape<V, TKind>
+QueryKit.Generated.ValueShape<V, TKind>.ValueShape(QueryKit.Generated.MemberShape![]! members, QueryKit.Generated.TextConstructor<V>? fromText = null, QueryKit.Generated.ValueReader<V>? read = null, QueryKit.Generated.UserOperator![]? operators = null) -> void
+QueryKit.Operators.ArithmeticOperator
+QueryKit.Operators.ArithmeticOperator.GetExpression(System.Linq.Expressions.Expression! left, System.Linq.Expressions.Expression! right) -> System.Linq.Expressions.Expression!
+QueryKit.Operators.ArithmeticOperator.Precedence.get -> int
+QueryKit.Operators.ArithmeticOperator.Symbol.get -> string!
+QueryKit.Operators.ComparisonOperator
+QueryKit.Operators.ComparisonOperator.CaseInsensitive.get -> bool
+QueryKit.Operators.ComparisonOperator.CompareTo(QueryKit.Operators.ComparisonOperator? other) -> int
+QueryKit.Operators.ComparisonOperator.Equals(QueryKit.Operators.ComparisonOperator? other) -> bool
+QueryKit.Operators.ComparisonOperator.GetExpression<T>(System.Linq.Expressions.Expression! left, System.Linq.Expressions.Expression! right, System.Type? dbContextType, QueryKit.Configuration.CaseInsensitiveMode caseMode = QueryKit.Configuration.CaseInsensitiveMode.Lower) -> System.Linq.Expressions.Expression!
+QueryKit.Operators.ComparisonOperator.IsCountOperator() -> bool
+QueryKit.Operators.ComparisonOperator.IsStringComparisonOperator() -> bool
+QueryKit.Operators.ComparisonOperator.Name.get -> string!
+QueryKit.Operators.ComparisonOperator.Operator() -> string!
+QueryKit.Operators.ComparisonOperator.UsesAll.get -> bool
+QueryKit.Operators.ComparisonOperator.Value.get -> int
+QueryKit.Operators.LogicalOperator
+QueryKit.Operators.LogicalOperator.CompareTo(QueryKit.Operators.LogicalOperator? other) -> int
+QueryKit.Operators.LogicalOperator.Equals(QueryKit.Operators.LogicalOperator? other) -> bool
+QueryKit.Operators.LogicalOperator.GetExpression<T>(System.Linq.Expressions.Expression! left, System.Linq.Expressions.Expression! right) -> System.Linq.Expressions.Expression!
+QueryKit.Operators.LogicalOperator.Name.get -> string!
+QueryKit.Operators.LogicalOperator.Operator() -> string!
+QueryKit.Operators.LogicalOperator.Value.get -> int
+QueryKit.QueryKitCustomOperationMapping<TModel>
+QueryKit.QueryKitCustomOperationMapping<TModel>.HasQueryName(string! queryName) -> QueryKit.QueryKitCustomOperationMapping<TModel>!
+QueryKit.QueryKitCustomOperationMapping<TModel>.PreventFilter() -> QueryKit.QueryKitCustomOperationMapping<TModel>!
+QueryKit.QueryKitExtensions
+QueryKit.QueryKitPropertyInfo
+QueryKit.QueryKitPropertyInfo.CanFilter.get -> bool
+QueryKit.QueryKitPropertyInfo.CanFilter.set -> void
+QueryKit.QueryKitPropertyInfo.CanSort.get -> bool
+QueryKit.QueryKitPropertyInfo.CanSort.set -> void
+QueryKit.QueryKitPropertyInfo.CaseInsensitiveComparison.get -> QueryKit.Configuration.CaseInsensitiveMode?
+QueryKit.QueryKitPropertyInfo.CaseInsensitiveComparison.set -> void
+QueryKit.QueryKitPropertyInfo.Name.get -> string?
+QueryKit.QueryKitPropertyInfo.Name.set -> void
+QueryKit.QueryKitPropertyInfo.QueryKitPropertyInfo() -> void
+QueryKit.QueryKitPropertyInfo.QueryName.get -> string?
+QueryKit.QueryKitPropertyInfo.QueryName.set -> void
+QueryKit.QueryKitPropertyMapping<TModel>
+QueryKit.QueryKitPropertyMapping<TModel>.HasCaseInsensitiveMode(QueryKit.Configuration.CaseInsensitiveMode mode) -> QueryKit.QueryKitPropertyMapping<TModel>!
+QueryKit.QueryKitPropertyMapping<TModel>.HasConversion<TTarget>() -> QueryKit.QueryKitPropertyMapping<TModel>!
+QueryKit.QueryKitPropertyMapping<TModel>.HasMaxDepth(int maxDepth) -> QueryKit.QueryKitPropertyMapping<TModel>!
+QueryKit.QueryKitPropertyMapping<TModel>.HasQueryName(string! queryName) -> QueryKit.QueryKitPropertyMapping<TModel>!
+QueryKit.QueryKitPropertyMapping<TModel>.PreventFilter() -> QueryKit.QueryKitPropertyMapping<TModel>!
+QueryKit.QueryKitPropertyMapping<TModel>.PreventSort() -> QueryKit.QueryKitPropertyMapping<TModel>!
+QueryKit.QueryKitPropertyMapping<TModel>.QueryKitPropertyMapping(QueryKit.QueryKitPropertyInfo! propertyInfo) -> void
+QueryKit.QueryKitPropertyMappings
+QueryKit.QueryKitPropertyMappings.CustomOperation<TModel>(System.Linq.Expressions.Expression<System.Func<TModel, QueryKit.Operators.ComparisonOperator!, object!, bool>!>! operationExpression) -> QueryKit.QueryKitCustomOperationMapping<TModel>!
+QueryKit.QueryKitPropertyMappings.DerivedProperty<TModel>(System.Linq.Expressions.Expression<System.Func<TModel, object!>!>? propertySelector) -> QueryKit.QueryKitPropertyMapping<TModel>!
+QueryKit.QueryKitPropertyMappings.GetCustomOperationInfoByQueryName(string? queryName) -> QueryKit.QueryKitPropertyInfo?
+QueryKit.QueryKitPropertyMappings.GetDerivedPropertyInfoByQueryName(string? queryName) -> QueryKit.QueryKitPropertyInfo?
+QueryKit.QueryKitPropertyMappings.GetMaxDepthForProperty(string? propertyPath) -> int?
+QueryKit.QueryKitPropertyMappings.GetPropertyInfo(string? propertyName) -> QueryKit.QueryKitPropertyInfo?
+QueryKit.QueryKitPropertyMappings.GetPropertyInfoByQueryName(string? queryName) -> QueryKit.QueryKitPropertyInfo?
+QueryKit.QueryKitPropertyMappings.GetPropertyPathByQueryName(string? queryName) -> string?
+QueryKit.QueryKitPropertyMappings.Property<TModel>(System.Linq.Expressions.Expression<System.Func<TModel, object!>!>? propertySelector) -> QueryKit.QueryKitPropertyMapping<TModel>!
+QueryKit.QueryKitPropertyMappings.QueryKitPropertyMappings() -> void
+QueryKit.QueryKitTypeAttribute
+QueryKit.QueryKitTypeAttribute.QueryKitTypeAttribute(System.Type! type) -> void
+QueryKit.QueryKitTypeAttribute.Type.get -> System.Type!
+QueryKit.SortParser
+QueryKit.SortParser.SortExpressionInfo<T>
+QueryKit.SortParser.SortExpressionInfo<T>.Expression.get -> System.Linq.Expressions.Expression<System.Func<T, object!>!>?
+QueryKit.SortParser.SortExpressionInfo<T>.Expression.set -> void
+QueryKit.SortParser.SortExpressionInfo<T>.IsAscending.get -> bool
+QueryKit.SortParser.SortExpressionInfo<T>.IsAscending.set -> void
+QueryKit.SortParser.SortExpressionInfo<T>.SortExpressionInfo() -> void
+abstract QueryKit.Generated.MemberShape.Shape.get -> QueryKit.Generated.TypeShape!
+abstract QueryKit.Generated.Step.Test(object? row) -> bool
+abstract QueryKit.Generated.TypeShape.Type.get -> System.Type!
+const QueryKit.Configuration.QueryKitSettings.DefaultMaxInputLength = 2147483647 -> int
+const QueryKit.Configuration.QueryKitSettings.DefaultMaxNestingDepth = 2147483647 -> int
+const QueryKit.Operators.ComparisonOperator.AllPrefix = '%' -> char
+const QueryKit.Operators.ComparisonOperator.CaseSensitiveAppendix = '*' -> char
+override QueryKit.Generated.CollectionShape<TCollection, TItem>.Item.get -> QueryKit.Generated.TypeShape!
+override QueryKit.Generated.InnerNullableMember<TOwner, V, TKind, TGet>.Shape.get -> QueryKit.Generated.TypeShape!
+override QueryKit.Generated.MemberShape<TOwner, V>.Shape.get -> QueryKit.Generated.TypeShape!
+override QueryKit.Generated.NullableMember<TOwner, V, TKind, TGet>.Shape.get -> QueryKit.Generated.TypeShape!
+override QueryKit.Generated.TypeShape<T>.Type.get -> System.Type!
+override QueryKit.Operators.ComparisonOperator.Equals(object? obj) -> bool
+override QueryKit.Operators.ComparisonOperator.GetHashCode() -> int
+override QueryKit.Operators.ComparisonOperator.ToString() -> string!
+override QueryKit.Operators.LogicalOperator.Equals(object? obj) -> bool
+override QueryKit.Operators.LogicalOperator.GetHashCode() -> int
+override QueryKit.Operators.LogicalOperator.ToString() -> string!
+static QueryKit.FilterParser.ParseFilter<T>(string! input, QueryKit.Configuration.IQueryKitConfiguration? config = null) -> System.Linq.Expressions.Expression<System.Func<T, bool>!>!
+static QueryKit.Generated.EqualOnly<V>.Step<TMaker>(TMaker maker, QueryKit.Operators.ComparisonOperator! op) -> QueryKit.Generated.Step?
+static QueryKit.Generated.NoOperators<V>.Step<TMaker>(TMaker maker, QueryKit.Operators.ComparisonOperator! op) -> QueryKit.Generated.Step?
+static QueryKit.Generated.Numbers<V>.Step<TMaker>(TMaker maker, QueryKit.Operators.ComparisonOperator! op) -> QueryKit.Generated.Step?
+static QueryKit.Generated.Ordered<V>.Step<TMaker>(TMaker maker, QueryKit.Operators.ComparisonOperator! op) -> QueryKit.Generated.Step?
+static QueryKit.Generated.QueryKitMetadata.AddSource(System.Action! load) -> void
+static QueryKit.Generated.QueryKitMetadata.Load(params System.Action![]! registrations) -> void
+static QueryKit.Generated.QueryKitMetadata.Optional(System.Func<QueryKit.Generated.MemberShape!>! create) -> QueryKit.Generated.MemberShape!
+static QueryKit.Generated.QueryKitMetadata.Register<T>(System.Func<QueryKit.Generated.TypeShape<T>!>! create) -> void
+static QueryKit.Generated.QueryKitMetadata.RegisterSoundsLike<R>(System.Type! context, System.Linq.Expressions.Expression<System.Func<string!, R>!>! template, System.Func<string!, R>! call) -> void
+static QueryKit.Operators.ArithmeticOperator.Add.get -> QueryKit.Operators.ArithmeticOperator!
+static QueryKit.Operators.ArithmeticOperator.Divide.get -> QueryKit.Operators.ArithmeticOperator!
+static QueryKit.Operators.ArithmeticOperator.FromSymbol(string! symbol) -> QueryKit.Operators.ArithmeticOperator?
+static QueryKit.Operators.ArithmeticOperator.Modulo.get -> QueryKit.Operators.ArithmeticOperator!
+static QueryKit.Operators.ArithmeticOperator.Multiply.get -> QueryKit.Operators.ArithmeticOperator!
+static QueryKit.Operators.ArithmeticOperator.Subtract.get -> QueryKit.Operators.ArithmeticOperator!
+static QueryKit.Operators.ComparisonOperator.ContainsOperator(bool caseInsensitive = false, bool usesAll = false) -> QueryKit.Operators.ComparisonOperator!
+static QueryKit.Operators.ComparisonOperator.DoesNotHaveOperator(bool caseInsensitive = false, bool usesAll = false) -> QueryKit.Operators.ComparisonOperator!
+static QueryKit.Operators.ComparisonOperator.DoesNotSoundLikeOperator(bool caseInsensitive = false, bool usesAll = false) -> QueryKit.Operators.ComparisonOperator!
+static QueryKit.Operators.ComparisonOperator.EndsWithOperator(bool caseInsensitive = false, bool usesAll = false) -> QueryKit.Operators.ComparisonOperator!
+static QueryKit.Operators.ComparisonOperator.EqualsOperator(bool caseInsensitive = false, bool usesAll = false) -> QueryKit.Operators.ComparisonOperator!
+static QueryKit.Operators.ComparisonOperator.FromName(string! name, bool ignoreCase = false) -> QueryKit.Operators.ComparisonOperator!
+static QueryKit.Operators.ComparisonOperator.FromValue(int value) -> QueryKit.Operators.ComparisonOperator!
+static QueryKit.Operators.ComparisonOperator.FromValue(int value, QueryKit.Operators.ComparisonOperator! defaultValue) -> QueryKit.Operators.ComparisonOperator!
+static QueryKit.Operators.ComparisonOperator.GetByOperatorString(string! op, bool caseInsensitive = false, bool usesAll = false) -> QueryKit.Operators.ComparisonOperator!
+static QueryKit.Operators.ComparisonOperator.GreaterThanOperator(bool caseInsensitive = false, bool usesAll = false) -> QueryKit.Operators.ComparisonOperator!
+static QueryKit.Operators.ComparisonOperator.GreaterThanOrEqualOperator(bool caseInsensitive = false, bool usesAll = false) -> QueryKit.Operators.ComparisonOperator!
+static QueryKit.Operators.ComparisonOperator.HasCountEqualToOperator(bool caseInsensitive = false, bool usesAll = false) -> QueryKit.Operators.ComparisonOperator!
+static QueryKit.Operators.ComparisonOperator.HasCountGreaterThanOperator(bool caseInsensitive = false, bool usesAll = false) -> QueryKit.Operators.ComparisonOperator!
+static QueryKit.Operators.ComparisonOperator.HasCountGreaterThanOrEqualOperator(bool caseInsensitive = false, bool usesAll = false) -> QueryKit.Operators.ComparisonOperator!
+static QueryKit.Operators.ComparisonOperator.HasCountLessThanOperator(bool caseInsensitive = false, bool usesAll = false) -> QueryKit.Operators.ComparisonOperator!
+static QueryKit.Operators.ComparisonOperator.HasCountLessThanOrEqualOperator(bool caseInsensitive = false, bool usesAll = false) -> QueryKit.Operators.ComparisonOperator!
+static QueryKit.Operators.ComparisonOperator.HasCountNotEqualToOperator(bool caseInsensitive = false, bool usesAll = false) -> QueryKit.Operators.ComparisonOperator!
+static QueryKit.Operators.ComparisonOperator.HasOperator(bool caseInsensitive = false, bool usesAll = false) -> QueryKit.Operators.ComparisonOperator!
+static QueryKit.Operators.ComparisonOperator.InOperator(bool caseInsensitive = false, bool usesAll = false) -> QueryKit.Operators.ComparisonOperator!
+static QueryKit.Operators.ComparisonOperator.LessThanOperator(bool caseInsensitive = false, bool usesAll = false) -> QueryKit.Operators.ComparisonOperator!
+static QueryKit.Operators.ComparisonOperator.LessThanOrEqualOperator(bool caseInsensitive = false, bool usesAll = false) -> QueryKit.Operators.ComparisonOperator!
+static QueryKit.Operators.ComparisonOperator.List.get -> System.Collections.Generic.IReadOnlyCollection<QueryKit.Operators.ComparisonOperator!>!
+static QueryKit.Operators.ComparisonOperator.NotContainsOperator(bool caseInsensitive = false, bool usesAll = false) -> QueryKit.Operators.ComparisonOperator!
+static QueryKit.Operators.ComparisonOperator.NotEndsWithOperator(bool caseInsensitive = false, bool usesAll = false) -> QueryKit.Operators.ComparisonOperator!
+static QueryKit.Operators.ComparisonOperator.NotEqualsOperator(bool caseInsensitive = false, bool usesAll = false) -> QueryKit.Operators.ComparisonOperator!
+static QueryKit.Operators.ComparisonOperator.NotInOperator(bool caseInsensitive = false, bool usesAll = false) -> QueryKit.Operators.ComparisonOperator!
+static QueryKit.Operators.ComparisonOperator.NotStartsWithOperator(bool caseInsensitive = false, bool usesAll = false) -> QueryKit.Operators.ComparisonOperator!
+static QueryKit.Operators.ComparisonOperator.SoundsLikeOperator(bool caseInsensitive = false, bool usesAll = false) -> QueryKit.Operators.ComparisonOperator!
+static QueryKit.Operators.ComparisonOperator.StartsWithOperator(bool caseInsensitive = false, bool usesAll = false) -> QueryKit.Operators.ComparisonOperator!
+static QueryKit.Operators.ComparisonOperator.TryFromName(string? name, bool ignoreCase, out QueryKit.Operators.ComparisonOperator? result) -> bool
+static QueryKit.Operators.ComparisonOperator.TryFromName(string? name, out QueryKit.Operators.ComparisonOperator? result) -> bool
+static QueryKit.Operators.ComparisonOperator.TryFromValue(int value, out QueryKit.Operators.ComparisonOperator? result) -> bool
+static QueryKit.Operators.ComparisonOperator.explicit operator QueryKit.Operators.ComparisonOperator!(int value) -> QueryKit.Operators.ComparisonOperator!
+static QueryKit.Operators.ComparisonOperator.implicit operator int(QueryKit.Operators.ComparisonOperator? op) -> int
+static QueryKit.Operators.ComparisonOperator.operator !=(QueryKit.Operators.ComparisonOperator? left, QueryKit.Operators.ComparisonOperator? right) -> bool
+static QueryKit.Operators.ComparisonOperator.operator <(QueryKit.Operators.ComparisonOperator! left, QueryKit.Operators.ComparisonOperator! right) -> bool
+static QueryKit.Operators.ComparisonOperator.operator <=(QueryKit.Operators.ComparisonOperator! left, QueryKit.Operators.ComparisonOperator! right) -> bool
+static QueryKit.Operators.ComparisonOperator.operator ==(QueryKit.Operators.ComparisonOperator? left, QueryKit.Operators.ComparisonOperator? right) -> bool
+static QueryKit.Operators.ComparisonOperator.operator >(QueryKit.Operators.ComparisonOperator! left, QueryKit.Operators.ComparisonOperator! right) -> bool
+static QueryKit.Operators.ComparisonOperator.operator >=(QueryKit.Operators.ComparisonOperator! left, QueryKit.Operators.ComparisonOperator! right) -> bool
+static QueryKit.Operators.LogicalOperator.FromName(string! name, bool ignoreCase = false) -> QueryKit.Operators.LogicalOperator!
+static QueryKit.Operators.LogicalOperator.FromValue(int value) -> QueryKit.Operators.LogicalOperator!
+static QueryKit.Operators.LogicalOperator.FromValue(int value, QueryKit.Operators.LogicalOperator! defaultValue) -> QueryKit.Operators.LogicalOperator!
+static QueryKit.Operators.LogicalOperator.GetByOperatorString(string! op) -> QueryKit.Operators.LogicalOperator!
+static QueryKit.Operators.LogicalOperator.List.get -> System.Collections.Generic.IReadOnlyCollection<QueryKit.Operators.LogicalOperator!>!
+static QueryKit.Operators.LogicalOperator.TryFromName(string? name, bool ignoreCase, out QueryKit.Operators.LogicalOperator? result) -> bool
+static QueryKit.Operators.LogicalOperator.TryFromName(string? name, out QueryKit.Operators.LogicalOperator? result) -> bool
+static QueryKit.Operators.LogicalOperator.TryFromValue(int value, out QueryKit.Operators.LogicalOperator? result) -> bool
+static QueryKit.Operators.LogicalOperator.explicit operator QueryKit.Operators.LogicalOperator!(int value) -> QueryKit.Operators.LogicalOperator!
+static QueryKit.Operators.LogicalOperator.implicit operator int(QueryKit.Operators.LogicalOperator? op) -> int
+static QueryKit.Operators.LogicalOperator.operator !=(QueryKit.Operators.LogicalOperator? left, QueryKit.Operators.LogicalOperator? right) -> bool
+static QueryKit.Operators.LogicalOperator.operator <(QueryKit.Operators.LogicalOperator! left, QueryKit.Operators.LogicalOperator! right) -> bool
+static QueryKit.Operators.LogicalOperator.operator <=(QueryKit.Operators.LogicalOperator! left, QueryKit.Operators.LogicalOperator! right) -> bool
+static QueryKit.Operators.LogicalOperator.operator ==(QueryKit.Operators.LogicalOperator? left, QueryKit.Operators.LogicalOperator? right) -> bool
+static QueryKit.Operators.LogicalOperator.operator >(QueryKit.Operators.LogicalOperator! left, QueryKit.Operators.LogicalOperator! right) -> bool
+static QueryKit.Operators.LogicalOperator.operator >=(QueryKit.Operators.LogicalOperator! left, QueryKit.Operators.LogicalOperator! right) -> bool
+static QueryKit.QueryKitExtensions.ApplyQueryKit<TEntity>(this System.Collections.Generic.IEnumerable<TEntity!>! source, QueryKit.Configuration.QueryKitData! queryKitData) -> System.Collections.Generic.IEnumerable<TEntity!>!
+static QueryKit.QueryKitExtensions.ApplyQueryKit<TEntity>(this System.Linq.IQueryable<TEntity!>! source, QueryKit.Configuration.QueryKitData! queryKitData) -> System.Linq.IQueryable<TEntity!>!
+static QueryKit.QueryKitExtensions.ApplyQueryKitFilter<TEntity>(this System.Collections.Generic.IEnumerable<TEntity!>! source, string! filter, QueryKit.Configuration.IQueryKitConfiguration? config = null) -> System.Collections.Generic.IEnumerable<TEntity!>!
+static QueryKit.QueryKitExtensions.ApplyQueryKitFilter<TEntity>(this System.Linq.IQueryable<TEntity!>! source, string! filter, QueryKit.Configuration.IQueryKitConfiguration? config = null) -> System.Linq.IQueryable<TEntity!>!
+static QueryKit.QueryKitExtensions.ApplyQueryKitSort<T>(this System.Collections.Generic.IEnumerable<T>! source, string! sortExpression, QueryKit.Configuration.IQueryKitConfiguration? config = null) -> System.Linq.IOrderedEnumerable<T>!
+static QueryKit.QueryKitExtensions.ApplyQueryKitSort<T>(this System.Linq.IQueryable<T>! queryable, string! sortExpression, QueryKit.Configuration.IQueryKitConfiguration? config = null) -> System.Linq.IOrderedQueryable<T>!
+static QueryKit.SortParser.ParseSort<T>(string! input, QueryKit.Configuration.IQueryKitConfiguration? config = null) -> System.Collections.Generic.List<QueryKit.SortParser.SortExpressionInfo<T>!>!
+static readonly QueryKit.Operators.ComparisonOperator.CaseSensitiveContainsOperator -> QueryKit.Operators.ComparisonOperator!
+static readonly QueryKit.Operators.ComparisonOperator.CaseSensitiveDoesNotHaveOperator -> QueryKit.Operators.ComparisonOperator!
+static readonly QueryKit.Operators.ComparisonOperator.CaseSensitiveDoesNotSoundLikeOperator -> QueryKit.Operators.ComparisonOperator!
+static readonly QueryKit.Operators.ComparisonOperator.CaseSensitiveEndsWithOperator -> QueryKit.Operators.ComparisonOperator!
+static readonly QueryKit.Operators.ComparisonOperator.CaseSensitiveEqualsOperator -> QueryKit.Operators.ComparisonOperator!
+static readonly QueryKit.Operators.ComparisonOperator.CaseSensitiveGreaterThanOperator -> QueryKit.Operators.ComparisonOperator!
+static readonly QueryKit.Operators.ComparisonOperator.CaseSensitiveGreaterThanOrEqualOperator -> QueryKit.Operators.ComparisonOperator!
+static readonly QueryKit.Operators.ComparisonOperator.CaseSensitiveHasCountEqualToOperator -> QueryKit.Operators.ComparisonOperator!
+static readonly QueryKit.Operators.ComparisonOperator.CaseSensitiveHasCountGreaterThanOperator -> QueryKit.Operators.ComparisonOperator!
+static readonly QueryKit.Operators.ComparisonOperator.CaseSensitiveHasCountGreaterThanOrEqualOperator -> QueryKit.Operators.ComparisonOperator!
+static readonly QueryKit.Operators.ComparisonOperator.CaseSensitiveHasCountLessThanOperator -> QueryKit.Operators.ComparisonOperator!
+static readonly QueryKit.Operators.ComparisonOperator.CaseSensitiveHasCountLessThanOrEqualOperator -> QueryKit.Operators.ComparisonOperator!
+static readonly QueryKit.Operators.ComparisonOperator.CaseSensitiveHasCountNotEqualToOperator -> QueryKit.Operators.ComparisonOperator!
+static readonly QueryKit.Operators.ComparisonOperator.CaseSensitiveHasOperator -> QueryKit.Operators.ComparisonOperator!
+static readonly QueryKit.Operators.ComparisonOperator.CaseSensitiveInOperator -> QueryKit.Operators.ComparisonOperator!
+static readonly QueryKit.Operators.ComparisonOperator.CaseSensitiveLessThanOperator -> QueryKit.Operators.ComparisonOperator!
+static readonly QueryKit.Operators.ComparisonOperator.CaseSensitiveLessThanOrEqualOperator -> QueryKit.Operators.ComparisonOperator!
+static readonly QueryKit.Operators.ComparisonOperator.CaseSensitiveNotContainsOperator -> QueryKit.Operators.ComparisonOperator!
+static readonly QueryKit.Operators.ComparisonOperator.CaseSensitiveNotEndsWithOperator -> QueryKit.Operators.ComparisonOperator!
+static readonly QueryKit.Operators.ComparisonOperator.CaseSensitiveNotEqualsOperator -> QueryKit.Operators.ComparisonOperator!
+static readonly QueryKit.Operators.ComparisonOperator.CaseSensitiveNotInOperator -> QueryKit.Operators.ComparisonOperator!
+static readonly QueryKit.Operators.ComparisonOperator.CaseSensitiveNotStartsWithOperator -> QueryKit.Operators.ComparisonOperator!
+static readonly QueryKit.Operators.ComparisonOperator.CaseSensitiveSoundsLikeOperator -> QueryKit.Operators.ComparisonOperator!
+static readonly QueryKit.Operators.ComparisonOperator.CaseSensitiveStartsWithOperator -> QueryKit.Operators.ComparisonOperator!
+static readonly QueryKit.Operators.LogicalOperator.AndOperator -> QueryKit.Operators.LogicalOperator!
+static readonly QueryKit.Operators.LogicalOperator.OrOperator -> QueryKit.Operators.LogicalOperator!
+virtual QueryKit.Generated.TypeShape.Item.get -> QueryKit.Generated.TypeShape?
+virtual QueryKit.Generated.ValueReader<T>.Invoke(System.ReadOnlySpan<char> text, out T value) -> bool

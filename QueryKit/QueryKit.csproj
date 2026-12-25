@@ -30,7 +30,8 @@
     <ItemGroup>
         <PackageReference Include="MinVer" Version="6.0.0" PrivateAssets="all" />
         <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.0.0" PrivateAssets="all" />
-        <AdditionalFiles Include="BannedSymbols.txt" />
+        <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="5.0.0" PrivateAssets="all" />
+        <AdditionalFiles Include="BannedSymbols.txt;PublicAPI.Shipped.txt;PublicAPI.Unshipped.txt" />
     </ItemGroup>
 
 </Project>
