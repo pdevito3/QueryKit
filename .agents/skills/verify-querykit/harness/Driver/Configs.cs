@@ -77,17 +77,17 @@ public static class Configs
         ["upper"] = ("CaseInsensitiveComparison = Upper.",
             () => new QueryKitConfiguration(s => s.CaseInsensitiveComparison = CaseInsensitiveMode.Upper)),
 
-        ["parameterized"] = ("ParameterizeFilterValues = true.",
-            () => new QueryKitConfiguration(s => s.ParameterizeFilterValues = true)),
+        ["constants"] = ("ParameterizeFilterValues = false.",
+            () => new QueryKitConfiguration(s => s.ParameterizeFilterValues = false)),
 
         ["unspecified-datetime"] = ("DateTimeKindForValuesWithoutOffset = Unspecified.",
             () => new QueryKitConfiguration(s => s.DateTimeKindForValuesWithoutOffset = DateTimeKind.Unspecified)),
 
-        ["unspecified-datetime-parameterized"] = ("DateTimeKindForValuesWithoutOffset = Unspecified, ParameterizeFilterValues = true.",
+        ["unspecified-datetime-constants"] = ("DateTimeKindForValuesWithoutOffset = Unspecified, ParameterizeFilterValues = false.",
             () => new QueryKitConfiguration(s =>
             {
                 s.DateTimeKindForValuesWithoutOffset = DateTimeKind.Unspecified;
-                s.ParameterizeFilterValues = true;
+                s.ParameterizeFilterValues = false;
             })),
 
         ["remove-ignored"] = ("IgnoredClauseBehavior = Remove, AllowUnknownProperties = true, Rating PreventFilter.",

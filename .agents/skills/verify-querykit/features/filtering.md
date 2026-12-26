@@ -27,7 +27,7 @@ Preconditions:
 - A run is up and `qk doctor` prints only `ok` lines.
 - The seed data matches `features/README.md`.
 
-- **Compare and case-insensitive contains.** Filter on two conditions. Run `qk run filtering-contains --filter 'Title @=* "salt" && Rating > 3'`. Exit `0`. Both targets give `["Salt Bread"]`. The `sql` contains `WHERE lower(r."Title") LIKE '%salt%' AND r."Rating" > 3`.
+- **Compare and case-insensitive contains.** Filter on two conditions. Run `qk run filtering-contains --filter 'Title @=* "salt" && Rating > 3'`. Exit `0`. Both targets give `["Salt Bread"]`. The `sql` contains `WHERE lower(r."Title") LIKE @ToLower_contains AND r."Rating" > @Value`.
 - **Bounds.** Run `qk run filtering-bounds --filter 'Rating >= 3 && Rating <= 4'`. Both targets give `["Beef Stew", "Salt Bread"]`. Each row is on a bound, so a wrong operator loses a row.
 - **Starts with.** Run `qk run filtering-starts-with --filter 'Title _= "P"'`. Both targets give `["Pancakes", "Plain Water"]`.
 - **Logic and parentheses.** Run `qk run filtering-logic --filter '(IsVegetarian == true && Rating < 2) || Title == "Beef Stew"'`. Both targets give `["Beef Stew", "Plain Water"]`.
@@ -35,7 +35,7 @@ Preconditions:
 - **Null in a list.** Run `qk run filtering-in-null --filter 'Directions ^^ [null, "Whisk and fry"]'`. Both targets give `["Pancakes", "Plain Water"]`. Then run `qk run filtering-not-in-null --filter 'Serving !^^ [null, "Hot"]'`. Both targets give `["Pancakes", "Salt Bread"]`. `Directions ^^ ["null"]` gives `[]`, because quotes mean a text.
 - **In operator with one value.** Run `qk run filtering-in-one-value --filter 'Title ^^ "Pancakes"'`. Both targets give `error.type` `QueryKit.Exceptions.QueryKitParsingException` with `isQueryKitException` true. The message says that the operator needs a list value.
 - **Quoted list form.** Run `qk run filtering-quoted-list --filter 'Title @=* "[a]"'`. Both targets give `[]` with no error, because a quoted `[...]` is a string. Then drive `Title ^^ "[Pancakes, Beef Stew]"`. Both targets give `["Pancakes", "Beef Stew"]`, because the in operators read a quoted `[...]` as a list.
-- **Enum by integer.** Run `qk run filtering-enum --filter 'Visibility == 2'`. Both targets give `["Salt Bread", "Plain Water"]`. The `expression` shows `x.Visibility == Private`.
+- **Enum by integer.** Run `qk run filtering-enum --filter 'Visibility == 2'`. Both targets give `["Salt Bread", "Plain Water"]`. The `sql` contains `@Value='2'`.
 - **Date and null.** Run `qk run filtering-date-null --filter 'CreatedAt >= "2024-03-01T00:00:00Z" && DateOfOrigin != null'`. Both targets give `["Salt Bread"]`.
 - **Null for a Guid.** Run `qk run filtering-nullable-guid --filter 'NextId ==* null'`. Both targets give `["Pancakes", "Beef Stew"]`.
 - **Word that starts with n.** Run `qk run filtering-word-n --filter 'Rating < number'`. Both targets give `["Plain Water"]`.

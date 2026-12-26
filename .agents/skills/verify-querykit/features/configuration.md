@@ -13,9 +13,9 @@ A developer passes a `QueryKitConfiguration` to change how QueryKit reads the in
 - `config-allow-unknown` ignores unknown properties with `AllowUnknownProperties = true`.
 - `config-max-depth` limits the depth of dotted paths with `MaxPropertyDepth`.
 - `config-upper` uses `ToUpper()` for case-insensitive operators with `CaseInsensitiveComparison = CaseInsensitiveMode.Upper`.
-- `config-parameterized` sends filter values as SQL parameters with `ParameterizeFilterValues = true`.
+- `config-constants` writes filter values into the SQL as constants with `ParameterizeFilterValues = false`.
 - `config-datetime-kind` reads a `DateTime` value without an offset as `Unspecified` with `DateTimeKindForValuesWithoutOffset`.
-- `config-remove-ignored` drops an ignored clause instead of replacing it with `True == True`, with `IgnoredClauseBehavior = IgnoredClauseBehavior.Remove`.
+- `config-remove-ignored` drops an ignored clause with `IgnoredClauseBehavior = IgnoredClauseBehavior.Remove`, which is the default.
 - `config-allow-list` limits a filter and a sort to the properties that the configuration names, with `UseAllowList = true`.
 - `config-throw-ignored` throws for a prevented or unknown property in a filter, and for a prevented property in a sort, with `IgnoredClauseBehavior = IgnoredClauseBehavior.Throw`.
 - `config-small-limits` lowers the parse limits with `MaxInputLength` and `MaxNestingDepth`.
@@ -32,7 +32,7 @@ Preconditions:
 
 - A run is up and `qk doctor` prints only `ok` lines.
 - The seed data matches `features/README.md`.
-- `qk configs` lists `aliases`, `loose-names`, `derived`, `custom-operation`, `word-operators`, `hidden-price`, `allow-unknown`, `max-depth-0`, `upper`, `parameterized`, `unspecified-datetime`, `unspecified-datetime-parameterized`, `remove-ignored`, `throw-ignored`, `allow-list`, `small-limits`, and `depth-10`.
+- `qk configs` lists `aliases`, `loose-names`, `derived`, `custom-operation`, `word-operators`, `hidden-price`, `allow-unknown`, `max-depth-0`, `upper`, `constants`, `unspecified-datetime`, `unspecified-datetime-constants`, `remove-ignored`, `throw-ignored`, `allow-list`, `small-limits`, and `depth-10`.
 
 - **Query names.** Run `qk run configuration-query-name --config aliases --filter 'chef == "Julia Child" && name _= "S"'`. Both targets give `["Salt Bread"]`.
 - **Query names that are not identifiers.** Run `qk run configuration-loose-query-names --config loose-names --filter 'recipe-title == "Pancakes" || _stars > 4 || chef name == "Gordon Ramsay"'`. Both targets give `["Pancakes", "Beef Stew"]`.
@@ -44,9 +44,9 @@ Preconditions:
 - **Allow unknown.** Run `qk run configuration-allow-unknown --config allow-unknown --filter 'Nope == 1 && Rating > 3'`. Exit `0`. Both targets give `Pancakes` and `Salt Bread`.
 - **Max depth.** Run `qk run configuration-max-depth --config max-depth-0 --filter 'Author.Name == "Julia Child"'`. Exit `2`. Both targets have `error.type` `QueryKit.Exceptions.QueryKitPropertyDepthExceededException`.
 - **Upper mode.** Run `qk run configuration-upper --config upper --filter 'Title @=* "bread"'`. Both targets give `["Salt Bread"]`. The `sql` contains `upper(r."Title")`.
-- **Parameterized values.** Run `qk run configuration-parameterized --config parameterized --filter 'Title == "Pancakes"'`. Both targets give `["Pancakes"]`. The `sql` contains a `@` parameter instead of the literal `'Pancakes'`.
+- **Values as constants.** Run `qk run configuration-constants --config constants --filter 'Title == "Pancakes"'`. Both targets give `["Pancakes"]`. The `sql` contains the literal `'Pancakes'`. With no `--config`, it contains `@Value`.
 - **Date without an offset, default.** Run `qk run configuration-datetime-utc --filter 'CreatedAt ^^ [2024-01-15T08:00:00]'`. Both targets give `["Pancakes"]`. The same filter on `LocalCreatedAt` fails on Postgres with an Npgsql `ArgumentException`, because the value is `Utc`.
-- **Date without an offset, unspecified.** Run `qk run configuration-datetime-unspecified --config unspecified-datetime --filter 'LocalCreatedAt == "2024-01-15T08:00:00"'`. Both targets give `["Pancakes"]`. The `sql` contains `TIMESTAMP '2024-01-15T08:00:00'`. Repeat with `--config unspecified-datetime-parameterized` and with `'LocalCreatedAt ^^ [2024-01-15T10:00:00+02:00]'`. Both give `["Pancakes"]`.
+- **Date without an offset, unspecified.** Run `qk run configuration-datetime-unspecified --config unspecified-datetime --filter 'LocalCreatedAt == "2024-01-15T08:00:00"'`. Both targets give `["Pancakes"]`. The `sql` contains `@Value='2024-01-15T08:00:00.0000000'`, with no `Z`. Repeat with `--config unspecified-datetime-constants` and with `'LocalCreatedAt ^^ [2024-01-15T10:00:00+02:00]'`. Both give `["Pancakes"]`.
 - **Remove ignored clauses.** Run `qk run configuration-remove-ignored --config remove-ignored --filter 'Rating > 1 && Nope == 1'`. Exit `0`. Both targets give all four recipes. The `expression` has no `True == True`.
 - **Throw for ignored clauses.** Run `qk run configuration-throw-ignored --config throw-ignored --filter 'Rating == 5 || Title == "Pancakes"'`. Exit `2`. Both targets have `error.type` `QueryKit.Exceptions.PreventedPropertyException` with `error.data.PropertyName` `Rating`. Also drive `cost > 1`, `Nope == 1` (`UnknownFilterPropertyException`), and `--sort 'cost desc'`. `Title == "Pancakes"` still gives `["Pancakes"]`.
 - **Allow list.** Run `qk run configuration-allow-list --config allow-list --filter 'Sku == "001"'`. Exit `2`. Both targets have `error.type` `QueryKit.Exceptions.UnknownFilterPropertyException` with `error.data.PropertyName` `Sku`. Also drive `CreatedAt.Year > 2000` and `Author.Id != null` (both unknown), `chef == "Julia Child"` and `Ingredients.Name == "salt"` (both allowed), and `--sort 'Sku desc'` (`SortParsingException`). `Title == Sku` gives `ParsingException`, because `Sku` is not on the list and an unquoted word is not a value.
