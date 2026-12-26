@@ -12,8 +12,8 @@ public class QueryKitSettings
     public const int DefaultMaxNestingDepth = 100;
 
     /// <summary>
-    /// The default limit is 5,000 characters. A long chain of clauses can overflow the stack inside EF Core, which stops
-    /// the process. Set <see cref="MaxInputLength"/> to change the limit, or to <see cref="int.MaxValue"/> to turn it off.
+    /// The default limit is 5,000 characters. A long filter can overflow the stack inside EF Core, which stops the process,
+    /// and the default does not prevent that. If users send the filters, set <see cref="MaxInputLength"/> to 1,000 or less.
     /// </summary>
     public const int DefaultMaxInputLength = 5000;
 

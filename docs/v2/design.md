@@ -544,7 +544,7 @@ The default is 100 because it is below each limit of EF Core that we measured on
 
 These values are not the worst case. In 6 of 60 runs of all integration tests in Debug on net10.0, EF Core overflowed on a 256 KB stack at 100 levels. Two of these runs kept the full stack, with 97 levels on it. A measurement of one query in a process never showed this, also after 2,000 queries or beside other queries. The probable cause is the JIT, which can give `VisitBinary` a larger frame after it optimizes the method. A level then needs about 2.6 KB in place of 1.5 KB. With 180 levels on 512 KB, 30 of 30 such runs passed. So plan with half of the values in the table, and set a limit below 100 for a stack of 256 KB.
 
-The depth does not limit the number of clauses. A long chain of `&&` or `||` is also a deep tree for EF Core, and a chain inside each group multiplies the two. Only `MaxInputLength` limits that. On a stack of 512 KB, 345 clauses of 11 characters overflow, which is 3,791 characters, so the default protects a stack of 1 MB and not each smaller one. The README tells such apps to set a lower limit.
+The depth does not limit the number of clauses. A long chain of `&&` or `||` is also a deep tree for EF Core, and a chain inside each group multiplies the two. Only `MaxInputLength` limits that, and its default does not protect the process. An item of a property list or a sum adds a level with only 3 characters, so 5,000 characters give about 1,660 levels. Such a filter stops the process on a stack of 1 MB, and also on a normal .NET thread on macOS and on Alpine Linux. 1.18.0 has the same fault. The README tells each app that accepts filters from users to set 1,000 or less.
 
 ### 4.6 Culture
 
@@ -580,9 +580,9 @@ EF Core keys its query cache on the tree. A different shape gives different SQL 
 | `adult ^^ [true, false]`, with the derived property `x.Age > 17` | `((x.Age > 17) == True) OrElse ((x.Age > 17) == False)` |
 | `HasConversion<string>` | `x.Email == new Email("a")` |
 | `^^` and SoundsLike, custom operations, property lists | As v1, checked by the recorded corpus (section 8) |
-| An ignored clause | `True == True` |
+| An ignored clause | No clause, or `True` for the filter if no clause remains. `True == True` with `ReplaceWithTrue` |
 
-Unit tests in v1 pin these texts. U5 ran all of them without edits to the expected text. Break 44 then changed the 11 texts that have a text test in a collection.
+The table shows the values as constants (`ParameterizeFilterValues = false`). Unit tests in v1 pin these texts. U5 ran all of them without edits to the expected text. Break 44 then changed the 11 texts that have a text test in a collection.
 
 One node differs without an effect. `x.Id.ToString()` calls `object.ToString` in the tree, because a compiled lambda does so for a `Guid`. v1 looked up `Guid.ToString`. The text, the rows, and the SQL are the same.
 
@@ -1050,7 +1050,7 @@ Configuration:
 36. A filter with more than 100 levels of parentheses throws `QueryKitNestingDepthExceededException`. v1 had no limit by default. The limit applies with no configuration, with `QueryKitConfiguration`, and with a configuration that does not implement `IQueryKitParseLimits`. `MaxNestingDepth` sets another limit, and `int.MaxValue` turns it off.
 64. `ParameterizeFilterValues` is `true` by default, also with no configuration. A filter value is a SQL parameter, and v1 wrote a constant. The rows are the same.
 65. `IgnoredClauseBehavior` is `Remove` by default. `Secret == 1 || Title == "salt"` with a prevented `Secret` finds the rows with the title. v1 replaced the clause with `true` and returned every row.
-66. A `DateTime` or `DateTimeOffset` with no offset is UTC. v1 read a single value in the time zone of the server, and gave a `DateTime` in a list the kind `Unspecified`. For a `DateTimeOffset` property, the rows depended on the server. In memory, the rows of a `DateTime` property do not change, because .NET compares the clock time and ignores the kind. Npgsql refuses both kinds for `timestamptz`. It refuses UTC for `timestamp without time zone`, so an app with such a column must set the kind. `DateTimeKindForValuesWithoutOffset` sets another kind.
+66. A `DateTime` or `DateTimeOffset` with no offset is UTC. v1 read a single value in the time zone of the server, and gave a `DateTime` in a list the kind `Unspecified`. For a `DateTimeOffset` property, the rows depended on the server. For a `DateTime`, v1 changed a single value with an offset to the clock time of the server, and v2 changes it to the clock time in UTC, as v1 did in a list. So the rows can change in memory and on `timestamp without time zone`, if the server is not in UTC. For a `DateTime` with no offset, the rows in memory do not change, because .NET compares the clock time and ignores the kind. `tools/diff.sh` runs in UTC, so it does not show these changes. Npgsql refuses both kinds for `timestamptz`. It refuses UTC for `timestamp without time zone`, so an app with such a column must set the kind. `DateTimeKindForValuesWithoutOffset` sets another kind.
 67. A filter with more than 5,000 characters throws `QueryKitInputLengthExceededException`. v1 had no limit by default. The limit applies in the same cases as break 36, and `int.MaxValue` turns it off.
 
 Two costs are not breaks, but users will see them. Under AOT, a member adds about 2.7 KB to the app (200 types with 10 members each added 5.3 MB). And hot reload does not pick up a new property until the app restarts.

@@ -50,6 +50,27 @@ public class InListQueryCacheTests() : TestBase
         cache.Compilations.Should().Be(1);
     }
 
+    // DateTime.Equals ignores Kind. If one cache entry served both requests, the second would not fail.
+    [Theory]
+    [InlineData("^^")]
+    [InlineData("!^^")]
+    public void datetime_in_lists_that_differ_only_in_kind_do_not_share_a_query(string op)
+    {
+        var cache = new QueryCache(new TestingServiceScope());
+        var input = $"SpecificDateTime {op} [2001-01-01T00:00:00]";
+        var unspecified = new QueryKitConfiguration(settings =>
+        {
+            settings.ParameterizeFilterValues = false;
+            settings.DateTimeKindForValuesWithoutOffset = DateTimeKind.Unspecified;
+        });
+
+        cache.QueryString(input);
+        var act = () => cache.QueryString(input, unspecified);
+
+        act.Should().Throw<ArgumentException>();
+        cache.Compilations.Should().Be(2);
+    }
+
     // The hash of an array covers only its last 8 items. Lists that differ before the last 8 items
     // must still get different hash codes, or each lookup compares them item by item.
     [Theory]
@@ -100,10 +121,10 @@ public class InListQueryCacheTests() : TestBase
 
         public IEnumerable<int> KeyHashCodes => _memoryCache.QueryKeys.Select(key => key.GetHashCode());
 
-        public string QueryString(string input)
+        public string QueryString(string input, QueryKitConfiguration? config = null)
         {
             using var context = new TestingDbContext(_options);
-            return context.People.ApplyQueryKitFilter(input, ConstantMode).ToQueryString();
+            return context.People.ApplyQueryKitFilter(input, config ?? ConstantMode).ToQueryString();
         }
 
         public async Task<List<Guid>> Ids(string input)

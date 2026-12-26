@@ -8,7 +8,8 @@ This version has breaking changes. Read the [migration guide](migration.md) befo
 
 - **Move to .NET 10 or .NET 11.** The package has no other targets. It needs C# 11 or later.
 - **Quote text values in filters.** `Title == salt` throws a `ParsingException`. Write `Title == "salt"`.
-- **Raise `MaxInputLength` if your app sends long filters.** A filter with more than 5,000 characters throws a `QueryKitInputLengthExceededException`. A list of about 127 GUIDs in quotes has this length.
+- **Set `MaxInputLength` to 1,000 or less if your app accepts filters from users.** A long filter can overflow the stack inside EF Core and stop the process. The default of 5,000 characters does not prevent this.
+- **Raise `MaxInputLength` if your app sends long filters that you trust.** A filter with more than 5,000 characters throws a `QueryKitInputLengthExceededException`. A list of about 127 GUIDs in quotes has this length.
 - **Check dates that have no offset.** QueryKit reads them as UTC. If your `DateTime` columns have the type `timestamp without time zone`, set `DateTimeKindForValuesWithoutOffset` to `DateTimeKind.Unspecified`.
 - **Fix the types that the build reports.** A filter needs types that are `internal` or `public`, and members that are `public`.
 - **Register your types if your app is written in F# or Visual Basic.** This needs a small C# project.

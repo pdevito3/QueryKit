@@ -10,7 +10,7 @@ dotnet add package QueryKit
 
 QueryKit needs .NET 10 or .NET 11, and C# 11 or later. It has no other dependencies.
 
-> **If your app accepts filters from users, keep a limit on the length.** A filter with many clauses can overflow the stack inside EF Core and stop the process. QueryKit limits the nested groups and the length by default. On a thread with a small stack, set lower limits. See [Parse Limits](#parse-limits).
+> **If your app accepts filters from users, set `MaxInputLength` to 1,000 or less.** A long filter can overflow the stack inside EF Core and stop the process. The default of 5,000 characters does not prevent this. See [Parse Limits](#parse-limits).
 
 If we wanted to apply a filter to a `DbSet` called `People`, we just have to do something like this:
 
@@ -910,6 +910,8 @@ var config = new QueryKitConfiguration(config =>
 var filterExpression = FilterParser.ParseFilter<Recipe>(input, config);
 ```
 
+With `Unspecified` and `ParameterizeFilterValues = false`, a list that contains `null` fails on a nullable `timestamp without time zone` column. EF Core writes the wrong SQL type for a constant list with a null. The default, SQL parameters, does not have this fault.
+
 A `DateTimeOffset` value is always UTC. With `DateTimeKind.Local`, QueryKit reads a `DateTimeOffset` value without an offset in the server time zone and then converts it to UTC. With the other values, QueryKit reads it as UTC.
 
 #### Ignored Clause Behavior
@@ -933,7 +935,7 @@ var filterExpression = FilterParser.ParseFilter<Recipe>(input, config);
 
 A filter can have up to 5,000 characters and up to 100 levels of nested parentheses. Two settings change these limits. A list of about 127 GUIDs in quotes has 5,000 characters, so an app that sends longer lists needs a higher `MaxInputLength`.
 
-**If your app accepts filters from users, do not turn the limits off.** When a filter or a sort needs more stack than the thread has for the code of QueryKit, QueryKit throws a `ParsingException`. EF Core does not have this protection. It reads the expression tree with recursion, so a deep filter or a long filter can overflow the stack there. The overflow stops the process, and your app cannot catch it. A list with `AsQueryable()` has the same risk.
+**If your app accepts filters from users, set `MaxInputLength` to 1,000 or less.** The default does not prevent the fault that follows. When a filter or a sort needs more stack than the thread has for the code of QueryKit, QueryKit throws a `ParsingException`. EF Core does not have this protection. It reads the expression tree with recursion, so a deep filter or a long filter can overflow the stack there. The overflow stops the process, and your app cannot catch it. A list with `AsQueryable()` has the same risk.
 
 ```csharp
 var config = new QueryKitConfiguration(config =>
@@ -949,7 +951,17 @@ var filterExpression = FilterParser.ParseFilter<Recipe>(input, config);
 
 Before you set a higher `MaxNestingDepth`, check the stack size of the threads that run your queries. In our tests with one clause at each level, EF Core usually overflowed at about 716 levels on a 1 MB stack, 345 levels on a 512 KB stack, and 159 levels on a 256 KB stack. But .NET can optimize the code of EF Core while the app runs, and the same query can then need more stack. In a few test runs, EF Core overflowed at 97 levels on a 256 KB stack. So set a limit of no more than half of these values. On a 256 KB stack, set a limit below the default, such as 50.
 
-`MaxNestingDepth` does not limit a flat chain of `&&` or `||` clauses, but a long chain can also overflow the stack in EF Core. The same is true for a chain inside a group. `MaxInputLength` is the only limit on a chain. The number of clauses that overflows the stack is the same as the number of levels above. On a 512 KB stack, 345 clauses were about 3,791 characters. On a 256 KB stack, 159 clauses were about 1,745 characters. Use no more than half of these values too. Some hosts, such as IIS in-process hosting, run queries on threads with a small stack.
+`MaxNestingDepth` does not limit a flat chain of `&&` or `||` clauses, but a long chain can also overflow the stack in EF Core. The same is true for a chain inside a group. `MaxInputLength` is the only limit on a chain. The number of clauses that overflows the stack is the same as the number of levels above.
+
+A property list and a sum are the shortest chains. Each item of `(Id, Id) == 1` or `(Id + Id) > 1` adds one level and can have only 3 characters. In our tests on a normal .NET thread, a property list of 5,000 characters stopped the process on macOS and on Alpine Linux. On a 1 MB stack, it stopped the process on each system, and about 2,200 characters were the limit on macOS. Use no more than half of the measured values:
+
+| Stack of the thread that runs the query | `MaxInputLength` |
+|---|---|
+| 1 MB or more | 1,000 |
+| 512 KB | 500 |
+| 256 KB | 200 |
+
+Some hosts, such as IIS in-process hosting, run queries on threads with a small stack.
 
 For rows in memory, LINQ reads the rows after `ApplyQueryKitFilter` returns. If your app reads them on a thread with a smaller stack, QueryKit throws an `InsufficientExecutionStackException` there. For a sort with thousands of keys, LINQ itself can overflow the smaller stack.
 
