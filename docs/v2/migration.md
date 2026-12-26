@@ -104,7 +104,7 @@ catch (QueryKitException e)
 QueryKit 2.0 refuses these filters. QueryKit 1.18.0 had no limits by default.
 
 - A filter with more than 100 levels of parentheses throws a `QueryKitNestingDepthExceededException`.
-- A filter with more than 5,000 characters throws a `QueryKitInputLengthExceededException`. A list of about 127 GUIDs has this length.
+- A filter with more than 5,000 characters throws a `QueryKitInputLengthExceededException`. A list of about 127 GUIDs in quotes has this length.
 
 The limits apply when you give no configuration, and when you use `QueryKitConfiguration`. They also apply to your own configuration class, if that class does not implement `IQueryKitParseLimits`.
 
@@ -164,6 +164,8 @@ var refuse = new QueryKitConfiguration(config =>
 ### Check dates that have no offset (break 66)
 
 QueryKit 2.0 reads a `DateTime` value that has no offset as UTC, for example `2024-01-15T08:00:00`. QueryKit 1.18.0 read a single value in the time zone of the server, and a value in a list as `Unspecified`. A `DateTimeOffset` value that has no offset is now UTC too. A value with an offset or a `Z` is the same time as before.
+
+In memory, a filter on a `DateTimeOffset` property can give other rows, if the time zone of the server is not UTC. A filter on a `DateTime` property gives the same rows, because .NET compares only the clock time.
 
 With Npgsql, a filter on a `timestamp with time zone` column now works for these values. QueryKit 1.18.0 threw an `ArgumentException` for each of them.
 

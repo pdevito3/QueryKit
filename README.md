@@ -931,7 +931,7 @@ var filterExpression = FilterParser.ParseFilter<Recipe>(input, config);
 
 #### Parse Limits
 
-A filter can have up to 5,000 characters and up to 100 levels of nested parentheses. Two settings change these limits. A list of about 127 GUIDs has 5,000 characters, so an app that sends longer lists needs a higher `MaxInputLength`.
+A filter can have up to 5,000 characters and up to 100 levels of nested parentheses. Two settings change these limits. A list of about 127 GUIDs in quotes has 5,000 characters, so an app that sends longer lists needs a higher `MaxInputLength`.
 
 **If your app accepts filters from users, do not turn the limits off.** When a filter or a sort needs more stack than the thread has for the code of QueryKit, QueryKit throws a `ParsingException`. EF Core does not have this protection. It reads the expression tree with recursion, so a deep filter or a long filter can overflow the stack there. The overflow stops the process, and your app cannot catch it. A list with `AsQueryable()` has the same risk.
 
