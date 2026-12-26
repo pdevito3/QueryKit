@@ -12,9 +12,10 @@ public class QueryKitSettings
     public const int DefaultMaxNestingDepth = 100;
 
     /// <summary>
-    /// The default input length limit is off. Set <see cref="MaxInputLength"/> to turn the limit on.
+    /// The default limit is 5,000 characters. A long chain of clauses can overflow the stack inside EF Core, which stops
+    /// the process. Set <see cref="MaxInputLength"/> to change the limit, or to <see cref="int.MaxValue"/> to turn it off.
     /// </summary>
-    public const int DefaultMaxInputLength = int.MaxValue;
+    public const int DefaultMaxInputLength = 5000;
 
     public QueryKitPropertyMappings PropertyMappings { get; set; } = new QueryKitPropertyMappings();
     public string EqualsOperator { get; set; } = ComparisonOperator.EqualsOperator().Operator();
@@ -52,16 +53,24 @@ public class QueryKitSettings
     public CaseInsensitiveMode CaseInsensitiveComparison { get; set; } = CaseInsensitiveMode.Lower;
 
     /// <summary>
-    /// When true, filter values are field reads that EF Core sends as SQL parameters. When false (the default),
+    /// When true (the default), filter values are field reads that EF Core sends as SQL parameters. When false,
     /// filter values are constants that EF Core writes into the SQL as literals.
     /// </summary>
-    public bool ParameterizeFilterValues { get; set; }
+    public bool ParameterizeFilterValues { get; set; } = true;
+
+    /// <summary>
+    /// The kind of a <see cref="DateTime"/> filter value that has no offset, for example <c>2024-01-15T08:00:00</c>.
+    /// The default is <see cref="DateTimeKind.Utc"/>, which Npgsql needs for a <c>timestamp with time zone</c> column.
+    /// Use <see cref="DateTimeKind.Unspecified"/> for a <c>timestamp without time zone</c> column. Then a value with
+    /// an offset becomes its UTC time. <see cref="DateTimeKind.Local"/> reads the value in the time zone of the server.
+    /// </summary>
+    public DateTimeKind DateTimeKindForValuesWithoutOffset { get; set; } = DateTimeKind.Utc;
 
     /// <summary>
     /// What the filter parser does with a clause on a prevented or unknown property. The default is
-    /// <see cref="Configuration.IgnoredClauseBehavior.ReplaceWithTrue"/>.
+    /// <see cref="Configuration.IgnoredClauseBehavior.Remove"/>.
     /// </summary>
-    public IgnoredClauseBehavior IgnoredClauseBehavior { get; set; } = IgnoredClauseBehavior.ReplaceWithTrue;
+    public IgnoredClauseBehavior IgnoredClauseBehavior { get; set; } = IgnoredClauseBehavior.Remove;
 
     /// <summary>
     /// When true, a filter or a sort can use only a property that has a Property mapping, a derived property, or a

@@ -9,7 +9,7 @@
 
     <ItemGroup>
         <Compile Include="../Differential/*.cs" Exclude="../Differential/Recorder.cs" />
-        <Compile Include="../../QueryKit.WebApiTestProject/Database/PersonConfiguration.cs" />
+        <Compile Include="../Differential/obj/PersonConfiguration.cs" />
         <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.0" />
     </ItemGroup>
 

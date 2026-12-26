@@ -16,6 +16,7 @@ namespace QueryKit.Harvest
         public static Expression<Func<T, bool>> ParseFilter<T>(string input, IQueryKitConfiguration? config = null,
             [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) where T : class
         {
+            config = V1Configuration.Or(config);
             Recorder.Filter<T>(Site.Of(file, line), input, config, StandardRows.For<T>());
             return QueryKit.FilterParser.ParseFilter<T>(input, config);
         }
@@ -26,6 +27,7 @@ namespace QueryKit.Harvest
         public static List<QueryKit.SortParser.SortExpressionInfo<T>> ParseSort<T>(string input, IQueryKitConfiguration? config = null,
             [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) where T : class
         {
+            config = V1Configuration.Or(config);
             Recorder.Sort<T>(Site.Of(file, line), input, config, StandardRows.For<T>());
             return QueryKit.SortParser.ParseSort<T>(input, config);
         }
@@ -36,6 +38,7 @@ namespace QueryKit.Harvest
         public static IEnumerable<T> ApplyQueryKitFilter<T>(this IEnumerable<T> source, string filter, IQueryKitConfiguration? config = null,
             [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) where T : class
         {
+            config = V1Configuration.Or(config);
             var rows = source.ToList();
             Recorder.Filter(Site.Of(file, line), filter, config, rows);
             return QueryKit.QueryKitExtensions.ApplyQueryKitFilter(rows.AsEnumerable(), filter, config);
@@ -44,6 +47,7 @@ namespace QueryKit.Harvest
         public static IQueryable<T> ApplyQueryKitFilter<T>(this IQueryable<T> source, string filter, IQueryKitConfiguration? config = null,
             [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) where T : class
         {
+            config = V1Configuration.Or(config);
             var rows = source.ToList();
             Recorder.Filter(Site.Of(file, line), filter, config, rows);
             return QueryKit.QueryKitExtensions.ApplyQueryKitFilter(rows.AsQueryable(), filter, config);
@@ -52,6 +56,7 @@ namespace QueryKit.Harvest
         public static IOrderedEnumerable<T> ApplyQueryKitSort<T>(this IEnumerable<T> source, string sort, IQueryKitConfiguration? config = null,
             [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) where T : class
         {
+            config = V1Configuration.Or(config);
             var rows = source.ToList();
             Recorder.Sort(Site.Of(file, line), sort, config, rows);
             return QueryKit.QueryKitExtensions.ApplyQueryKitSort(rows.AsEnumerable(), sort, config);
@@ -60,6 +65,7 @@ namespace QueryKit.Harvest
         public static IOrderedQueryable<T> ApplyQueryKitSort<T>(this IQueryable<T> source, string sort, IQueryKitConfiguration? config = null,
             [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) where T : class
         {
+            config = V1Configuration.Or(config);
             var rows = source.ToList();
             Recorder.Sort(Site.Of(file, line), sort, config, rows);
             return QueryKit.QueryKitExtensions.ApplyQueryKitSort(rows.AsQueryable(), sort, config);
@@ -69,6 +75,7 @@ namespace QueryKit.Harvest
             [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) where T : class
         {
             var rows = source.ToList();
+            data = new QueryKitData { Filters = data.Filters, SortOrder = data.SortOrder, Configuration = data.Configuration ?? V1Configuration.Defaults };
             Recorder.Filter(Site.Of(file, line), data.Filters ?? "", data.Configuration, rows);
             Recorder.Sort(Site.Of(file, line), data.SortOrder ?? "", data.Configuration, rows);
             return QueryKit.QueryKitExtensions.ApplyQueryKit(rows.AsQueryable(), data);

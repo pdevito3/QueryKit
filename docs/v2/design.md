@@ -61,10 +61,10 @@ Every public member of v1.18.0 is in this section. "Same" means the same name, s
 | `IgnoredClauseBehavior` (`ReplaceWithTrue`, `Remove`, `Throw`) | Same | |
 | `IQueryKitConfiguration` (all members) | Same | |
 | `IQueryKitAllowList` (`UseAllowList`) | Same | Merging it into `IQueryKitConfiguration` would break types that implement the interface |
-| `IQueryKitFilterBehavior` (`ParameterizeFilterValues`, `IgnoredClauseBehavior`) | Same | As above |
+| `IQueryKitFilterBehavior` (`ParameterizeFilterValues`, `IgnoredClauseBehavior`, `DateTimeKindForValuesWithoutOffset`) | Same, with one new member | As above. The new member has a default, so a class that implements the interface still compiles. The other two have new defaults (breaks 64 and 65) |
 | `IQueryKitParseLimits` (`MaxNestingDepth`, `MaxInputLength`) | Same | As above |
 | `QueryKitConfiguration` (constructor and all properties) | Same | Consumers subclass it |
-| `QueryKitSettings` (all properties, `Property`, `DerivedProperty`, `CustomOperation`, `DefaultMaxNestingDepth`, `DefaultMaxInputLength`) | Same | `DefaultMaxNestingDepth` is 100 (break 36) |
+| `QueryKitSettings` (all properties, `Property`, `DerivedProperty`, `CustomOperation`, `DefaultMaxNestingDepth`, `DefaultMaxInputLength`) | Same | `DefaultMaxNestingDepth` is 100 (break 36), and `DefaultMaxInputLength` is 5,000 (break 67) |
 | `QueryKitData` (`Filters`, `SortOrder`, `Configuration`) | Same | |
 
 The settings on both `IQueryKitConfiguration` and `QueryKitSettings` are the operator texts (`EqualsOperator`, `NotEqualsOperator`, `GreaterThanOperator`, `LessThanOperator`, `GreaterThanOrEqualOperator`, `LessThanOrEqualOperator`, `ContainsOperator`, `StartsWithOperator`, `EndsWithOperator`, `NotContainsOperator`, `NotStartsWithOperator`, `NotEndsWithOperator`, `InOperator`, `NotInOperator`, `SoundsLikeOperator`, `DoesNotSoundLikeOperator`, `HasCountEqualToOperator`, `HasCountNotEqualToOperator`, `HasCountGreaterThanOperator`, `HasCountLessThanOperator`, `HasCountGreaterThanOrEqualOperator`, `HasCountLessThanOrEqualOperator`, `HasOperator`, and `DoesNotHaveOperator`), `CaseInsensitiveAppendix`, `AndOperator`, `OrOperator`, `AllowUnknownProperties`, `DbContextType`, `MaxPropertyDepth`, `CaseInsensitiveComparison`, and `PropertyMappings`.
@@ -88,7 +88,7 @@ The settings on both `IQueryKitConfiguration` and `QueryKitSettings` are the ope
 | `ComparisonOperator`: `GetByOperatorString`, `Operator()`, `IsCountOperator()`, `IsStringComparisonOperator()`, `CaseInsensitive`, `UsesAll`, `CaseSensitiveAppendix`, `AllPrefix` | Same | Custom operations receive an operator and read these |
 | `GetExpression` on `ComparisonOperator`, `LogicalOperator`, and `ArithmeticOperator` | Same | Each forwards to the code in `Trees/` that builds the same clause for a filter. An operand type with no shape throws `QueryKitMetadataException` |
 | `LogicalOperator`: `AndOperator`, `OrOperator`, `GetByOperatorString`, `Operator()` | Same | |
-| `ArithmeticOperator`: `Symbol`, `Precedence`, `FromSymbol`, `Add`, `Subtract`, `Multiply`, `Divide`, `Modulo` | Same | |
+| `ArithmeticOperator`: `Symbol`, `Precedence`, `FromSymbol`, `Add`, `Subtract`, `Multiply`, `Divide`, `Modulo` | Same. `FromSymbol` is obsolete (break 68) | |
 | The protected constructors of the three classes, and the protected setters of `CaseInsensitive` and `UsesAll` | Removed, and the classes are sealed | Obsolete. No API accepts an operator that a consumer writes. `CustomOperation` is the supported way |
 | From SmartEnum: `Name`, `Value`, `List`, `ToString`, `GetHashCode`, equality, `CompareTo`, `<`, `<=`, `>`, `>=`, `FromName`, `TryFromName`, `FromValue`, `TryFromValue`, and conversions to and from `int` | Same | Declared on the operator classes, with the same overloads. A failed lookup throws `QueryKitParsingException`, because `SmartEnumNotFoundException` is a type of the removed package |
 | From SmartEnum: `When` and `Then` | Removed | They return types of the removed package. A C# `switch` does their work |
@@ -528,7 +528,7 @@ These rules differ from v1 in breaks 2, 8, 29, 37 to 41, 45, 46, 48, and 49. The
 
 ### 4.5 Limits
 
-`MaxInputLength` is checked before the first character is read. `MaxNestingDepth` counts every kind of parenthesis, as in v1, in a field of the reader. `MaxInputLength` stays off by default. `MaxNestingDepth` is 100 by default (break 36).
+`MaxInputLength` is checked before the first character is read. `MaxNestingDepth` counts every kind of parenthesis, as in v1, in a field of the reader. `MaxInputLength` is 5,000 by default (break 67). `MaxNestingDepth` is 100 by default (break 36).
 
 With no limit on the depth, a deep filter can overflow the stack, which ends the process. The reader, the binder, and both builders call `RuntimeHelpers.TryEnsureSufficientExecutionStack` at each group, and throw `ParsingException` when it returns false. For rows in memory, a long path and a long sum are also a deep chain of calls. Section 6.1 describes their guard.
 
@@ -544,16 +544,17 @@ The default is 100 because it is below each limit of EF Core that we measured on
 
 These values are not the worst case. In 6 of 60 runs of all integration tests in Debug on net10.0, EF Core overflowed on a 256 KB stack at 100 levels. Two of these runs kept the full stack, with 97 levels on it. A measurement of one query in a process never showed this, also after 2,000 queries or beside other queries. The probable cause is the JIT, which can give `VisitBinary` a larger frame after it optimizes the method. A level then needs about 2.6 KB in place of 1.5 KB. With 180 levels on 512 KB, 30 of 30 such runs passed. So plan with half of the values in the table, and set a limit below 100 for a stack of 256 KB.
 
-The depth does not limit the number of clauses. A long chain of `&&` or `||` is also a deep tree for EF Core, and a chain inside each group multiplies the two. Only `MaxInputLength` limits that, so the README must tell each app that accepts filters from users to set it.
+The depth does not limit the number of clauses. A long chain of `&&` or `||` is also a deep tree for EF Core, and a chain inside each group multiplies the two. Only `MaxInputLength` limits that. On a stack of 512 KB, 345 clauses of 11 characters overflow, which is 3,791 characters, so the default protects a stack of 1 MB and not each smaller one. The README tells such apps to set a lower limit.
 
 ### 4.6 Culture
 
-Numbers, dates, names, and operator aliases use the invariant culture. Four v1 rules look odd and are kept, because they decide results:
+Numbers, dates, names, and operator aliases use the invariant culture. Three v1 rules look odd and are kept, because they decide results:
 
 - `TimeSpan` parses with the current culture.
 - Case-insensitive text uses `ToLower()` or `ToUpper()` with the current culture.
 - The prefix and suffix operators (`_=`, `!_=`, `_-=`, `!_-=`, and their `*` forms) call `StartsWith(string)` and `EndsWith(string)`, which follow the current culture. In Czech, `ch` is one letter, so `chata` does not start with `c`. The operators `==` and `@=` compare ordinally.
-- A single `DateTime` ending in `Z` is UTC, and any other is local. In a list, a value with no offset keeps the kind `Unspecified`.
+
+A `DateTime` with no offset gets the kind that `DateTimeKindForValuesWithoutOffset` sets, and UTC by default (break 66). A single value, a quoted value, and a value in a list use the same rule.
 
 Values convert from `ReadOnlySpan<char>` through `ISpanParsable<T>`. The library has one closed table of value types, so no `Type` lookup happens for them.
 
@@ -969,6 +970,7 @@ API:
 11. `ComparisonOperator`, `LogicalOperator`, and `ArithmeticOperator` are sealed, and their protected constructors are gone. The `CaseSensitive...` fields are `readonly`.
 12. The five public `QueryKit.Expressions` types are gone.
 13. `QueryKitPropertyMappings.ReplaceAliasesWithPropertyPaths` is gone.
+68. `ArithmeticOperator.FromSymbol` is `[Obsolete]`. QueryKit does not use it. A project that treats warnings as errors must remove the call.
 
 Types that QueryKit can serve:
 
@@ -1044,6 +1046,10 @@ Configuration:
 
 31. An operator that is configured as an empty text is ignored. v1 accepted it, and `a % 1` was then a comparison.
 36. A filter with more than 100 levels of parentheses throws `QueryKitNestingDepthExceededException`. v1 had no limit by default. The limit applies with no configuration, with `QueryKitConfiguration`, and with a configuration that does not implement `IQueryKitParseLimits`. `MaxNestingDepth` sets another limit, and `int.MaxValue` turns it off.
+64. `ParameterizeFilterValues` is `true` by default, also with no configuration. A filter value is a SQL parameter, and v1 wrote a constant. The rows are the same.
+65. `IgnoredClauseBehavior` is `Remove` by default. `Secret == 1 || Title == "salt"` with a prevented `Secret` finds the rows with the title. v1 replaced the clause with `true` and returned every row.
+66. A `DateTime` or `DateTimeOffset` with no offset is UTC. v1 read a single value in the time zone of the server, so the rows depended on the server, and gave a `DateTime` in a list the kind `Unspecified`. Npgsql refuses both kinds for `timestamptz`. It refuses UTC for `timestamp without time zone`, so an app with such a column must set the kind. `DateTimeKindForValuesWithoutOffset` sets another kind.
+67. A filter with more than 5,000 characters throws `QueryKitInputLengthExceededException`. v1 had no limit by default. The limit applies in the same cases as break 36, and `int.MaxValue` turns it off.
 
 Two costs are not breaks, but users will see them. Under AOT, a member adds about 2.7 KB to the app (200 types with 10 members each added 5.3 MB). And hot reload does not pick up a new property until the app restarts.
 

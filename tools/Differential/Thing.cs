@@ -199,5 +199,5 @@ internal static class Configs
         settings.DerivedProperty<Thing>(t => t.FirstName + " " + t.LastName).HasQueryName("fullname").PreventFilter().PreventSort();
     }
 
-    private static QueryKitConfiguration New(Action<QueryKitSettings> settings) => new(settings);
+    private static V1Configuration New(Action<QueryKitSettings> settings) => new(settings);
 }

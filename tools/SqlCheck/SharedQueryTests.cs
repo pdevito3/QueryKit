@@ -37,7 +37,7 @@ public class SharedQueryTests
     [InlineData(false)]
     public void Two_values(bool parameters)
     {
-        var config = new QueryKitConfiguration(x =>
+        var config = new V1Configuration(x =>
         {
             x.ParameterizeFilterValues = parameters;
             x.DbContextType = typeof(WithSoundsLike);

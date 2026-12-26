@@ -8,12 +8,14 @@ This version has breaking changes. Read the [migration guide](migration.md) befo
 
 - **Move to .NET 10 or .NET 11.** The package has no other targets. It needs C# 11 or later.
 - **Quote text values in filters.** `Title == salt` throws a `ParsingException`. Write `Title == "salt"`.
-- **Set `MaxInputLength` if your app accepts filters from users.** A filter with many clauses can overflow the stack inside EF Core and stop the process.
+- **Raise `MaxInputLength` if your app sends long filters.** A filter with more than 5,000 characters throws a `QueryKitInputLengthExceededException`. A list of about 127 GUIDs has this length.
+- **Check dates that have no offset.** QueryKit reads them as UTC. If your `DateTime` columns have the type `timestamp without time zone`, set `DateTimeKindForValuesWithoutOffset` to `DateTimeKind.Unspecified`.
 - **Fix the types that the build reports.** A filter needs types that are `internal` or `public`, and members that are `public`.
 - **Register your types if your app is written in F# or Visual Basic.** This needs a small C# project.
 
 ## New
 
+- `DateTimeKindForValuesWithoutOffset` sets the kind of a date that has no offset.
 - A filter of a small list in memory is much faster, because QueryKit does not compile it. The first row of a typical filter comes after 0.8 us, and after 261 us with 1.18.0. For 100,000 rows, most filters take about the same time as before. The [design](design.md) has all the numbers and how we measured them.
 - QueryKit works in an app that you publish with Native AOT. The app can parse filters and sorts, and it can filter and sort an `IEnumerable<T>`. EF Core cannot run a QueryKit filter under Native AOT, because EF Core does not support dynamic queries there.
 - The `QueryKitType` attribute registers a type that only run-time code names: `[assembly: QueryKitType(typeof(Order))]`.
@@ -23,6 +25,11 @@ This version has breaking changes. Read the [migration guide](migration.md) befo
 
 ## Changed
 
+- Filter values are SQL parameters by default. Set `ParameterizeFilterValues` to `false` to get constants.
+- QueryKit removes a clause on a prevented property, or on an unknown property that you allow. It replaced the clause with `true` before, so an `||` beside it returned every row. Set `IgnoredClauseBehavior` to `ReplaceWithTrue` to get the old result.
+- A date that has no offset is UTC. Before, a single `DateTime` was in the time zone of the server, and a `DateTime` in a list had no time zone.
+- A filter with more than 5,000 characters throws a `QueryKitInputLengthExceededException`. There was no limit by default before. Set `MaxInputLength` to change the limit.
+- `ArithmeticOperator.FromSymbol` is obsolete. QueryKit does not use it.
 - A filter with more than 100 levels of parentheses throws a `QueryKitNestingDepthExceededException`. There was no limit by default before. Set `MaxNestingDepth` to change the limit.
 - `null` for a collection that is not nullable throws a `QueryKitParsingException`. Use `Tags #== 0` to find an empty collection.
 - `^$*` and `!^$*` with `null` throw a `QueryKitParsingException`.

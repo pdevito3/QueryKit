@@ -23,9 +23,10 @@ internal readonly ref struct FilterBinder<TClause, TBuilder> where TBuilder : st
         _filter = filter;
         _nodes = ref nodes;
         _config = config;
-        _ignored = (config as IQueryKitFilterBehavior)?.IgnoredClauseBehavior ?? IgnoredClauseBehavior.ReplaceWithTrue;
+        var behavior = config as IQueryKitFilterBehavior;
+        _ignored = behavior?.IgnoredClauseBehavior ?? IgnoredClauseBehavior.Remove;
         _paths = new PathBinder(row, config);
-        _values = new ValueBinder(filter, in nodes);
+        _values = new ValueBinder(filter, in nodes, behavior?.DateTimeKindForValuesWithoutOffset ?? DateTimeKind.Utc);
         _builder = builder;
     }
 

@@ -14,7 +14,7 @@ internal static class ValueReaders
     /// <exception cref="FormatException">The text is not a value of the type.</exception>
     /// <exception cref="OverflowException">The number does not fit the type.</exception>
     /// <exception cref="ArgumentException">The text is not a name of the enum.</exception>
-    public static object Read(Type type, ReadOnlySpan<char> text, bool inList)
+    public static object Read(Type type, ReadOnlySpan<char> text, bool inList, DateTimeKind withoutOffset)
     {
         if (type.IsEnum)
         {
@@ -38,9 +38,9 @@ internal static class ValueReaders
             TypeCode.Single => float.Parse(text, culture),
             TypeCode.Double => double.Parse(text, culture),
             TypeCode.Decimal => decimal.Parse(text, culture),
-            TypeCode.DateTime => ReadDateTime(text, inList),
+            TypeCode.DateTime => ReadDateTime(text, withoutOffset),
             _ when type == typeof(Guid) => Guid.Parse(text),
-            _ when type == typeof(DateTimeOffset) => ReadDateTimeOffset(text, inList),
+            _ when type == typeof(DateTimeOffset) => ReadDateTimeOffset(text, withoutOffset),
             _ when type == typeof(DateOnly) => DateOnly.Parse(text, culture),
             _ when type == typeof(TimeOnly) => ReadTimeOnly(text, inList),
             _ when type == typeof(TimeSpan) => TimeSpan.Parse(text),
@@ -48,25 +48,37 @@ internal static class ValueReaders
         };
     }
 
-    // A single value with no offset is local. In a list it has no kind.
-    private static DateTime ReadDateTime(ReadOnlySpan<char> text, bool inList)
+    /// <summary>
+    /// Reads a date and a time. Without an offset, the value has the kind <paramref name="withoutOffset"/>.
+    /// With an offset, it changes to local time for <c>Local</c>, and to UTC for the other kinds.
+    /// </summary>
+    public static bool TryReadDateTime(ReadOnlySpan<char> text, DateTimeKind withoutOffset, out DateTime value)
     {
-        if (inList)
-        {
-            return DateTime.Parse(text, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal);
-        }
-
-        return text.EndsWith("Z")
-            ? DateTime.SpecifyKind(DateTime.Parse(text, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal), DateTimeKind.Utc)
-            : DateTime.Parse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal);
+        var isRead = DateTime.TryParse(text, CultureInfo.InvariantCulture, Styles(withoutOffset), out value);
+        value = WithKind(value, withoutOffset);
+        return isRead;
     }
+
+    private static DateTime ReadDateTime(ReadOnlySpan<char> text, DateTimeKind withoutOffset)
+        => WithKind(DateTime.Parse(text, CultureInfo.InvariantCulture, Styles(withoutOffset)), withoutOffset);
+
+    private static DateTimeStyles Styles(DateTimeKind withoutOffset) => withoutOffset switch
+    {
+        DateTimeKind.Local => DateTimeStyles.AssumeLocal,
+        DateTimeKind.Unspecified => DateTimeStyles.AdjustToUniversal,
+        _ => DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal
+    };
+
+    // .NET gives the kind Utc to a value with an offset
+    private static DateTime WithKind(DateTime value, DateTimeKind withoutOffset)
+        => withoutOffset == DateTimeKind.Unspecified ? DateTime.SpecifyKind(value, DateTimeKind.Unspecified) : value;
 
     // Npgsql accepts a DateTimeOffset only with the offset 0. The UTC value is the same instant.
-    private static DateTimeOffset ReadDateTimeOffset(ReadOnlySpan<char> text, bool inList)
-    {
-        var style = inList ? DateTimeStyles.None : text.EndsWith("Z") ? DateTimeStyles.AdjustToUniversal : DateTimeStyles.AssumeLocal;
-        return DateTimeOffset.Parse(text, CultureInfo.InvariantCulture, style).ToUniversalTime();
-    }
+    private static DateTimeOffset ReadDateTimeOffset(ReadOnlySpan<char> text, DateTimeKind withoutOffset)
+        => DateTimeOffset.Parse(
+            text,
+            CultureInfo.InvariantCulture,
+            withoutOffset == DateTimeKind.Local ? DateTimeStyles.AssumeLocal : DateTimeStyles.AssumeUniversal).ToUniversalTime();
 
     // A single value has microseconds, the precision of a database.
     private static TimeOnly ReadTimeOnly(ReadOnlySpan<char> text, bool inList)

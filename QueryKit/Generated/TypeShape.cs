@@ -47,7 +47,7 @@ public abstract class TypeShape
     internal virtual Type OrNull => Type;
 
     /// <summary>Reads a value from a filter. Throws the exception of the parse method of the type.</summary>
-    internal abstract object Parse(ReadOnlySpan<char> text, bool inList);
+    internal abstract object Parse(ReadOnlySpan<char> text, bool inList, DateTimeKind withoutOffset);
 
     /// <summary>True for a type that <c>HasConversion&lt;string&gt;</c> can build from a text.</summary>
     internal abstract bool HasTextConstructor { get; }
@@ -127,8 +127,8 @@ public class TypeShape<T>(
 
     internal override MethodCallExpression Contains(Expression list, Expression item) => ItemCalls<T>.Contains(list, item);
 
-    internal override object Parse(ReadOnlySpan<char> text, bool inList)
-        => Read is { } read && read(text, out var value) ? value! : ValueReaders.Read(typeof(T), text, inList);
+    internal override object Parse(ReadOnlySpan<char> text, bool inList, DateTimeKind withoutOffset)
+        => Read is { } read && read(text, out var value) ? value! : ValueReaders.Read(typeof(T), text, inList, withoutOffset);
 
     internal override bool HasTextConstructor => FromText is not null;
 

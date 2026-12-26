@@ -4,6 +4,7 @@
 # Usage: ./sql.sh [folder with v1-harvest.jsonl]
 set -euo pipefail
 cd "$(dirname "$0")"
+export TZ=UTC # v1 reads a date with no offset in the time zone of the machine
 v1=$(cd "${1:-results}" && pwd)
 out=${QK_RESULTS:-$PWD/results}
 mkdir -p "$out"

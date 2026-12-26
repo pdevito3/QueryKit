@@ -10,11 +10,12 @@ using WebApiTestProject.Entities.Recipes;
 public class PropertyResolverTests
 {
     [Fact]
-    public void unknown_property_clause_is_true_equals_true_by_default()
+    public void unknown_property_clause_is_true_equals_true_when_replaced_with_true()
     {
         var input = """Nope == "x" || Age > 100""";
         var config = new QueryKitConfiguration(config =>
         {
+            config.IgnoredClauseBehavior = IgnoredClauseBehavior.ReplaceWithTrue;
             config.AllowUnknownProperties = true;
         });
 
@@ -24,11 +25,12 @@ public class PropertyResolverTests
     }
 
     [Fact]
-    public void prevented_property_clause_is_true_equals_true_by_default()
+    public void prevented_property_clause_is_true_equals_true_when_replaced_with_true()
     {
         var input = """FirstName == "Ann" || Title == "s" """;
         var config = new QueryKitConfiguration(config =>
         {
+            config.IgnoredClauseBehavior = IgnoredClauseBehavior.ReplaceWithTrue;
             config.Property<TestingPerson>(x => x.Title!).PreventFilter();
         });
 
@@ -49,7 +51,7 @@ public class PropertyResolverTests
 
         var filterExpression = FilterParser.ParseFilter<TestingPerson>(input, config);
 
-        filterExpression.ToDisplayString().Should().Be("x => (True == True)");
+        filterExpression.ToDisplayString().Should().Be("x => True");
     }
 
     [Fact]
@@ -68,11 +70,12 @@ public class PropertyResolverTests
     }
 
     [Fact]
-    public void property_list_with_only_prevented_properties_is_true_by_default()
+    public void property_list_with_only_prevented_properties_is_true_when_replaced_with_true()
     {
         var input = """(Title, FirstName) == "x" || Age > 100""";
         var config = new QueryKitConfiguration(config =>
         {
+            config.IgnoredClauseBehavior = IgnoredClauseBehavior.ReplaceWithTrue;
             config.Property<TestingPerson>(x => x.Title!).PreventFilter();
             config.Property<TestingPerson>(x => x.FirstName!).PreventFilter();
         });
@@ -1021,7 +1024,7 @@ public class PropertyResolverTests
     }
 
     [Fact]
-    public void non_public_member_is_ignored_when_unknown_properties_are_allowed()
+    public void non_public_member_clause_is_removed_when_unknown_properties_are_allowed()
     {
         var input = """secretRank > 100 || Rating == 1""";
         var config = new QueryKitConfiguration(config =>
@@ -1031,7 +1034,7 @@ public class PropertyResolverTests
 
         var filterExpression = FilterParser.ParseFilter<MemberLookupModel>(input, config);
 
-        filterExpression.ToDisplayString().Should().Be("x => ((True == True) OrElse (x.Rating == 1))");
+        filterExpression.ToDisplayString().Should().Be("x => (x.Rating == 1)");
     }
 
     [Fact]
@@ -1071,11 +1074,12 @@ public class PropertyResolverTests
     }
 
     [Fact]
-    public void indexer_clause_is_true_equals_true_when_unknown_properties_are_allowed()
+    public void indexer_clause_is_true_equals_true_when_replaced_with_true()
     {
         var input = """Item == "x" """;
         var config = new QueryKitConfiguration(config =>
         {
+            config.IgnoredClauseBehavior = IgnoredClauseBehavior.ReplaceWithTrue;
             config.AllowUnknownProperties = true;
         });
 

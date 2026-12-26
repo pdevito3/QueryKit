@@ -69,6 +69,7 @@ QueryKit.Configuration.IQueryKitConfiguration.SoundsLikeOperator.set -> void
 QueryKit.Configuration.IQueryKitConfiguration.StartsWithOperator.get -> string!
 QueryKit.Configuration.IQueryKitConfiguration.StartsWithOperator.set -> void
 QueryKit.Configuration.IQueryKitFilterBehavior
+QueryKit.Configuration.IQueryKitFilterBehavior.DateTimeKindForValuesWithoutOffset.get -> System.DateTimeKind
 QueryKit.Configuration.IQueryKitFilterBehavior.IgnoredClauseBehavior.get -> QueryKit.Configuration.IgnoredClauseBehavior
 QueryKit.Configuration.IQueryKitFilterBehavior.ParameterizeFilterValues.get -> bool
 QueryKit.Configuration.IQueryKitParseLimits
@@ -89,6 +90,8 @@ QueryKit.Configuration.QueryKitConfiguration.CaseInsensitiveComparison.get -> Qu
 QueryKit.Configuration.QueryKitConfiguration.CaseInsensitiveComparison.set -> void
 QueryKit.Configuration.QueryKitConfiguration.ContainsOperator.get -> string!
 QueryKit.Configuration.QueryKitConfiguration.ContainsOperator.set -> void
+QueryKit.Configuration.QueryKitConfiguration.DateTimeKindForValuesWithoutOffset.get -> System.DateTimeKind
+QueryKit.Configuration.QueryKitConfiguration.DateTimeKindForValuesWithoutOffset.set -> void
 QueryKit.Configuration.QueryKitConfiguration.DbContextType.get -> System.Type?
 QueryKit.Configuration.QueryKitConfiguration.DbContextType.set -> void
 QueryKit.Configuration.QueryKitConfiguration.DoesNotHaveOperator.get -> string!
@@ -173,6 +176,8 @@ QueryKit.Configuration.QueryKitSettings.CaseInsensitiveComparison.set -> void
 QueryKit.Configuration.QueryKitSettings.ContainsOperator.get -> string!
 QueryKit.Configuration.QueryKitSettings.ContainsOperator.set -> void
 QueryKit.Configuration.QueryKitSettings.CustomOperation<TModel>(System.Linq.Expressions.Expression<System.Func<TModel, QueryKit.Operators.ComparisonOperator!, object!, bool>!>! operationExpression) -> QueryKit.QueryKitCustomOperationMapping<TModel>!
+QueryKit.Configuration.QueryKitSettings.DateTimeKindForValuesWithoutOffset.get -> System.DateTimeKind
+QueryKit.Configuration.QueryKitSettings.DateTimeKindForValuesWithoutOffset.set -> void
 QueryKit.Configuration.QueryKitSettings.DbContextType.get -> System.Type?
 QueryKit.Configuration.QueryKitSettings.DbContextType.set -> void
 QueryKit.Configuration.QueryKitSettings.DerivedProperty<TModel>(System.Linq.Expressions.Expression<System.Func<TModel, object!>!>? propertySelector) -> QueryKit.QueryKitPropertyMapping<TModel>!
@@ -426,7 +431,7 @@ QueryKit.SortParser.SortExpressionInfo<T>.SortExpressionInfo() -> void
 abstract QueryKit.Generated.MemberShape.Shape.get -> QueryKit.Generated.TypeShape!
 abstract QueryKit.Generated.Step.Test(object? row) -> bool
 abstract QueryKit.Generated.TypeShape.Type.get -> System.Type!
-const QueryKit.Configuration.QueryKitSettings.DefaultMaxInputLength = 2147483647 -> int
+const QueryKit.Configuration.QueryKitSettings.DefaultMaxInputLength = 5000 -> int
 const QueryKit.Configuration.QueryKitSettings.DefaultMaxNestingDepth = 100 -> int
 const QueryKit.Operators.ComparisonOperator.AllPrefix = '%' -> char
 const QueryKit.Operators.ComparisonOperator.CaseSensitiveAppendix = '*' -> char

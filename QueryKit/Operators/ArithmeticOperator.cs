@@ -25,6 +25,7 @@ public sealed class ArithmeticOperator
     public static ArithmeticOperator Divide { get; } = new("/", 2, ExpressionType.Divide);
     public static ArithmeticOperator Modulo { get; } = new("%", 2, ExpressionType.Modulo);
 
+    [Obsolete("QueryKit does not use FromSymbol. The next major version removes it.")]
     public static ArithmeticOperator? FromSymbol(string symbol) => symbol switch
     {
         "+" => Add,

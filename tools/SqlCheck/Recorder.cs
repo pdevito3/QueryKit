@@ -19,10 +19,10 @@ internal static class Recorder
     public static int Written { get; private set; }
 
     public static void Filter<T>(string id, string input, IQueryKitConfiguration? config, IReadOnlyList<T>? rows) where T : class
-        => Run<T>(id, "filter", input, query => Real.ApplyQueryKitFilter(query, input, config));
+        => Run<T>(id, "filter", input, query => Real.ApplyQueryKitFilter(query, input, V1Configuration.Or(config)));
 
     public static void Sort<T>(string id, string input, IQueryKitConfiguration? config, IReadOnlyList<T>? rows) where T : class
-        => Run<T>(id, "sort", input, query => Real.ApplyQueryKitSort(query, input, config));
+        => Run<T>(id, "sort", input, query => Real.ApplyQueryKitSort(query, input, V1Configuration.Or(config)));
 
     private static void Run<T>(string id, string kind, string input, Func<IQueryable<T>, IQueryable<T>> apply) where T : class
     {

@@ -246,7 +246,9 @@ public class LargeListFilterTests
     {
         var filter = "Age >= 0" + string.Concat(Enumerable.Repeat(" && Age >= 0", 10_000));
 
-        var test = RowFilter.Create<Person>(filter, null, compile: true);
+        var config = new QueryKitConfiguration(settings => settings.MaxInputLength = int.MaxValue);
+
+        var test = RowFilter.Create<Person>(filter, config, compile: true);
 
         Compiles(test).Should().BeFalse();
         People(3).Count(test).Should().Be(3);

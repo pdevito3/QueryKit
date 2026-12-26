@@ -4,6 +4,7 @@
 # runs compiled code.
 set -euo pipefail
 cd "$(dirname "$0")"
+export TZ=UTC # v1 reads a date with no offset in the time zone of the machine
 out=${QK_RESULTS:-$PWD/results}
 mkdir -p "$out"
 ./harvest.sh

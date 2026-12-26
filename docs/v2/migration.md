@@ -9,7 +9,7 @@ The methods that you call are the same: `ApplyQueryKitFilter`, `ApplyQueryKitSor
 1. Check the target framework and the C# version of each project that uses QueryKit. See [Target .NET 10 or .NET 11](#target-net-10-or-net-11-break-1).
 2. Update the package, and build. The build reports a type that QueryKit cannot read, and gives the fix.
 3. Search your front end, your saved filters, and your tests for filters with unquoted text. See [Quote text values](#quote-text-values-break-2).
-4. Set `MaxInputLength` if your app accepts filters from users. See [Limit the depth and the length of a filter](#limit-the-depth-and-the-length-of-a-filter-breaks-25-and-36).
+4. Look for filters with more than 5,000 characters, for example a long list of ids. See [Limit the depth and the length of a filter](#limit-the-depth-and-the-length-of-a-filter-breaks-25-36-and-67).
 5. Run your tests. Call each endpoint that takes a filter at least once, because a type that only run-time code picks fails at run time and not in the build.
 6. Read the other sections for the features that your app uses.
 
@@ -99,24 +99,28 @@ catch (QueryKitException e)
 }
 ```
 
-### Limit the depth and the length of a filter (breaks 25 and 36)
+### Limit the depth and the length of a filter (breaks 25, 36, and 67)
 
-QueryKit 2.0 refuses a filter that has more than 100 levels of parentheses. It throws a `QueryKitNestingDepthExceededException`. QueryKit 1.18.0 had no limit by default.
+QueryKit 2.0 refuses these filters. QueryKit 1.18.0 had no limits by default.
 
-The limit applies when you give no configuration, and when you use `QueryKitConfiguration`. It also applies to your own configuration class, if that class does not implement `IQueryKitParseLimits`.
+- A filter with more than 100 levels of parentheses throws a `QueryKitNestingDepthExceededException`.
+- A filter with more than 5,000 characters throws a `QueryKitInputLengthExceededException`. A list of about 127 GUIDs has this length.
 
-If your app needs deeper filters, set a higher limit:
+The limits apply when you give no configuration, and when you use `QueryKitConfiguration`. They also apply to your own configuration class, if that class does not implement `IQueryKitParseLimits`.
+
+If your app needs deeper or longer filters, set higher limits:
 
 ```csharp
 var deeper = new QueryKitConfiguration(config =>
 {
 	config.MaxNestingDepth = 200;
+	config.MaxInputLength = 20_000;
 });
 ```
 
-To turn the limit off, use `int.MaxValue`. With a higher limit or no limit, a deep filter can stop the process inside EF Core, or inside .NET for a list with `AsQueryable()`. Your app cannot catch that. When a filter or a sort needs more stack than the thread has for the code of QueryKit, QueryKit throws a `ParsingException`. For rows in memory, it throws an `InsufficientExecutionStackException` if a thread with a smaller stack reads the rows. QueryKit 1.18.0 stopped the process in both cases.
+To turn a limit off, use `int.MaxValue`. With a higher limit or no limit, a deep or long filter can stop the process inside EF Core, or inside .NET for a list with `AsQueryable()`. Your app cannot catch that. When a filter or a sort needs more stack than the thread has for the code of QueryKit, QueryKit throws a `ParsingException`. For rows in memory, it throws an `InsufficientExecutionStackException` if a thread with a smaller stack reads the rows. QueryKit 1.18.0 stopped the process in both cases.
 
-The limit does not count clauses. A long chain of `&&` or `||` can still stop the process inside EF Core, and `MaxInputLength` is off by default. If your app accepts filters from users, set it:
+`MaxNestingDepth` does not count clauses. A long chain of `&&` or `||` can stop the process inside EF Core on a thread with a small stack, and only `MaxInputLength` limits the chain. If your app runs queries on threads with a stack of 512 KB or less, set a lower limit:
 
 ```csharp
 var limits = new QueryKitConfiguration(config =>
@@ -125,7 +129,54 @@ var limits = new QueryKitConfiguration(config =>
 });
 ```
 
-A filter over this limit throws a `QueryKitInputLengthExceededException`.
+### Expect SQL parameters (break 64)
+
+QueryKit 2.0 sends each filter value as a SQL parameter. QueryKit 1.18.0 wrote the values into the SQL as constants, unless you set `ParameterizeFilterValues`. The rows are the same. EF Core and the database can now use one query plan for filters that differ only in their values.
+
+Update each test that compares the text of the SQL, or the text of the expression tree. If a query needs constants, for example for a partial index, turn the parameters off:
+
+```csharp
+var constants = new QueryKitConfiguration(config =>
+{
+	config.ParameterizeFilterValues = false;
+});
+```
+
+### Check filters on prevented and unknown properties (break 65)
+
+This change applies to a clause on a property that has `PreventFilter`. It also applies to a clause on an unknown property, if `AllowUnknownProperties` is `true`. QueryKit 1.18.0 replaced such a clause with `true`. QueryKit 2.0 removes it.
+
+| Filter, when `Secret` is prevented | 1.18.0 | 2.0 |
+| --- | --- | --- |
+| `Secret == 1 \|\| Title == "salt"` | Every row | The rows with the title `salt` |
+| `Secret == 1 && Title == "salt"` | The rows with the title `salt` | The same |
+| `Secret == 1` | Every row | The same |
+
+To get the old result, set `IgnoredClauseBehavior` to `ReplaceWithTrue`. To refuse the filter, set it to `Throw`:
+
+```csharp
+var refuse = new QueryKitConfiguration(config =>
+{
+	config.IgnoredClauseBehavior = IgnoredClauseBehavior.Throw;
+});
+```
+
+### Check dates that have no offset (break 66)
+
+QueryKit 2.0 reads a `DateTime` value that has no offset as UTC, for example `2024-01-15T08:00:00`. QueryKit 1.18.0 read a single value in the time zone of the server, and a value in a list as `Unspecified`. A `DateTimeOffset` value that has no offset is now UTC too. A value with an offset or a `Z` is the same time as before.
+
+With Npgsql, a filter on a `timestamp with time zone` column now works for these values. QueryKit 1.18.0 threw an `ArgumentException` for each of them.
+
+But Npgsql refuses a UTC value for a `timestamp without time zone` column. If your `DateTime` columns have this type, set the kind to `Unspecified`:
+
+```csharp
+var dates = new QueryKitConfiguration(config =>
+{
+	config.DateTimeKindForValuesWithoutOffset = DateTimeKind.Unspecified;
+});
+```
+
+If your columns hold the local time of the server, use `DateTimeKind.Local`.
 
 ## Changes that depend on your types
 
@@ -497,6 +548,10 @@ To get the expression of an arithmetic filter, call `FilterParser.ParseFilter<T>
 `QueryKitPropertyMappings.ReplaceAliasesWithPropertyPaths` does not exist. QueryKit does not change the text of a filter to resolve a query name.
 
 Pass the filter with its query names to `ApplyQueryKitFilter` or `ParseFilter`, together with the configuration.
+
+### Remove calls to `ArithmeticOperator.FromSymbol` (break 68)
+
+The method still works, but it is obsolete, and the build gives the warning `CS0618`. QueryKit does not use it. If your build treats warnings as errors, remove the call. Use the fields instead, such as `ArithmeticOperator.Add`.
 
 ### Set a text for each operator (break 31)
 

@@ -27,6 +27,7 @@ internal static class Recorder
 
     public static void Filter<T>(string id, string input, IQueryKitConfiguration? config, IReadOnlyList<T>? rows) where T : class
     {
+        config = V1Configuration.Or(config);
         var seen = new JsonObject();
         Expression<Func<T, bool>>? filter = null;
         string? large = null;
@@ -73,6 +74,7 @@ internal static class Recorder
 
     public static void Sort<T>(string id, string input, IQueryKitConfiguration? config, IReadOnlyList<T>? rows) where T : class
     {
+        config = V1Configuration.Or(config);
         var seen = new JsonObject();
         try
         {

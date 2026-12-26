@@ -18,7 +18,7 @@ public static class FilterParser
     public static Expression<Func<T, bool>> ParseFilter<T>(string input, IQueryKitConfiguration? config = null)
     {
         var row = Expression.Parameter(typeof(T), "x");
-        var builder = new TreeBuilder(row, config is IQueryKitFilterBehavior { ParameterizeFilterValues: true });
+        var builder = new TreeBuilder(row, (config as IQueryKitFilterBehavior)?.ParameterizeFilterValues ?? true);
         return Expression.Lambda<Func<T, bool>>(
             FilterBinder<Expression, TreeBuilder>.Bind(input, QueryKitMetadata.Of<T>(), config, builder), row);
     }

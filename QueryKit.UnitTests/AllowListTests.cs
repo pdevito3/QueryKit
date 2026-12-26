@@ -59,7 +59,7 @@ public class AllowListTests
         });
 
         Rows().ApplyQueryKitFilter("""Secret == "x" || Title == "abc" """, ignore).ToList()
-            .Select(x => x.Title).Should().BeEquivalentTo("abc", "xyz");
+            .Select(x => x.Title).Should().Equal("abc");
         var act = () => Rows().ApplyQueryKitFilter("""Secret == "x" """, refuse).ToList();
         act.Should().Throw<UnknownFilterPropertyException>().Which.PropertyName.Should().Be("Secret");
     }

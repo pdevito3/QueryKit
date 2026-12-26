@@ -9,7 +9,7 @@ public class StackLimitTests
 {
     private static readonly int[] StackSizes = [256 * 1024, 512 * 1024, 1536 * 1024];
 
-    private static readonly QueryKitConfiguration NoDepthLimit = new(settings => settings.MaxNestingDepth = int.MaxValue);
+    private static readonly QueryKitConfiguration NoLimits = new(settings => (settings.MaxNestingDepth, settings.MaxInputLength) = (int.MaxValue, int.MaxValue));
 
     // Each entry reads the rows through another chain of calls
     private static readonly Dictionary<string, Func<int, string>> Filters = new()
@@ -48,7 +48,7 @@ public class StackLimitTests
     {
         var count = 0;
 
-        OnThread(stackSize, () => count = Rows().ApplyQueryKitFilter(Filters[filter](100), NoDepthLimit).Count()).Should().BeNull();
+        OnThread(stackSize, () => count = Rows().ApplyQueryKitFilter(Filters[filter](100), NoLimits).Count()).Should().BeNull();
 
         count.Should().Be(1);
     }
@@ -56,14 +56,14 @@ public class StackLimitTests
     [Theory]
     [MemberData(nameof(FilterCases))]
     public void a_filter_that_needs_too_much_stack_throws_when_QueryKit_builds_it(string filter, int stackSize)
-        => OnThread(stackSize, () => Rows().ApplyQueryKitFilter(Filters[filter](TooLong(stackSize)), NoDepthLimit)).Should().BeOfType<ParsingException>();
+        => OnThread(stackSize, () => Rows().ApplyQueryKitFilter(Filters[filter](TooLong(stackSize)), NoLimits)).Should().BeOfType<ParsingException>();
 
     [Theory]
     [MemberData(nameof(FilterCases))]
     public void a_filter_throws_when_the_thread_that_reads_the_rows_has_too_little_stack(string filter, int stackSize)
     {
         var rows = Enumerable.Empty<Node>();
-        OnThread(256 * 1024 * 1024, () => rows = Rows().ApplyQueryKitFilter(Filters[filter](TooLong(stackSize)), NoDepthLimit)).Should().BeNull();
+        OnThread(256 * 1024 * 1024, () => rows = Rows().ApplyQueryKitFilter(Filters[filter](TooLong(stackSize)), NoLimits)).Should().BeNull();
 
         OnThread(stackSize, () => rows.Count()).Should().BeOfType<InsufficientExecutionStackException>();
     }
@@ -114,7 +114,7 @@ public class StackLimitTests
     [MemberData(nameof(FilterCases))]
     public void an_expression_tree_of_any_length_needs_little_stack(string filter, int stackSize)
     {
-        var error = OnThread(stackSize, () => FilterParser.ParseFilter<Node>(Filters[filter](TooLong(stackSize)), NoDepthLimit));
+        var error = OnThread(stackSize, () => FilterParser.ParseFilter<Node>(Filters[filter](TooLong(stackSize)), NoLimits));
 
         // Only parentheses need stack
         (error is null || filter == "arithmetic in parentheses" && error is ParsingException).Should().BeTrue();

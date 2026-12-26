@@ -10,7 +10,7 @@ dotnet add package QueryKit
 
 QueryKit needs .NET 10 or .NET 11, and C# 11 or later. It has no other dependencies.
 
-> **If your app accepts filters from users, set `MaxInputLength`.** A filter with many clauses can overflow the stack inside EF Core and stop the process. QueryKit limits the nested groups by default, but not the length. See [Parse Limits](#parse-limits).
+> **If your app accepts filters from users, keep a limit on the length.** A filter with many clauses can overflow the stack inside EF Core and stop the process. QueryKit limits the nested groups and the length by default. On a thread with a small stack, set lower limits. See [Parse Limits](#parse-limits).
 
 If we wanted to apply a filter to a `DbSet` called `People`, we just have to do something like this:
 
@@ -286,6 +286,7 @@ Property list grouping is particularly useful for:
   * `DateTime`: `var filterInput = """Birthday == "2022-07-01" """;`
     * `var filterInput = """Birthday == "2022-07-01T00:00:03" """;` 
     * `var filterInput = """Birthday == "2022-07-01T00:00:03+01:00" """;` 
+    * QueryKit reads a value without an offset, for example `"2022-07-01T00:00:03"`, as UTC. A value with an offset becomes its UTC time. For a `timestamp without time zone` column, see [Date and Time Values Without an Offset](#date-and-time-values-without-an-offset).
 
   * `TimeOnly`: 
     * `var filterInput = """Time == "12:30:00" """;`
@@ -879,38 +880,60 @@ The limit applies to every property path in a filter, also to a property path in
 
 #### Parameterize Filter Values
 
-By default (`ParameterizeFilterValues = false`), QueryKit writes each filter value into the SQL as a literal constant. Set `ParameterizeFilterValues` to `true` to send filter values as SQL parameters instead. Parameters let EF Core reuse one compiled query and one database plan across calls that differ only in their filter values.
+By default (`ParameterizeFilterValues = true`), QueryKit sends filter values as SQL parameters. Parameters let EF Core reuse one compiled query and one database plan across calls that differ only in their filter values. Set `ParameterizeFilterValues` to `false` to write each filter value into the SQL as a literal constant.
 
 ```csharp
 var config = new QueryKitConfiguration(config =>
 {
-    config.ParameterizeFilterValues = true;
+    config.ParameterizeFilterValues = false;
 });
 var filterExpression = FilterParser.ParseFilter<Recipe>(input, config);
 ```
 
+#### Date and Time Values Without an Offset
+
+`DateTimeKindForValuesWithoutOffset` sets the `DateTimeKind` of a `DateTime` filter value that has no offset, for example `"2024-01-15T08:00:00"`. The setting applies to a single value, a quoted value, a value in a `^^` list, and a custom operation value.
+
+| Value | A value without an offset | A value with an offset | Use it for |
+|---|---|---|---|
+| `DateTimeKind.Utc` (default) | UTC, same wall-clock time | Its UTC time, kind `Utc` | A `timestamp with time zone` (`timestamptz`) column |
+| `DateTimeKind.Unspecified` | Same wall-clock time, kind `Unspecified` | Its UTC time, kind `Unspecified` | A `timestamp without time zone` column |
+| `DateTimeKind.Local` | The server time zone, kind `Local` | Its server-local time, kind `Local` | A column that holds server-local times |
+
+Npgsql needs a `Utc` value for a `timestamptz` column and rejects a `Utc` value for a `timestamp without time zone` column. The setting applies to every `DateTime` property in the filter. Thus one filter cannot compare a `timestamptz` column and a `timestamp without time zone` column on Npgsql.
+
+```csharp
+var config = new QueryKitConfiguration(config =>
+{
+    config.DateTimeKindForValuesWithoutOffset = DateTimeKind.Unspecified;
+});
+var filterExpression = FilterParser.ParseFilter<Recipe>(input, config);
+```
+
+A `DateTimeOffset` value is always UTC. With `DateTimeKind.Local`, QueryKit reads a `DateTimeOffset` value without an offset in the server time zone and then converts it to UTC. With the other values, QueryKit reads it as UTC.
+
 #### Ignored Clause Behavior
 
-`IgnoredClauseBehavior` and `ParameterizeFilterValues` both come from the `IQueryKitFilterBehavior` interface. `QueryKitConfiguration` implements this interface, so a custom configuration class can implement `IQueryKitFilterBehavior` directly instead.
+`IgnoredClauseBehavior`, `ParameterizeFilterValues`, and `DateTimeKindForValuesWithoutOffset` all come from the `IQueryKitFilterBehavior` interface. `QueryKitConfiguration` implements this interface, so a custom configuration class can implement `IQueryKitFilterBehavior` directly instead.
 
-`IgnoredClauseBehavior` controls what QueryKit does with a clause on a property that has `PreventFilter`, or on an unknown property when `AllowUnknownProperties` is `true`. The default is `IgnoredClauseBehavior.ReplaceWithTrue`, which replaces the clause with `true == true` so the rest of the expression keeps its shape. A property-list clause (for example `(FirstName, Title) @=* "x"`) where every property is prevented gives a plain `true` instead, not `true == true`. Set `IgnoredClauseBehavior` to `IgnoredClauseBehavior.Remove` to drop the clause instead, so a logical operator with a removed side keeps only its other side.
+`IgnoredClauseBehavior` controls what QueryKit does with a clause on a property that has `PreventFilter`, or on an unknown property when `AllowUnknownProperties` is `true`. The default is `IgnoredClauseBehavior.Remove`, which drops the clause, so a logical operator with a removed side keeps only its other side. Set `IgnoredClauseBehavior` to `IgnoredClauseBehavior.ReplaceWithTrue` to keep the shape of the expression. This value replaces the clause with `true == true`, so an `||` beside it is then true for every row. With `ReplaceWithTrue`, a property-list clause (for example `(FirstName, Title) @=* "x"`) where every property is prevented gives a plain `true` instead, not `true == true`.
 
-With the default, a client that filters on a prevented property gets every row under an `||`, and gets no error. Set `IgnoredClauseBehavior` to `IgnoredClauseBehavior.Throw` to refuse the filter instead. A clause on a property that has `PreventFilter` then throws a `PreventedPropertyException`, and a sort on a property that has `PreventSort` throws the same exception. Its `PropertyName` holds the property as the client wrote it. A clause on an unknown property throws `UnknownFilterPropertyException`, also when `AllowUnknownProperties` is `true`.
+With the default, the client gets no error, and a filter that has only removed clauses returns every row. Set `IgnoredClauseBehavior` to `IgnoredClauseBehavior.Throw` to refuse the filter instead. A clause on a property that has `PreventFilter` then throws a `PreventedPropertyException`, and a sort on a property that has `PreventSort` throws the same exception. Its `PropertyName` holds the property as the client wrote it. A clause on an unknown property throws `UnknownFilterPropertyException`, also when `AllowUnknownProperties` is `true`.
 
 ```csharp
 var config = new QueryKitConfiguration(config =>
 {
     config.AllowUnknownProperties = true;
-    config.IgnoredClauseBehavior = IgnoredClauseBehavior.Remove;
+    config.IgnoredClauseBehavior = IgnoredClauseBehavior.ReplaceWithTrue;
 });
 var filterExpression = FilterParser.ParseFilter<Recipe>(input, config);
 ```
 
 #### Parse Limits
 
-A filter can have up to 100 levels of nested parentheses. The length of a filter has no limit by default. Two settings change these limits.
+A filter can have up to 5,000 characters and up to 100 levels of nested parentheses. Two settings change these limits. A list of about 127 GUIDs has 5,000 characters, so an app that sends longer lists needs a higher `MaxInputLength`.
 
-**If your app accepts filters from users, set `MaxInputLength`.** When a filter or a sort needs more stack than the thread has for the code of QueryKit, QueryKit throws a `ParsingException`. EF Core does not have this protection. It reads the expression tree with recursion, so a deep filter or a long filter can overflow the stack there. The overflow stops the process, and your app cannot catch it. A list with `AsQueryable()` has the same risk.
+**If your app accepts filters from users, do not turn the limits off.** When a filter or a sort needs more stack than the thread has for the code of QueryKit, QueryKit throws a `ParsingException`. EF Core does not have this protection. It reads the expression tree with recursion, so a deep filter or a long filter can overflow the stack there. The overflow stops the process, and your app cannot catch it. A list with `AsQueryable()` has the same risk.
 
 ```csharp
 var config = new QueryKitConfiguration(config =>
@@ -922,7 +945,7 @@ var filterExpression = FilterParser.ParseFilter<Recipe>(input, config);
 ```
 
 - `MaxNestingDepth` is a number of levels of parentheses. A logical group, an arithmetic group, and a property list each count as one level. A `(` or `)` inside a quoted value does not count. A filter that goes over the limit throws a `QueryKitNestingDepthExceededException`. The default is 100. To turn the limit off, use `int.MaxValue`.
-- `MaxInputLength` is a number of characters. A filter that goes over the limit throws a `QueryKitInputLengthExceededException` before parsing starts. This limit is off by default.
+- `MaxInputLength` is a number of characters. A filter that goes over the limit throws a `QueryKitInputLengthExceededException` before parsing starts. The default is 5,000. To turn the limit off, use `int.MaxValue`.
 
 Before you set a higher `MaxNestingDepth`, check the stack size of the threads that run your queries. In our tests with one clause at each level, EF Core usually overflowed at about 716 levels on a 1 MB stack, 345 levels on a 512 KB stack, and 159 levels on a 256 KB stack. But .NET can optimize the code of EF Core while the app runs, and the same query can then need more stack. In a few test runs, EF Core overflowed at 97 levels on a 256 KB stack. So set a limit of no more than half of these values. On a 256 KB stack, set a limit below the default, such as 50.
 

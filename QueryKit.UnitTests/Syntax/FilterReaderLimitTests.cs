@@ -10,7 +10,7 @@ public class FilterReaderLimitTests
 {
     private const int Length = 200_000;
 
-    private static readonly QueryKitConfiguration NoDepthLimit = new(settings => settings.MaxNestingDepth = int.MaxValue);
+    private static readonly QueryKitConfiguration NoLimits = new(settings => (settings.MaxNestingDepth, settings.MaxInputLength) = (int.MaxValue, int.MaxValue));
 
     [Theory]
     [InlineData("none", "Title == \"lamb\" && (Age > 25 || Rating <= 4.5) && (FirstName, Author.Name) @=* \"x\" && ((Age + 1) * 2) > 5")]
@@ -35,7 +35,7 @@ public class FilterReaderLimitTests
         var nodes = new SyntaxBuffer();
         try
         {
-            var root = FilterReader.Read(filter, null, ref nodes);
+            var root = FilterReader.Read(filter, NoLimits, ref nodes);
 
             var operands = 0;
             for (var i = nodes[root].First; i >= 0; i = nodes[i].Next)
@@ -64,7 +64,7 @@ public class FilterReaderLimitTests
     {
         var filter = Nested(open, inner, close, Length);
 
-        var read = () => Read.Filter(filter, NoDepthLimit);
+        var read = () => Read.Filter(filter, NoLimits);
 
         read.Should().Throw<ParsingException>().Which.Line.Should().Be(1);
     }
@@ -72,8 +72,8 @@ public class FilterReaderLimitTests
     [Fact]
     public void nesting_that_fits_on_the_stack_reads()
     {
-        Read.Filter(Nested("(", "a == 1", ")", 500), NoDepthLimit).Should().Be("Compare ==(Name'a', Number'1')");
-        Read.ErrorIn(Nested("(1 + ", "a", ")", 500) + " > 1", NoDepthLimit).Should().BeNull();
+        Read.Filter(Nested("(", "a == 1", ")", 500), NoLimits).Should().Be("Compare ==(Name'a', Number'1')");
+        Read.ErrorIn(Nested("(1 + ", "a", ")", 500) + " > 1", NoLimits).Should().BeNull();
     }
 
     private static string Nested(string open, string inner, string close, int depth)

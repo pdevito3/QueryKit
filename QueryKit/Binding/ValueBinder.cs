@@ -9,7 +9,7 @@ using Operators;
 using Syntax;
 
 /// <summary>Converts the value on the right side of a comparison.</summary>
-internal readonly ref struct ValueBinder(ReadOnlySpan<char> filter, ref readonly SyntaxBuffer nodes)
+internal readonly ref struct ValueBinder(ReadOnlySpan<char> filter, ref readonly SyntaxBuffer nodes, DateTimeKind withoutOffset)
 {
     private const string Null = "null";
 
@@ -107,7 +107,7 @@ internal readonly ref struct ValueBinder(ReadOnlySpan<char> filter, ref readonly
 
         var reached = 0;
         if ((!isQuoted || text.Length > 0 && ValueFormats.Date(text, ref reached) == text.Length)
-            && DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out var date))
+            && ValueReaders.TryReadDateTime(text, withoutOffset, out var date))
         {
             return date;
         }
@@ -203,7 +203,7 @@ internal readonly ref struct ValueBinder(ReadOnlySpan<char> filter, ref readonly
     {
         try
         {
-            return shape.Parse(text, inList);
+            return shape.Parse(text, inList, withoutOffset);
         }
         catch (Exception e) when (e is FormatException or OverflowException or ArgumentException)
         {
