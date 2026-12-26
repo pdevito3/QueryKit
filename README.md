@@ -910,7 +910,7 @@ var config = new QueryKitConfiguration(config =>
 var filterExpression = FilterParser.ParseFilter<Recipe>(input, config);
 ```
 
-With `Unspecified` or `Local`, and with `ParameterizeFilterValues = false`, a list that contains `null` fails on a nullable `timestamp without time zone` column. EF Core writes the wrong SQL type for a constant list with a null. The default, SQL parameters, does not have this fault.
+With `Unspecified` or `Local`, and with `ParameterizeFilterValues = false`, a list with two or more items fails on a `timestamp without time zone` column. EF Core writes the wrong SQL type for a constant list of dates. The default, SQL parameters, does not have this fault.
 
 A `DateTimeOffset` value is always UTC. With `DateTimeKind.Local`, QueryKit reads a `DateTimeOffset` value without an offset in the server time zone and then converts it to UTC. With the other values, QueryKit reads it as UTC.
 
