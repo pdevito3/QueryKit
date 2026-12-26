@@ -8,6 +8,10 @@ QueryKit is a .NET library that makes it easier to query your data by providing 
 dotnet add package QueryKit
 ```
 
+QueryKit needs .NET 10 or .NET 11, and C# 11 or later. It has no other dependencies.
+
+> **If your app accepts filters from users, set `MaxInputLength` to 600 or less.** A long filter can overflow the stack inside EF Core and stop the process. The default of 5,000 characters does not prevent this. See [Parse Limits](#parse-limits).
+
 If we wanted to apply a filter to a `DbSet` called `People`, we just have to do something like this:
 
 ```c#
@@ -44,7 +48,7 @@ var people = _dbContext.People
   	.ToList();
 ```
 
-And that's the basics! There's no services to inject or global set up to worry about, just apply what you want and call it a day. For a full list of capables, see below.
+And that's the basics! There's no services to inject or global set up to worry about, just apply what you want and call it a day. A source generator in the package finds the types that you filter. It covers most C# apps with no work from you. For the cases that need a line of code, see [How QueryKit Finds Your Types](#how-querykit-finds-your-types). For a full list of capables, see below.
 
 ## Filtering
 
@@ -123,6 +127,8 @@ var input = """(Age ^^ [20, 30, 40]) && (BirthMonth ^^* ["January", "February", 
 A quoted list item can hold a comma. For example, `Title ^^ ["Warm, with syrup", "Cold"]` has two items: `Warm, with syrup` and `Cold`.
 
 The in operators also read a quoted list as a list, so `Title ^^ "[Pancakes, Beef Stew]"` has two items. For every other operator, a quoted `[...]` is text. For example, `Title == "[draft]"` compares `Title` with the text `[draft]`.
+
+An unquoted `null` in a list means null. For example, `Title ^^ [null, "salt"]` finds the recipes with no title and the recipes with the title `salt`. Quote it to find the text: `Title ^^ ["null", "salt"]`.
 
 ### Property List Grouping
 
@@ -238,11 +244,13 @@ Property list grouping is particularly useful for:
 
 ### Filtering Notes
 
-* `string` and `guid` properties should be wrapped in double quotes
+* Wrap a `string` value in double quotes. `Title == salt` throws a `ParsingException`, because `salt` is not a value and not a property. See [Unquoted Words](#unquoted-words).
 
   * `null` doesn't need quotes: `var input = "Title == null";`
 
-  * `==*` and `!=*` do not accept `null`, because a null value has no case. `Title ==* null` throws a `QueryKitParsingException`. Use `==` or `!=` to compare with null.
+  * A collection that is not nullable, such as `List<string> Tags`, cannot be compared with `null`. `Tags == null` throws a `QueryKitParsingException`. Use `Tags #== 0` to find an empty collection.
+
+  * `==*` and `!=*` on a text, and `^$*` and `!^$*` on a collection, do not accept `null`, because a null value has no case. `Title ==* null` throws a `QueryKitParsingException`. Use the operator without `*` to compare with null.
 
   * Double quotes can be escaped by using a similar syntax to raw-string literals introduced in C#11:
 
@@ -254,7 +262,7 @@ Property list grouping is particularly useful for:
 
   * The full run of quotes at the start of the value is the opening delimiter. The closing delimiter has the same number of quotes. Thus a quote at the start of the value becomes part of the delimiter. For example, `""""hi""""` is the value `hi` with a delimiter of four quotes. It is not the value `"hi"`.
 
-  * To write a value that starts or ends with a double quote, put one space between each delimiter and the value. If the value starts with a space, ends with a space, and has a character that is not a space, QueryKit removes one space from each end. Only the space character counts. QueryKit does not remove tabs. The rule applies to every operator and to the items of a list, for example `Title ^^ [""" "a" """, "b"]`. In a list, QueryKit also removes all whitespace from the start and end of each item. Thus the table below is true only for a single value.
+  * To write a value that starts or ends with a double quote, put one space between each delimiter and the value. If the value starts with a space, ends with a space, and has a character that is not a space, QueryKit removes one space from each end. Only the space character counts. QueryKit does not remove tabs. The rule applies to every operator and to the items of a list, for example `Title ^^ [""" "a" """, "b"]`. A quoted item keeps its other spaces, so `Title ^^ [" salt "]` compares `Title` with `salt` and one space on each side.
 
     | Value in the filter | Value that QueryKit uses |
     | ------------------- | ------------------------ |
@@ -278,6 +286,7 @@ Property list grouping is particularly useful for:
   * `DateTime`: `var filterInput = """Birthday == "2022-07-01" """;`
     * `var filterInput = """Birthday == "2022-07-01T00:00:03" """;` 
     * `var filterInput = """Birthday == "2022-07-01T00:00:03+01:00" """;` 
+    * QueryKit reads a value without an offset, for example `"2022-07-01T00:00:03"`, as UTC. A value with an offset becomes its UTC time. For a `timestamp without time zone` column, see [Date and Time Values Without an Offset](#date-and-time-values-without-an-offset).
 
   * `TimeOnly`: 
     * `var filterInput = """Time == "12:30:00" """;`
@@ -289,6 +298,17 @@ Property list grouping is particularly useful for:
 
   * ❌ `var input = """Title == "chicken & waffles" && Favorite""";` 
   * ✅ `var input = """Title == "chicken & waffles" && Favorite == true""";` 
+
+#### Unquoted Words
+
+QueryKit accepts a word without quotes on the right side only when the word is one of these values:
+
+* `null` in lowercase, `true`, or `false`.
+* A number, a `Guid`, a date, or a time.
+* A name of the enum that the left side has, such as `BirthMonth == January`.
+* The name of a property that the filter can use. See [Property-to-Property Comparisons](#property-to-property-comparisons).
+
+Any other word throws a `ParsingException`. The same rule applies to each item of a list. In a list and after a property list, the name of a property also throws, because QueryKit does not compare properties there. To compare with the text of a word, quote it: `Title == "salt"`.
 
 #### Complex Example
 
@@ -409,6 +429,7 @@ var input = "((Revenue - Expenses) / Revenue) > 0.1";
 - **Entity Framework Translation**: All arithmetic expressions are translated to efficient SQL queries
 - **Property-to-Property**: Can mix property references with literal values in the same expression
 - **Unknown Properties**: An unknown property in an arithmetic expression throws `UnknownFilterPropertyException`, like any other filter property. When `AllowUnknownProperties` is `true`, QueryKit ignores the clause. Arithmetic supports only entity members, so a derived property or a custom operation name is unknown here
+- **Collections**: Arithmetic cannot read a property through a collection. `(Rating + 1) == Parts.Stock` throws a `ParsingException`, also when `AllowUnknownProperties` is `true`
 
 #### Examples
 
@@ -427,7 +448,7 @@ var expensiveShipping = _dbContext.Orders
 var qualifiedCustomers = _dbContext.Customers
     .ApplyQueryKitFilter("""
         (TotalPurchases / NumberOfOrders) > 500 && 
-        ((LastOrderDate - FirstOrderDate) / 365) >= 2
+        (TotalPurchases - TotalRefunds) >= 1000
     """)
     .ToList();
 ```
@@ -574,10 +595,12 @@ var input = """"Ingredients #>= 0"""";
 
 #### Filtering Enums
 
-You can filter enums with their respective integer value:
+You can filter enums with their respective integer value, or with their name. The name is case-sensitive, and the quotes around it are optional:
 
 ```csharp
 var input = "BirthMonth == 1";
+// or
+var input = "BirthMonth == January";
 
 public enum BirthMonthEnum
 {
@@ -748,6 +771,8 @@ var filterExpression = FilterParser.ParseFilter<Recipe>(input, config);
 > `Title @@$ "titilating"` ✅ 
 > `Title@@$"titilating"` ❌
 
+QueryKit ignores an operator that you set to an empty text, and the default text still works.
+
 QueryKit reads a custom operator only where an operator can stand. Operator text inside a quoted value does not change. For example, `Title eq "salt and pepper"` compares `Title` with `salt and pepper`.
 
 #### Allow Unknown Properties
@@ -763,7 +788,7 @@ var filterExpression = FilterParser.ParseFilter<Recipe>(input, config);
 
 #### Allow List
 
-By default, a filter or a sort can use every member of the type. This includes a member of a member, such as `StartsAt.Ticks`, and a private property. Set `UseAllowList` to `true` to limit filters and sorts to the properties that your configuration names. A property is on the list when it has a `Property` mapping, or when it is a derived property or a custom operation.
+By default, a filter or a sort can use every member of the type. This includes a member of a member, such as `StartsAt.Ticks`. Set `UseAllowList` to `true` to limit filters and sorts to the properties that your configuration names. A property is on the list when it has a `Property` mapping, or when it is a derived property or a custom operation.
 
 ```csharp
 var config = new QueryKitConfiguration(config =>
@@ -779,7 +804,7 @@ var config = new QueryKitConfiguration(config =>
 - A property that is not on the list is unknown. A filter on it throws `UnknownFilterPropertyException`, and a sort on it throws `SortParsingException`. For a filter, when `AllowUnknownProperties` is `true`, `IgnoredClauseBehavior` decides what happens to the clause.
 - A sort on a custom operation throws `SortParsingException`, because a custom operation has no sort expression.
 - `PreventFilter` and `PreventSort` still apply to a property on the list. For example, `Rating` above can filter but cannot sort.
-- On the right side of a comparison, one word that is not on the list is text, the same as any unknown word. `Title == Sku` compares `Title` with the text `Sku`.
+- On the right side of a comparison, one word that is not on the list throws a `ParsingException`, the same as any unknown word. `Title == Sku` throws when `Sku` is not on the list.
 
 `UseAllowList` comes from the `IQueryKitAllowList` interface, so a custom configuration class can implement it directly.
 
@@ -855,45 +880,94 @@ The limit applies to every property path in a filter, also to a property path in
 
 #### Parameterize Filter Values
 
-By default (`ParameterizeFilterValues = false`), QueryKit writes each filter value into the SQL as a literal constant. Set `ParameterizeFilterValues` to `true` to send filter values as SQL parameters instead. Parameters let EF Core reuse one compiled query and one database plan across calls that differ only in their filter values.
+By default (`ParameterizeFilterValues = true`), QueryKit sends filter values as SQL parameters. Parameters let EF Core reuse one compiled query and one database plan across calls that differ only in their filter values. Set `ParameterizeFilterValues` to `false` to write each filter value into the SQL as a literal constant.
 
 ```csharp
 var config = new QueryKitConfiguration(config =>
 {
-    config.ParameterizeFilterValues = true;
+    config.ParameterizeFilterValues = false;
 });
 var filterExpression = FilterParser.ParseFilter<Recipe>(input, config);
 ```
 
+#### Date and Time Values Without an Offset
+
+`DateTimeKindForValuesWithoutOffset` sets the `DateTimeKind` of a `DateTime` filter value that has no offset, for example `"2024-01-15T08:00:00"`. The setting applies to a single value, a quoted value, a value in a `^^` list, and a custom operation value.
+
+| Value | A value without an offset | A value with an offset | Use it for |
+|---|---|---|---|
+| `DateTimeKind.Utc` (default) | UTC, same wall-clock time | Its UTC time, kind `Utc` | A `timestamp with time zone` (`timestamptz`) column |
+| `DateTimeKind.Unspecified` | Same wall-clock time, kind `Unspecified` | Its UTC time, kind `Unspecified` | A `timestamp without time zone` column |
+| `DateTimeKind.Local` | The server time zone, kind `Local` | Its server-local time, kind `Local` | A column that holds server-local times |
+
+Npgsql needs a `Utc` value for a `timestamptz` column and rejects a `Utc` value for a `timestamp without time zone` column. The setting applies to every `DateTime` property in the filter. Thus one filter cannot compare a `timestamptz` column and a `timestamp without time zone` column on Npgsql.
+
+```csharp
+var config = new QueryKitConfiguration(config =>
+{
+    config.DateTimeKindForValuesWithoutOffset = DateTimeKind.Unspecified;
+});
+var filterExpression = FilterParser.ParseFilter<Recipe>(input, config);
+```
+
+With `Unspecified` or `Local`, and with `ParameterizeFilterValues = false`, a list with two or more items fails on a `timestamp without time zone` column. EF Core writes the wrong SQL type for a constant list of dates. The default, SQL parameters, does not have this fault.
+
+A `DateTimeOffset` value is always UTC. With `DateTimeKind.Local`, QueryKit reads a `DateTimeOffset` value without an offset in the server time zone and then converts it to UTC. With the other values, QueryKit reads it as UTC.
+
 #### Ignored Clause Behavior
 
-`IgnoredClauseBehavior` and `ParameterizeFilterValues` both come from the `IQueryKitFilterBehavior` interface. `QueryKitConfiguration` implements this interface, so a custom configuration class can implement `IQueryKitFilterBehavior` directly instead.
+`IgnoredClauseBehavior`, `ParameterizeFilterValues`, and `DateTimeKindForValuesWithoutOffset` all come from the `IQueryKitFilterBehavior` interface. `QueryKitConfiguration` implements this interface, so a custom configuration class can implement `IQueryKitFilterBehavior` directly instead.
 
-`IgnoredClauseBehavior` controls what QueryKit does with a clause on a property that has `PreventFilter`, or on an unknown property when `AllowUnknownProperties` is `true`. The default is `IgnoredClauseBehavior.ReplaceWithTrue`, which replaces the clause with `true == true` so the rest of the expression keeps its shape. A property-list clause (for example `(FirstName, Title) @=* "x"`) where every property is prevented gives a plain `true` instead, not `true == true`. Set `IgnoredClauseBehavior` to `IgnoredClauseBehavior.Remove` to drop the clause instead, so a logical operator with a removed side keeps only its other side.
+`IgnoredClauseBehavior` controls what QueryKit does with a clause on a property that has `PreventFilter`, or on an unknown property when `AllowUnknownProperties` is `true`. The default is `IgnoredClauseBehavior.Remove`, which drops the clause, so a logical operator with a removed side keeps only its other side. Set `IgnoredClauseBehavior` to `IgnoredClauseBehavior.ReplaceWithTrue` to keep the shape of the expression. This value replaces the clause with `true == true`, so an `||` beside it is then true for every row. With `ReplaceWithTrue`, a property-list clause (for example `(FirstName, Title) @=* "x"`) where every property is prevented gives a plain `true` instead, not `true == true`.
 
-With the default, a client that filters on a prevented property gets every row under an `||`, and gets no error. Set `IgnoredClauseBehavior` to `IgnoredClauseBehavior.Throw` to refuse the filter instead. A clause on a property that has `PreventFilter` then throws a `PreventedPropertyException`, and a sort on a property that has `PreventSort` throws the same exception. Its `PropertyName` holds the property as the client wrote it. A clause on an unknown property throws `UnknownFilterPropertyException`, also when `AllowUnknownProperties` is `true`.
+With the default, the client gets no error, and a filter that has only removed clauses returns every row. Set `IgnoredClauseBehavior` to `IgnoredClauseBehavior.Throw` to refuse the filter instead. A clause on a property that has `PreventFilter` then throws a `PreventedPropertyException`, and a sort on a property that has `PreventSort` throws the same exception. Its `PropertyName` holds the property as the client wrote it. A clause on an unknown property throws `UnknownFilterPropertyException`, also when `AllowUnknownProperties` is `true`.
 
 ```csharp
 var config = new QueryKitConfiguration(config =>
 {
     config.AllowUnknownProperties = true;
-    config.IgnoredClauseBehavior = IgnoredClauseBehavior.Remove;
+    config.IgnoredClauseBehavior = IgnoredClauseBehavior.ReplaceWithTrue;
 });
 var filterExpression = FilterParser.ParseFilter<Recipe>(input, config);
 ```
 
 #### Parse Limits
 
-`IQueryKitParseLimits` caps how much a filter string can do, through `MaxInputLength` (a number of characters) and `MaxNestingDepth` (a number of levels of parentheses). Both limits are off by default. If your app sends user input to QueryKit, turn both limits on. A filter string with a few thousand nested parentheses can overflow the call stack and stop the process. `QueryKitConfiguration` implements this interface, so a custom configuration class can implement `IQueryKitParseLimits` directly instead. A filter string that goes over `MaxInputLength` throws a `QueryKitInputLengthExceededException` before parsing starts. A filter string that goes over `MaxNestingDepth` throws a `QueryKitNestingDepthExceededException` when the parser enters the group that goes over the limit. These limits apply only to filter strings. Sort strings have no limit, and the number of items in an in-list has no limit. The nesting depth counts each parenthesized group in the filter: a logical group, an arithmetic group, and a property list. A `(` or `)` inside a quoted value is part of the value, so it does not change the depth. `MaxNestingDepth` does not limit a long flat chain of `&&` or `||` clauses. QueryKit parses such a chain in a loop, so the parse does not overflow the call stack. But EF Core reads the expression tree with recursion, and a long flat chain can still overflow the stack there. EF Core overflowed at about 729 clauses on a 1 MB stack, 361 clauses on a 512 KB stack, and 177 clauses on a 256 KB stack. On a 512 KB stack, that was about 3,967 characters. On a 256 KB stack, it was about 1,943 characters. `MaxInputLength` is the only limit on a flat chain. If your app runs queries on threads with a small stack, for example in IIS in-process hosting, set `MaxInputLength`.
+A filter can have up to 5,000 characters and up to 100 levels of nested parentheses. Two settings change these limits. A list of about 127 GUIDs in quotes has 5,000 characters, so an app that sends longer lists needs a higher `MaxInputLength`.
+
+**If your app accepts filters from users, set `MaxInputLength` to 600 or less.** The default does not prevent the fault that follows. When a filter or a sort needs more stack than the thread has for the code of QueryKit, QueryKit throws a `ParsingException`. EF Core does not have this protection. It reads the expression tree with recursion, so a deep filter or a long filter can overflow the stack there. The overflow stops the process, and your app cannot catch it. A list with `AsQueryable()` has the same risk.
 
 ```csharp
 var config = new QueryKitConfiguration(config =>
 {
-    config.MaxInputLength = 500;
+    config.MaxInputLength = 600;
     config.MaxNestingDepth = 5;
 });
 var filterExpression = FilterParser.ParseFilter<Recipe>(input, config);
 ```
+
+- `MaxNestingDepth` is a number of levels of parentheses. A logical group, an arithmetic group, and a property list each count as one level. A `(` or `)` inside a quoted value does not count. A filter that goes over the limit throws a `QueryKitNestingDepthExceededException`. The default is 100. To turn the limit off, use `int.MaxValue`.
+- `MaxInputLength` is a number of characters. A filter that goes over the limit throws a `QueryKitInputLengthExceededException` before parsing starts. The default is 5,000. To turn the limit off, use `int.MaxValue`.
+
+Before you set a higher `MaxNestingDepth`, check the stack size of the threads that run your queries. In our tests with one clause at each level, EF Core usually overflowed at about 716 levels on a 1 MB stack, 345 levels on a 512 KB stack, and 159 levels on a 256 KB stack. But .NET can optimize the code of EF Core while the app runs, and the same query can then need more stack. In a few test runs, EF Core overflowed at 97 levels on a 256 KB stack. So set a limit of no more than half of these values. On a 256 KB stack, set a limit below the default, such as 50.
+
+`MaxNestingDepth` does not limit a flat chain of `&&` or `||` clauses, but a long chain can also overflow the stack in EF Core. The same is true for a chain inside a group. `MaxInputLength` is the only limit on a chain. The number of clauses that overflows the stack is the same as the number of levels above.
+
+A sum and a property list are the shortest chains. Each item of `(Id + 1 + 1) > 1` adds one level and can have only 2 characters. In our tests on a normal .NET thread, a property list of 5,000 characters stopped the process on macOS and on Alpine Linux. On a 1 MB stack, it stopped the process on each system, and about 2,200 characters were the limit on macOS. After an app ran thousands of queries, a filter of 1,000 characters also stopped it on a 1 MB stack. The filters with these lengths passed, also after 4,000 queries. They are test results and not a guarantee:
+
+| Stack of the thread that runs the query | `MaxInputLength` |
+|---|---|
+| 1 MB or more | 600 |
+| 512 KB | 300 |
+| 256 KB | 100 |
+
+Some hosts, such as IIS in-process hosting, run queries on threads with a small stack.
+
+For rows in memory, LINQ reads the rows after `ApplyQueryKitFilter` returns. If your app reads them on a thread with a smaller stack, QueryKit throws an `InsufficientExecutionStackException` there. For a sort with thousands of keys, LINQ itself can overflow the smaller stack.
+
+The limits apply only to filter strings. A sort string has no limit, and the number of items in a list has no limit. If your app accepts sorts from users, check the length of the sort string.
+
+Both settings come from the `IQueryKitParseLimits` interface. `QueryKitConfiguration` implements this interface, so a custom configuration class can implement `IQueryKitParseLimits` directly instead. A custom configuration class that does not implement it gets the default limits.
 
 ### Nested Objects
 
@@ -1005,7 +1079,7 @@ Sorting is a more simplistic flow. It's just an input with a comma delimited lis
 ### Rules
 
 * use `asc` or `desc` to designate if you want it to be ascending or descending. If neither is used, QueryKit will assume `asc`
-* You can use Sieve syntax as well by prefixing a property with `-` to designate it as `desc`
+* You can use Sieve syntax as well by prefixing a property with `-` to designate it as `desc`. The `-` decides the order, so `-Age asc` is also descending
 * Spaces after commas are optional
 
 So all of these are valid:
@@ -1056,7 +1130,7 @@ var people = _dbContext.People
 ```
 
 ## Using QueryKit on Enumerables
-Since QueryKit is really just a parser for expressions, you can use it on any `IEnumerable<T>` as well. Just be sure to use the `ApplyQueryKitFilter` and `ApplyQueryKitSort` methods off of the enumerable.
+You can use QueryKit on any `IEnumerable<T>` as well. Just be sure to use the `ApplyQueryKitFilter` and `ApplyQueryKitSort` methods off of the enumerable.
 
 For example
 ```csharp
@@ -1069,6 +1143,75 @@ var input = $"""{nameof(Recipe.Title)} == "{recipeOne.Title}" """;
 var filteredRecipes = listOfRecipes.ApplyQueryKitFilter(input).ToList();
 ````
 
+A null on the path of a filter does not throw. It is a null value, and a null collection has no items, as in a database. For example, `Author.Name == "salt"` does not match a recipe with no `Author`, and `Author.Name != "salt"` matches it. Load each relation that a filter reads, because QueryKit cannot see the difference between a relation that is null and one that your app did not load.
+
+A list with `AsQueryable()` runs the expression that a database gets, so a null on the path throws a `NullReferenceException` there.
+
+
+## How QueryKit Finds Your Types
+
+QueryKit reads your types with generated code, not with reflection. The source generator in the package looks for each QueryKit call in your project, such as `ApplyQueryKitFilter`, and generates the code for the type that the call names. It also follows your own generic methods. If `Search<T>` calls `ApplyQueryKitFilter`, then `Search<Order>` is enough for `Order`.
+
+The method and its use can be in different projects. If one project has `IRepository<T>`, another project implements it with `ApplyQueryKitFilter`, and a service has the constructor `GetOrders(IRepository<Order> orders)`, then your app can filter `Order`. QueryKit reads the public signatures of the projects that your app references. It cannot read their method bodies.
+
+A filter can use the public fields of a type, and the public properties that have a public getter. QueryKit cannot filter a type that is `private`, `protected`, or `file`. Make such a type `internal` or `public`.
+
+Reference each project whose types you filter. A filter cannot find a member when your project does not reference the assembly of its type.
+
+The build tells you when QueryKit cannot read a type or a member that a filter needs. The message has the fix. When QueryKit is not sure, the message is information. An editor shows it, and `dotnet build` does not. To see it in a build, set its level in a `.globalconfig` file, for example `dotnet_diagnostic.QK012.severity = warning`.
+
+### Register a Type With `QueryKitType`
+
+The generator cannot find a type that no code in your project names. An example is a type that your app picks at run time. Such a filter throws a `QueryKitMetadataException`. Its message has the line to add:
+
+```csharp
+using QueryKit;
+
+[assembly: QueryKitType(typeof(Order))]
+```
+
+You need this line in these cases:
+
+* Only run-time code, such as `MakeGenericMethod`, picks the type. For `dynamic` rows, the information `QK012` tells you.
+* Only a method body of another project gives the type to a generic interface, such as `IRepository<T>`. The information `QK013` tells you when QueryKit finds no use of the interface.
+* Only a derived property returns the type, and its lambda is in another assembly. The information `QK012` tells you.
+* A library filters the type, and the library was built without the generator of QueryKit 2.0. A build warning (`QK014`) tells you.
+* The type is used only in a `.razor` file, or in other code that a source generator writes. One generator cannot read the output of another. A build error (`QK007`) or a build warning (`QK008`) gives you the line.
+* The path goes more than one member into a .NET type, and a type in the middle is not a `string`, a number, a date, a time, or a `Guid`. For example, a filter on `Site.Host.Length` needs no line, because `Host` is a `string`.
+* `DbContextType` is a closed generic type, such as `AppDbContext<Tenant>`.
+
+For a member that another generator makes, such as a property from `[ObservableProperty]` on a field, the attribute does not help. Declare the member in your own code, for example as a partial property. A build warning (`QK009`) tells you about each one.
+
+### F# and Visual Basic
+
+A source generator writes C#, so it does not run in an F# or a Visual Basic project. Put the registration in a small C# project:
+
+1. Put the types that you filter in a library project, such as `Domain`.
+2. Add a C# project, such as `Shop.Registration`, that references `QueryKit` and `Domain`.
+3. In the C# project, add one line for each type that you filter:
+
+    ```csharp
+    [assembly: QueryKit.QueryKitType(typeof(Domain.Invoice))]
+    ```
+
+4. Reference the C# project from your app, and call its `Load` method before the first filter:
+
+    ```fsharp
+    QueryKit.Generated.Shop_RegistrationShapes.Load()
+    let large = invoices.AsQueryable().ApplyQueryKitFilter("Total > 5").ToList()
+    ```
+
+The name of the class is the assembly name of the C# project, and then `Shapes`. An underscore replaces each character that C# does not allow in a name, such as the dot in `Shop.Registration`.
+
+Also add a line for a type that only a derived property returns, and for a `DbContext` that has a `SoundsLike` method.
+
+### Native AOT
+
+QueryKit works in an app that you publish with Native AOT. The app can parse filters and sorts, and it can filter and sort an `IEnumerable<T>`.
+
+**EF Core cannot run a QueryKit filter under Native AOT.** EF Core supports only queries that it can read from your source code at build time. Its documentation says that [dynamic queries are not supported](https://learn.microsoft.com/en-us/ef/core/performance/nativeaot-and-precompiled-queries#dynamic-queries-are-not-supported). A filter that arrives as text is a dynamic query. If your app queries a database through EF Core, publish it without Native AOT.
+
+For rows in memory, call QueryKit on the `IEnumerable<T>`. Do not call `AsQueryable()` first, because .NET marks that method as unsafe for Native AOT.
 
 ## Error Handling
 
@@ -1076,16 +1219,17 @@ If you want to capture errors to easily throw a `400`, you can add error handlin
 
 * A `QueryKitException` is the base class for all of the exceptions listed below. This can be caught to catch
 any exception thrown by QueryKit.
-* A `ParsingException` will be thrown when there is an invalid operator or bad syntax is used. Note that an unquoted string value, such as `Title == salt`, does not throw. QueryKit reads it as the literal text `salt`.
+* A `ParsingException` will be thrown when there is an invalid operator, bad syntax is used, or a value does not fit the property. An unquoted string value, such as `Title == salt`, is bad syntax. See [Unquoted Words](#unquoted-words).
 * An `UnknownFilterPropertyException` will be thrown if a property is not recognized during filtering
 * A `SortParsingException` will be thrown if a property or operation is not recognized during sorting
 * A `PreventedPropertyException` will be thrown for a filter or sort on a prevented property when `IgnoredClauseBehavior` is `Throw`. See [Ignored Clause Behavior](#ignored-clause-behavior).
 * A `QueryKitDbContextTypeException` will be thrown when trying to use a `DbContext` specific workflow without passing that context (e.g. SoundEx)
 * A `SoundsLikeNotImplementedException` will be thrown when trying to use `soundex` on a `DbContext` that doesn't have it implemented.
+* A `QueryKitMetadataException` will be thrown when the source generator did not find the type. See [How QueryKit Finds Your Types](#how-querykit-finds-your-types). This is a fault in the app, not in the input of the client, so do not answer it with a `400`.
 * A `QueryKitParsingException` is a more generic error that will include specific details on a more granular error in the parsing pipeline.
 * A `QueryKitPropertyDepthExceededException` will be thrown when a property path exceeds the configured `MaxPropertyDepth` limit.
 * A `QueryKitInputLengthExceededException` will be thrown when a filter string exceeds the configured `MaxInputLength` limit.
-* A `QueryKitNestingDepthExceededException` will be thrown when a filter string exceeds the configured `MaxNestingDepth` limit.
+* A `QueryKitNestingDepthExceededException` will be thrown when a filter string exceeds the `MaxNestingDepth` limit. The default limit is 100 levels.
 
 Read the data of an exception from its properties, not from its message. A message can change in a later version.
 
@@ -1094,6 +1238,7 @@ Read the data of an exception from its properties, not from its message. A messa
 | `UnknownFilterPropertyException` | `PropertyName` |
 | `SortParsingException` | `PropertyName` |
 | `PreventedPropertyException` | `PropertyName` |
+| `QueryKitMetadataException` | `Type` |
 | `ParsingException` | `PropertyName`, `TargetType`, and `Value` for a value that does not convert. `Line` and `Column` for a syntax failure. |
 | `QueryKitParsingException` | `Reason` (a `QueryKitParsingReason`, for example `NeedsList` or `RefusesNull`) and `Operator` |
 

@@ -1,0 +1,15 @@
+Breaks: a part joins a loop that has the other operator
+Run: blocks
+Expect: FAIL b
+
+--- a/QueryKit/Memory/StepRange.cs
++++ b/QueryKit/Memory/StepRange.cs
+@@ -30,7 +30,7 @@ internal readonly struct StepRange
+ 
+     public static StepRange Join(bool and, in StepRange left, in StepRange right)
+     {
+-        if (left._first is LoopStep loop && left._count == 1 && loop.IsAnd == and)
++        if (left._first is LoopStep loop && left._count == 1)
+         {
+             loop.Add(right);
+             return left;

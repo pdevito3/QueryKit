@@ -1,0 +1,14 @@
+Breaks: a buffer that grows returns its old array two times
+Run: counted growth
+Expect: FAIL b: an array is returned that is not rented
+
+--- a/QueryKit/Syntax/SyntaxBuffer.cs
++++ b/QueryKit/Syntax/SyntaxBuffer.cs
+@@ -47,6 +47,7 @@ internal struct SyntaxBuffer : IDisposable
+         {
+             _nodes.AsSpan(0, Count).CopyTo(larger);
+             ArrayPool<SyntaxNode>.Shared.Return(_nodes);
++            ArrayPool<SyntaxNode>.Shared.Return(_nodes);
+         }
+ 
+         _nodes = larger;

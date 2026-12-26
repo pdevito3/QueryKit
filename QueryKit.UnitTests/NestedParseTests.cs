@@ -30,13 +30,13 @@ public class NestedParseTests
         tooDeep.Should().Throw<QueryKitNestingDepthExceededException>();
     }
 
-    private class Row
+    internal class Row
     {
         public IdThatParsesOnConstruction Id { get; set; } = null!;
         public string Name { get; set; } = null!;
     }
 
-    private class IdThatParsesOnConstruction
+    internal class IdThatParsesOnConstruction
     {
         public IdThatParsesOnConstruction(string value)
         {

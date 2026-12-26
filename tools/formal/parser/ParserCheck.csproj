@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <AssemblyName>QueryKit.ParserCheck</AssemblyName>
+        <RootNamespace>QueryKit.ParserCheck</RootNamespace>
+        <UsesQueryKit>true</UsesQueryKit>
+        <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+        <InvariantGlobalization>true</InvariantGlobalization>
+    </PropertyGroup>
+
+    <!-- The counted build compiles the same source files again, against a span that counts reads and a pool that tracks arrays -->
+    <PropertyGroup Condition="'$(Side)' == 'counted'">
+        <DefineConstants>$(DefineConstants);COUNTED</DefineConstants>
+        <!-- The source here wins over the same types in QueryKit.dll, which is the intent -->
+        <NoWarn>$(NoWarn);CS0436</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup Condition="'$(Side)' == 'counted'">
+        <Compile Include="../../../QueryKit/Syntax/*.cs" LinkBase="Syntax" />
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(Side)' != 'counted'">
+        <Compile Remove="Counted/**" />
+    </ItemGroup>
+
+</Project>

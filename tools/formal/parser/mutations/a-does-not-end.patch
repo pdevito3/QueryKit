@@ -1,0 +1,14 @@
+Breaks: the scan does not step over an opening parenthesis
+Run: counted repeats
+Expect: FAIL a: reading does not end
+
+--- a/QueryKit/Syntax/ParenthesisScan.cs
++++ b/QueryKit/Syntax/ParenthesisScan.cs
+@@ -50,7 +50,6 @@ internal struct ParenthesisScan()
+                     innermostOfRun = _lastOfRun = lexer.Position;
+                 }
+ 
+-                lexer.Position++;
+                 continue;
+             }
+ 

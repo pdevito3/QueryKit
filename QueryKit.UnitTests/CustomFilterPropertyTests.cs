@@ -142,7 +142,7 @@ public class CustomFilterPropertyTests
             config.Property<TestingPerson>(x => x.Id).PreventFilter();
         });
         var filterExpression = FilterParser.ParseFilter<TestingPerson>(input, config);
-        filterExpression.ToDisplayString().Should().Be($"""x => ((x.Title == "{stringValue}") OrElse (True == True))""");
+        filterExpression.ToDisplayString().Should().Be($"""x => (x.Title == "{stringValue}")""");
     }
     
     [Fact]
@@ -159,7 +159,7 @@ public class CustomFilterPropertyTests
             config.Property<TestingPerson>(x => x.Id).HasQueryName("identifier").PreventFilter();
         });
         var filterExpression = FilterParser.ParseFilter<TestingPerson>(input, config);
-        filterExpression.ToDisplayString().Should().Be($"""x => ((x.Title == "{stringValue}") OrElse (True == True))""");
+        filterExpression.ToDisplayString().Should().Be($"""x => (x.Title == "{stringValue}")""");
     }
     
     [Fact]
@@ -173,7 +173,7 @@ public class CustomFilterPropertyTests
         });
         var filterExpression = FilterParser.ParseFilter<TestingPerson>(input, config);
         filterExpression.ToDisplayString().Should()
-            .Be("""x => value(QueryKit.InListValues`1[System.String]).Contains(x.Title)""");
+            .Be("""x => value(System.Collections.Generic.List`1[System.String]).Contains(x.Title)""");
     }
 
     [Theory]
@@ -243,7 +243,7 @@ public class CustomFilterPropertyTests
     }
     
     [Fact]
-    public void filter_prevented_props_always_have_true_equals_true_regardless_of_comparison()
+    public void filter_prevented_props_are_removed_regardless_of_comparison()
     {
         var faker = new Faker();
         var filterOperator = faker.PickRandom(ComparisonOperator.List.Where(x => x != ComparisonOperator.EqualsOperator()).ToList());
@@ -255,14 +255,13 @@ public class CustomFilterPropertyTests
             config.Property<TestingPerson>(x => x.Id).PreventFilter();
         });
         var filterExpression = FilterParser.ParseFilter<TestingPerson>(input, config);
-        filterExpression.ToDisplayString().Should().Be("x => (True == True)");
+        filterExpression.ToDisplayString().Should().Be("x => True");
     }
     
     [Fact]
     public void can_throw_error_when_property_has_space()
     {
         var propertyName = "unknown property name";
-        var firstWord = propertyName.Split(' ').First();
         var input = $"""{propertyName} == 25""";
 
         var config = new QueryKitConfiguration(config =>
@@ -270,8 +269,7 @@ public class CustomFilterPropertyTests
             config.Property<TestingPerson>(x => x.Id).PreventFilter();
         });
         var act = () => FilterParser.ParseFilter<TestingPerson>(input, config);
-        act.Should().Throw<UnknownFilterPropertyException>()
-            .WithMessage($"The filter property '{firstWord}' was not recognized.");
+        act.Should().Throw<ParsingException>().Which.Column.Should().Be(9);
     }
     
     [Fact]
@@ -284,6 +282,6 @@ public class CustomFilterPropertyTests
             config.AllowUnknownProperties = true;
         });
         var filterExpression = FilterParser.ParseFilter<TestingPerson>(input, config);
-        filterExpression.ToDisplayString().Should().Be("x => (True == True)");
+        filterExpression.ToDisplayString().Should().Be("x => True");
     }
 }

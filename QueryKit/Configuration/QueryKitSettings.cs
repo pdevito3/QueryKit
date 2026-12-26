@@ -6,14 +6,16 @@ using QueryKit.Operators;
 public class QueryKitSettings
 {
     /// <summary>
-    /// The default nesting depth limit is off. Set <see cref="MaxNestingDepth"/> to turn the limit on.
+    /// The default limit is 100 levels of parentheses. A deeper filter can overflow the stack inside EF Core, which stops
+    /// the process. Set <see cref="MaxNestingDepth"/> to change the limit, or to <see cref="int.MaxValue"/> to turn it off.
     /// </summary>
-    public const int DefaultMaxNestingDepth = int.MaxValue;
+    public const int DefaultMaxNestingDepth = 100;
 
     /// <summary>
-    /// The default input length limit is off. Set <see cref="MaxInputLength"/> to turn the limit on.
+    /// The default limit is 5,000 characters. A long filter can overflow the stack inside EF Core, which stops the process,
+    /// and the default does not prevent that. If users send the filters, set <see cref="MaxInputLength"/> to 600 or less.
     /// </summary>
-    public const int DefaultMaxInputLength = int.MaxValue;
+    public const int DefaultMaxInputLength = 5000;
 
     public QueryKitPropertyMappings PropertyMappings { get; set; } = new QueryKitPropertyMappings();
     public string EqualsOperator { get; set; } = ComparisonOperator.EqualsOperator().Operator();
@@ -51,16 +53,25 @@ public class QueryKitSettings
     public CaseInsensitiveMode CaseInsensitiveComparison { get; set; } = CaseInsensitiveMode.Lower;
 
     /// <summary>
-    /// When true, filter values are field reads that EF Core sends as SQL parameters. When false (the default),
+    /// When true (the default), filter values are field reads that EF Core sends as SQL parameters. When false,
     /// filter values are constants that EF Core writes into the SQL as literals.
     /// </summary>
-    public bool ParameterizeFilterValues { get; set; }
+    public bool ParameterizeFilterValues { get; set; } = true;
+
+    /// <summary>
+    /// The kind of a <see cref="DateTime"/> filter value that has no offset, for example <c>2024-01-15T08:00:00</c>.
+    /// The default is <see cref="DateTimeKind.Utc"/>, which Npgsql needs for a <c>timestamp with time zone</c> column.
+    /// Use <see cref="DateTimeKind.Unspecified"/> for a <c>timestamp without time zone</c> column. Then a value with
+    /// an offset becomes its UTC time. <see cref="DateTimeKind.Local"/> reads the value in the time zone of the server,
+    /// also for a <see cref="DateTimeOffset"/>, which is UTC with the other kinds.
+    /// </summary>
+    public DateTimeKind DateTimeKindForValuesWithoutOffset { get; set; } = DateTimeKind.Utc;
 
     /// <summary>
     /// What the filter parser does with a clause on a prevented or unknown property. The default is
-    /// <see cref="Configuration.IgnoredClauseBehavior.ReplaceWithTrue"/>.
+    /// <see cref="Configuration.IgnoredClauseBehavior.Remove"/>.
     /// </summary>
-    public IgnoredClauseBehavior IgnoredClauseBehavior { get; set; } = IgnoredClauseBehavior.ReplaceWithTrue;
+    public IgnoredClauseBehavior IgnoredClauseBehavior { get; set; } = IgnoredClauseBehavior.Remove;
 
     /// <summary>
     /// When true, a filter or a sort can use only a property that has a Property mapping, a derived property, or a

@@ -1,0 +1,14 @@
+Breaks: a loop that gets a step after it loses its last part
+Run: blocks
+Expect: FAIL b
+
+--- a/QueryKit/Memory/StepRange.cs
++++ b/QueryKit/Memory/StepRange.cs
+@@ -49,7 +49,6 @@ internal readonly struct StepRange
+             return false;
+         }
+ 
+-        left.EndLoop();
+         right.EndLoop();
+         if (and)
+         {

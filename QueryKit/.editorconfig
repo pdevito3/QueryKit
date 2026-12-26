@@ -1,0 +1,7 @@
+[*.cs]
+dotnet_diagnostic.RS0030.severity = error
+
+# MemberPath reads the names of the members in the lambda of a mapping, before any filter runs.
+# ParsingException puts the short name of a type in its message. The SDK writes the files in obj.
+[{Mappings/MemberPath.cs,Exceptions/ParsingException.cs,obj/**.cs}]
+dotnet_diagnostic.RS0030.severity = none

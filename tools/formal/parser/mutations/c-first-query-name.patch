@@ -1,0 +1,15 @@
+Breaks: the first query name that fits wins, not the longest one
+Run: real "query names"
+Expect: FAIL c: the reader
+
+--- a/QueryKit/Syntax/NameTable.cs
++++ b/QueryKit/Syntax/NameTable.cs
+@@ -120,7 +120,7 @@ internal readonly struct NameTable
+     {
+         foreach (var info in mappings.Values)
+         {
+-            if (info.QueryName is not { } name || name.Length <= longest)
++            if (info.QueryName is not { } name || longest > 0)
+             {
+                 continue;
+             }

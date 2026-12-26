@@ -1,0 +1,5 @@
+<Project>
+    <ItemGroup Condition="'$(OutputType)' == 'Exe'">
+        <Reference Include="QueryKit.Generator.Tests" HintPath="$(MSBuildThisFileDirectory)Probe/bin/Release/net10.0/QueryKit.Generator.Tests.dll" />
+    </ItemGroup>
+</Project>

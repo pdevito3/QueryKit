@@ -1,0 +1,15 @@
+Breaks: "@" before a path has no meaning
+Run: real values
+Expect: FAIL c: the reader Reads, and the reference Rejects
+
+--- a/QueryKit/Syntax/FilterReader.cs
++++ b/QueryKit/Syntax/FilterReader.cs
+@@ -259,7 +259,7 @@
+         {
+             value = ReadList();
+         }
+-        else if (!(hasAt && IsAtPath()) && _lexer.TryValue(out var node))
++        else if (_lexer.TryValue(out var node))
+         {
+             value = _nodes.Add(node);
+         }

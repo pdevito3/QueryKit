@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- The corpus and the configurations of Differential, with another Recorder that runs each case on PostgreSQL -->
+    <Import Project="../Differential/Corpus.props" />
+
+    <PropertyGroup>
+        <AssemblyName>QueryKit.SqlCheck</AssemblyName>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <Compile Include="../Differential/*.cs" Exclude="../Differential/Recorder.cs" />
+        <Compile Include="../Differential/obj/PersonConfiguration.cs" />
+        <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.0" />
+    </ItemGroup>
+
+</Project>

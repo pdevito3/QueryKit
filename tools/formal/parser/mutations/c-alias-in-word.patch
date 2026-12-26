@@ -1,0 +1,16 @@
+Breaks: an alias also matches the start of a longer word
+Run: real "alias operators"
+Expect: FAIL c: the reader Reads, and the reference Rejects
+
+--- a/QueryKit/Syntax/NameTable.cs
++++ b/QueryKit/Syntax/NameTable.cs
+@@ -82,8 +82,7 @@ internal readonly struct NameTable
+         }
+ 
+         reached = Math.Max(reached, matched);
+-        return matched == alias.Length + appendix.Length
+-            && (matched == text.Length || char.IsWhiteSpace(text[matched]));
++        return matched == alias.Length + appendix.Length;
+     }
+ 
+     /// <summary>The length of the longest query name that starts the text, or 0.</summary>

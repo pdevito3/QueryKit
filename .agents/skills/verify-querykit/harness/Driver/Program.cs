@@ -147,7 +147,7 @@ async Task<JsonObject> RunPostgres(string connectionString)
             if (filter is not null) query = query.ApplyQueryKitFilter(filter, config);
             if (sort is not null) query = query.ApplyQueryKitSort(sort, config);
         }
-        query = query.Include(x => x.Author).Include(x => x.Ingredients).AsNoTracking().AsSplitQuery();
+        query = query.Include(x => x.Author).Include(x => x.Reviewer).Include(x => x.Ingredients).AsNoTracking().AsSplitQuery();
         result["sql"] = query.ToQueryString();
         AddRows(result, await query.ToListAsync());
     }
@@ -166,6 +166,7 @@ void AddRows(JsonObject result, List<Recipe> recipes)
     {
         ["title"] = r.Title,
         ["author"] = r.Author.Name,
+        ["reviewer"] = r.Reviewer?.Name,
         ["rating"] = r.Rating,
         ["price"] = r.Price,
         ["isVegetarian"] = r.IsVegetarian,
@@ -177,6 +178,9 @@ void AddRows(JsonObject result, List<Recipe> recipes)
         ["serveTime"] = r.ServeTime?.ToString("O"),
         ["directions"] = r.Directions,
         ["tags"] = new JsonArray(r.Tags.Select(t => (JsonNode?)t).ToArray()),
+        ["notes"] = new JsonArray(r.Notes.Select(t => (JsonNode?)t).ToArray()),
+        ["nextId"] = r.NextId,
+        ["number"] = r.Number,
         ["ingredients"] = new JsonArray(r.Ingredients.OrderBy(x => x.Name)
             .Select(x => (JsonNode?)$"{x.Name}:{x.Stock}").ToArray()),
     }).ToArray());

@@ -1,0 +1,15 @@
+Breaks: "@" before a list has no meaning
+Run: real values
+Expect: FAIL c: the reader Reads, and the reference Rejects
+
+--- a/QueryKit/Syntax/FilterReader.cs
++++ b/QueryKit/Syntax/FilterReader.cs
+@@ -255,7 +255,7 @@
+         var hasAt = _lexer.TryTake('@');
+         _lexer.SkipWhiteSpace();
+         int value;
+-        if (_lexer.IsAt('[') && !hasAt)
++        if (_lexer.IsAt('['))
+         {
+             value = ReadList();
+         }

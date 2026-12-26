@@ -2,6 +2,7 @@ namespace QueryKit.IntegrationTests.Tests;
 
 using Bogus;
 using Configuration;
+using Exceptions;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using SharedTestingHelper.Fakes;
@@ -13,7 +14,7 @@ using WebApiTestProject.Entities.Recipes;
 public class PropertyResolverTests : TestBase
 {
     [Fact]
-    public async Task unknown_property_clause_under_or_is_true_by_default()
+    public async Task unknown_property_clause_under_or_is_true_when_replaced_with_true()
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
@@ -27,6 +28,7 @@ public class PropertyResolverTests : TestBase
         var input = $"""Title == "{title}" && (Nope == "x" || Age > 100)""";
         var config = new QueryKitConfiguration(config =>
         {
+            config.IgnoredClauseBehavior = IgnoredClauseBehavior.ReplaceWithTrue;
             config.AllowUnknownProperties = true;
         });
 
@@ -592,42 +594,26 @@ public class PropertyResolverTests : TestBase
     }
 
     [Fact]
-    public async Task non_public_mapped_property_filters_in_the_database()
+    public void non_public_mapped_property_is_unknown()
     {
-        // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var nickname = new Faker().Lorem.Sentence();
-        var fakePerson = new FakeTestingPersonBuilder().Build();
-        fakePerson.Nickname = nickname;
-        var otherPerson = new FakeTestingPersonBuilder().Build();
-        otherPerson.Nickname = new Faker().Lorem.Sentence();
-        await testingServiceScope.InsertAsync(fakePerson, otherPerson);
 
-        var input = $"""nickname == "{nickname}" """;
+        var act = () => testingServiceScope.DbContext().People.ApplyQueryKitFilter("""nickname == "x" """);
 
-        // Act
-        var queryable = testingServiceScope.DbContext().People.ApplyQueryKitFilter(input);
-        var people = await queryable.ToListAsync();
-
-        // Assert
-        queryable.ToQueryString().Should().Contain("""p.nickname = """);
-        people.Should().ContainSingle();
-        people[0].Id.Should().Be(fakePerson.Id);
+        act.Should().Throw<UnknownFilterPropertyException>().Which.PropertyName.Should().Be("nickname");
     }
 
     [Fact]
-    public async Task non_public_mapped_property_filters_when_unknown_properties_are_allowed()
+    public async Task non_public_mapped_property_is_ignored_when_unknown_properties_are_allowed()
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var nickname = new Faker().Lorem.Sentence();
-        var fakePerson = new FakeTestingPersonBuilder().Build();
-        fakePerson.Nickname = nickname;
-        var otherPerson = new FakeTestingPersonBuilder().Build();
-        otherPerson.Nickname = new Faker().Lorem.Sentence();
-        await testingServiceScope.InsertAsync(fakePerson, otherPerson);
+        var title = new Faker().Lorem.Sentence();
+        var fakePerson = new FakeTestingPersonBuilder().WithTitle(title).Build();
+        fakePerson.Nickname = "other";
+        await testingServiceScope.InsertAsync(fakePerson);
 
-        var input = $"""Nickname == "{nickname}" """;
+        var input = $"""Nickname == "x" && Title == "{title}" """;
         var config = new QueryKitConfiguration(config =>
         {
             config.AllowUnknownProperties = true;

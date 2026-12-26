@@ -1,0 +1,54 @@
+# ./aot.sh v1, on osx-arm64 with .NET 10. It fails, and v2 must pass.
+JIT, v1
+dynamic code: True. 51 of 51 checks passed, 0 failed
+Native AOT, v1
+trim and AOT warnings: 122
+FAIL Number < 5: UnknownFilterPropertyException: The filter property 'Number' was not recognized.
+FAIL Number >= 95: UnknownFilterPropertyException: The filter property 'Number' was not recognized.
+FAIL Number != 3: UnknownFilterPropertyException: The filter property 'Number' was not recognized.
+FAIL Total == 1.5: UnknownFilterPropertyException: The filter property 'Total' was not recognized.
+FAIL Discount == null: UnknownFilterPropertyException: The filter property 'Discount' was not recognized.
+FAIL Discount > 90: UnknownFilterPropertyException: The filter property 'Discount' was not recognized.
+FAIL Weight <= 1.5: QueryKitParsingException: Operator <= is not supported
+FAIL Customer == "Ann 2": QueryKitParsingException: Operator == is not supported
+FAIL Customer ==* "ANN 2": QueryKitParsingException: Operator == is not supported
+FAIL Customer @= "nn 1": QueryKitParsingException: Operator @= is not supported
+FAIL Customer _=* "BOB": QueryKitParsingException: Operator _= is not supported
+FAIL Customer _-= "9": QueryKitParsingException: Operator _-= is not supported
+FAIL Customer !@= "Ann": QueryKitParsingException: Operator !@= is not supported
+FAIL Note == null: UnknownFilterPropertyException: The filter property 'Note' was not recognized.
+FAIL Note @=* "NOTE": UnknownFilterPropertyException: The filter property 'Note' was not recognized.
+FAIL Paid == true: UnknownFilterPropertyException: The filter property 'Paid' was not recognized.
+FAIL Status == "Sent": UnknownFilterPropertyException: The filter property 'Status' was not recognized.
+FAIL Status == 1: UnknownFilterPropertyException: The filter property 'Status' was not recognized.
+FAIL Status ^^ ["New", "Sent"]: UnknownFilterPropertyException: The filter property 'Status' was not recognized.
+FAIL Id == "00000007-0000-0000-0000-000000000000": UnknownFilterPropertyException: The filter property 'Id' was not recognized.
+FAIL PlacedAt >= "2024-02-01T00:00:00Z": UnknownFilterPropertyException: The filter property 'PlacedAt' was not recognized.
+FAIL SentAt < "2024-01-05T00:00:00Z": UnknownFilterPropertyException: The filter property 'SentAt' was not recognized.
+FAIL Due == "2024-01-10": UnknownFilterPropertyException: The filter property 'Due' was not recognized.
+FAIL Slot == "03:00:00": UnknownFilterPropertyException: The filter property 'Slot' was not recognized.
+FAIL Number ^^ [1, 2, 300]: UnknownFilterPropertyException: The filter property 'Number' was not recognized.
+FAIL Number !^^ [1, 2]: UnknownFilterPropertyException: The filter property 'Number' was not recognized.
+FAIL Address.City == "city 3": QueryKitParsingException: Operator == is not supported
+FAIL Tags ^$ "even": UnknownFilterPropertyException: The filter property 'Tags' was not recognized.
+FAIL Tags !^$ "even": UnknownFilterPropertyException: The filter property 'Tags' was not recognized.
+FAIL Tags #> 1: UnknownFilterPropertyException: The filter property 'Tags' was not recognized.
+FAIL Lines.Sku == "s7": UnknownFilterPropertyException: The filter property 'Sku' was not recognized.
+FAIL Lines.Quantity %< 5: QueryKitParsingException: Operator < is not supported
+FAIL (Number < 10 || Number > 90) && Paid == true: UnknownFilterPropertyException: The filter property 'Number' was not recognized.
+FAIL (Customer, Note) @=* "note 1": QueryKitParsingException: Operator @= is not supported
+FAIL (Number + 1) > 95: QueryKitParsingException: Operator > is not supported
+FAIL Total > Number: UnknownFilterPropertyException: The filter property 'Total' was not recognized.
+FAIL buyer == "Ann 2" [config]: QueryKitParsingException: Operator == is not supported
+FAIL city == "city 3" && Number < 50 [config]: QueryKitParsingException: Operator == is not supported
+FAIL Weight > 1000 [config]: QueryKitParsingException: Operator > is not supported
+FAIL label @= "city 4" [config]: QueryKitParsingException: Operator @= is not supported
+FAIL quantityOver > 97 [config]: QueryKitParsingException: Operator > is not supported
+FAIL sort Number desc: SortParsingException: Parsing failed during sorting. 'Number' was not recognized.
+FAIL sort -Paid, Number: SortParsingException: Parsing failed during sorting. 'Paid' was not recognized.
+FAIL sort Status desc, Number desc: SortParsingException: Parsing failed during sorting. 'Status' was not recognized.
+FAIL sort Address.City, Number: SortParsingException: Parsing failed during sorting. 'Number' was not recognized.
+FAIL sort Discount, Number desc: SortParsingException: Parsing failed during sorting. 'Discount' was not recognized.
+FAIL sort Due: SortParsingException: Parsing failed during sorting. 'Due' was not recognized.
+FAIL malformed filter throws: expected ParsingException, got UnknownFilterPropertyException
+dynamic code: False. 3 of 51 checks passed, 48 failed
