@@ -13,7 +13,7 @@ public class QueryKitSettings
 
     /// <summary>
     /// The default limit is 5,000 characters. A long filter can overflow the stack inside EF Core, which stops the process,
-    /// and the default does not prevent that. If users send the filters, set <see cref="MaxInputLength"/> to 1,000 or less.
+    /// and the default does not prevent that. If users send the filters, set <see cref="MaxInputLength"/> to 600 or less.
     /// </summary>
     public const int DefaultMaxInputLength = 5000;
 

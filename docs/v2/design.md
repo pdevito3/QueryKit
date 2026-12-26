@@ -532,7 +532,7 @@ These rules differ from v1 in breaks 2, 8, 29, 37 to 41, 45, 46, 48, and 49. The
 
 With no limit on the depth, a deep filter can overflow the stack, which ends the process. The reader, the binder, and both builders call `RuntimeHelpers.TryEnsureSufficientExecutionStack` at each group, and throw `ParsingException` when it returns false. For rows in memory, a long path and a long sum are also a deep chain of calls. Section 6.1 describes their guard.
 
-That check protects QueryKit's own code only. EF Core walks the finished tree with its own recursion, and so does `Compile()` behind `AsQueryable()`. Both overflow at a depth that QueryKit can still build. `MaxNestingDepth` is the protection for a database query.
+That check protects QueryKit's own code only. EF Core walks the finished tree with its own recursion, and so does `Compile()` behind `AsQueryable()`. Both overflow at a depth that QueryKit can still build. `MaxNestingDepth` is the protection against nested groups in a database query. It does not limit a long chain.
 
 The default is 100 because it is below each limit of EF Core that we measured on a stack of 512 KB or more. With one clause at each level, EF Core still worked at these depths in a new process, in 5 filter shapes with EF Core 10 and Npgsql:
 
@@ -544,7 +544,7 @@ The default is 100 because it is below each limit of EF Core that we measured on
 
 These values are not the worst case. In 6 of 60 runs of all integration tests in Debug on net10.0, EF Core overflowed on a 256 KB stack at 100 levels. Two of these runs kept the full stack, with 97 levels on it. A measurement of one query in a process never showed this, also after 2,000 queries or beside other queries. The probable cause is the JIT, which can give `VisitBinary` a larger frame after it optimizes the method. A level then needs about 2.6 KB in place of 1.5 KB. With 180 levels on 512 KB, 30 of 30 such runs passed. So plan with half of the values in the table, and set a limit below 100 for a stack of 256 KB.
 
-The depth does not limit the number of clauses. A long chain of `&&` or `||` is also a deep tree for EF Core, and a chain inside each group multiplies the two. Only `MaxInputLength` limits that, and its default does not protect the process. An item of a property list or a sum adds a level with only 3 characters, so 5,000 characters give about 1,660 levels. Such a filter stops the process on a stack of 1 MB, and also on a normal .NET thread on macOS and on Alpine Linux. 1.18.0 has the same fault. The README tells each app that accepts filters from users to set 1,000 or less.
+The depth does not limit the number of clauses. A long chain of `&&` or `||` is also a deep tree for EF Core, and a chain inside each group multiplies the two. Only `MaxInputLength` limits that, and its default does not protect the process. An item of a sum such as `(Id + 1 + 1) > 1` adds a level with only 2 characters, so 5,000 characters give about 2,500 levels. Such a filter stops the process on a stack of 1 MB, and also on a normal .NET thread on macOS and on Alpine Linux. 1.18.0 has the same fault. After 4,000 other queries, 1,000 characters were also too many for a stack of 1 MB, and 800 passed. The README tells each app that accepts filters from users to set 600 or less.
 
 ### 4.6 Culture
 
@@ -990,7 +990,7 @@ Errors:
 22. A grammar error has a null `InnerException`, and its position is where the text goes wrong.
 23. A grammar error is reported before an unknown property or a bad value in the same text.
 24. An operator, a type, and a value that do not fit together throw `ParsingException`. v1 leaked `ArgumentException` for `null` with a type that cannot be null, for a text operator on a nullable number, for a list with a text operator, and for `~~` on a number. A `BigInteger` property against a `byte`, `char`, `ushort`, or `uint` property also throws `ParsingException` for rows in memory. For an `IQueryable`, .NET still throws `AmbiguousMatchException`, as in v1.
-25. When a filter or a sort needs more stack than the thread has for QueryKit's own code, it throws `ParsingException`. For rows in memory, it throws `InsufficientExecutionStackException` when a thread with a smaller stack reads the rows. In v1 both ended the process. A deep filter that QueryKit can build can still end the process inside EF Core or `Compile()`, as in v1. `MaxNestingDepth` (break 36) and `MaxInputLength` prevent that.
+25. When a filter or a sort needs more stack than the thread has for QueryKit's own code, it throws `ParsingException`. For rows in memory, it throws `InsufficientExecutionStackException` when a thread with a smaller stack reads the rows. In v1 both ended the process. A deep filter that QueryKit can build can still end the process inside EF Core or `Compile()`, as in v1. `MaxNestingDepth` (break 36) prevents that for nested groups. For a long chain, an app must set a lower `MaxInputLength`.
 
 v1 faults that v2 fixes, so results change:
 

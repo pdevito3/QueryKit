@@ -120,12 +120,12 @@ var deeper = new QueryKitConfiguration(config =>
 
 To turn a limit off, use `int.MaxValue`. With a higher limit or no limit, a deep or long filter can stop the process inside EF Core, or inside .NET for a list with `AsQueryable()`. Your app cannot catch that. When a filter or a sort needs more stack than the thread has for the code of QueryKit, QueryKit throws a `ParsingException`. For rows in memory, it throws an `InsufficientExecutionStackException` if a thread with a smaller stack reads the rows. QueryKit 1.18.0 stopped the process in both cases.
 
-`MaxNestingDepth` does not count clauses. A long chain can stop the process inside EF Core, and only `MaxInputLength` limits the chain. The default of 5,000 characters is too high to prevent this. For example, a property list such as `(Id, Id, Id) == 1` with 5,000 characters stops the process on many systems. If your app accepts filters from users, set a limit of 1,000 or less. For a stack of 512 KB, use 500:
+`MaxNestingDepth` does not count clauses. A long chain can stop the process inside EF Core, and only `MaxInputLength` limits the chain. The default of 5,000 characters is too high to prevent this. For example, a property list such as `(Id, Id, Id) == 1` with 5,000 characters stops the process on many systems. If your app accepts filters from users, set a limit of 600 or less. For a stack of 512 KB, use 300:
 
 ```csharp
 var limits = new QueryKitConfiguration(config =>
 {
-	config.MaxInputLength = 500;
+	config.MaxInputLength = 600;
 });
 ```
 
@@ -161,14 +161,14 @@ var refuse = new QueryKitConfiguration(config =>
 });
 ```
 
-### Check dates that have no offset (break 66)
+### Check dates if your server is not in UTC, or if a column has no time zone (break 66)
 
 QueryKit 2.0 reads a `DateTime` value that has no offset as UTC, for example `2024-01-15T08:00:00`. QueryKit 1.18.0 read a single value in the time zone of the server, and a value in a list as `Unspecified`. A `DateTimeOffset` value that has no offset is now UTC too. A value with a `Z` does not change.
 
 If the time zone of your server is not UTC, two types of filter can give other rows:
 
 - **A `DateTimeOffset` property, and a value with no offset.** The value was in the time zone of the server, and now it is in UTC.
-- **A `DateTime` property, and a single value with an offset**, for example `2024-01-15T08:00:00+02:00`. QueryKit 1.18.0 compared the clock time of the server. QueryKit 2.0 compares the clock time in UTC, which is `06:00`. This applies in memory and to a `timestamp without time zone` column. If your column holds times of the server, set the kind to `Local`.
+- **A `DateTime` property, and a single value with an offset**, for example `2024-01-15T08:00:00+02:00`. QueryKit 1.18.0 compared the clock time of the server. QueryKit 2.0 compares the clock time in UTC, which is `06:00`. This applies in memory and to a `timestamp without time zone` column. If your column holds times of the server, set the kind to `Local`. A value with a `Z` then also becomes the time of the server.
 
 With Npgsql, a filter on a `timestamp with time zone` column now works for these values. QueryKit 1.18.0 threw an `ArgumentException` for each of them.
 
