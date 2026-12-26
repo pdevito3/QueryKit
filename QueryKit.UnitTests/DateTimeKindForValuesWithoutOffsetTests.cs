@@ -5,8 +5,6 @@ using Configuration;
 using FluentAssertions;
 using WebApiTestProject.Entities;
 
-// Npgsql needs a Utc DateTime for a timestamptz column and rejects a Utc DateTime for a timestamp without
-// time zone column. DateTimeKindForValuesWithoutOffset sets the kind of a value that has no offset.
 public class DateTimeKindForValuesWithoutOffsetTests
 {
     private static readonly DateTime EightUtc = new(2024, 1, 15, 8, 0, 0, DateTimeKind.Utc);
@@ -147,7 +145,6 @@ public class DateTimeKindForValuesWithoutOffsetTests
         return collector.Values;
     }
 
-    // Collects the date values of a filter, both from a literal and from a parameter.
     private sealed class DateValueCollector : ExpressionVisitor
     {
         public List<object> Values { get; } = [];

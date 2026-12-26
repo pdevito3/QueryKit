@@ -10,7 +10,6 @@ rm -rf "$corpus" && mkdir -p "$corpus"
 git -C "$root" archive "$commit" README.md QueryKit.UnitTests QueryKit.IntegrationTests/Tests SharedTestingHelper/Fakes \
     QueryKit.WebApiTestProject/Entities QueryKit.WebApiTestProject/ValueObject.cs | tar -x -C "$corpus"
 
-# Only SqlCheck compiles this file, because Differential has no database
 git -C "$root" show "$commit":QueryKit.WebApiTestProject/Database/PersonConfiguration.cs > "$corpus/../PersonConfiguration.cs"
 
 # Not harvested: these files measure allocations or the EF Core query cache. ExpressionDisplay is replaced by a shim.
@@ -19,7 +18,7 @@ rm "$corpus"/QueryKit.UnitTests/{FilterParserAllocationTests,ExpressionDisplay}.
 # - The shims in namespace QueryKit.Harvest hide the QueryKit entry points, TestBase, and the database.
 # - Each test starts from one seed, so both sides see the same rows and the same filter text.
 # - Two tests take a random operator from ComparisonOperator.List, which v1 sorts by name and v2 by value (break 3).
-# - Each configuration has the defaults of v1 on both sides (V1Configuration).
+# - V1Configuration takes back three new defaults.
 # - A source generator cannot see a private type, so each private test type becomes internal.
 find "$corpus" -name '*.cs' -print0 | xargs -0 perl -pi -e '
     s/^namespace QueryKit\.(UnitTests|IntegrationTests)/namespace QueryKit.Harvest.$1/;

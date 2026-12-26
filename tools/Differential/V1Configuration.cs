@@ -3,8 +3,8 @@ namespace QueryKit.Harvest;
 using Configuration;
 
 /// <summary>
-/// A configuration with the defaults of 1.18.0 on both sides, so that the comparison shows only the other differences.
-/// The tests of the repository cover the new defaults (breaks 64, 65, and 67). A date with no offset keeps its new default (break 66).
+/// A configuration that takes back breaks 64, 65, and 67, so that the comparison shows only the other differences.
+/// The tests of the repository cover these three defaults.
 /// </summary>
 public class V1Configuration(Action<QueryKitSettings> settings) : QueryKitConfiguration(x =>
 {

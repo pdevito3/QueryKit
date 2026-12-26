@@ -9,7 +9,7 @@ using SharedTestingHelper.Fakes;
 using WebApiTestProject.Database;
 
 // In the constant mode (ParameterizeFilterValues = false), EF Core finds a compiled query for an in-list
-// with Equals and GetHashCode on the list constant. These tests use one DbContextOptions with its own query cache.
+// with Equals and GetHashCode on the list constant.
 public class InListQueryCacheTests() : TestBase
 {
     [Theory]
@@ -30,8 +30,6 @@ public class InListQueryCacheTests() : TestBase
         cache.Compilations.Should().Be(1);
     }
 
-    // A list value without a zone is read as UTC, so it is the same value as a list value with the UTC zone.
-    // Both requests filter, and they share one compiled query.
     [Theory]
     [InlineData("^^")]
     [InlineData("^^*")]

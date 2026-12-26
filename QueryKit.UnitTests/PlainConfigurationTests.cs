@@ -7,7 +7,6 @@ using Exceptions;
 using FluentAssertions;
 using WebApiTestProject.Entities;
 
-/// <summary>A configuration class that implements only IQueryKitConfiguration gets the same defaults as no configuration.</summary>
 public class PlainConfigurationTests
 {
     private static readonly IQueryKitConfiguration Plain = PlainConfiguration.Of(new QueryKitConfiguration(settings =>
@@ -42,7 +41,6 @@ public class PlainConfigurationTests
     private static Expression Right(string filter) => ((BinaryExpression)FilterParser.ParseFilter<TestingPerson>(filter, Plain).Body).Right;
 }
 
-/// <summary>Hides each interface of a configuration but IQueryKitConfiguration.</summary>
 public class PlainConfiguration : DispatchProxy
 {
     private IQueryKitConfiguration _inner = null!;

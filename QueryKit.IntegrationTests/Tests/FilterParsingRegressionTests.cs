@@ -371,7 +371,7 @@ public class FilterParsingRegressionTests : TestBase
         act.Should().Throw<QueryKitParsingException>();
     }
 
-    // Npgsql needs a Utc DateTime for a timestamptz column. A value without an offset is UTC by default.
+    // Npgsql needs a Utc DateTime for a timestamptz column.
     [Theory]
     [InlineData("SpecificDateTime == 2024-01-15T08:00:00", false)]
     [InlineData("SpecificDateTime == 2024-01-15T08:00:00", true)]
@@ -425,7 +425,7 @@ public class FilterParsingRegressionTests : TestBase
         people.Select(x => x.Id).Should().Equal(fakePersonOne.Id);
     }
 
-    // Npgsql rejects a Utc DateTime for a timestamp without time zone column. Unspecified keeps the wall-clock time.
+    // Npgsql rejects a Utc DateTime for a timestamp without time zone column.
     [Theory]
     [InlineData("LocalDateTime == 2024-01-15T08:00:00", false)]
     [InlineData("LocalDateTime == 2024-01-15T08:00:00", true)]

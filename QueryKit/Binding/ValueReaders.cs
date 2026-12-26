@@ -69,7 +69,7 @@ internal static class ValueReaders
         _ => DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal
     };
 
-    // .NET gives the kind Utc to a value with an offset
+    // AdjustToUniversal gives the kind Utc to a value with an offset
     private static DateTime WithKind(DateTime value, DateTimeKind withoutOffset)
         => withoutOffset == DateTimeKind.Unspecified ? DateTime.SpecifyKind(value, DateTimeKind.Unspecified) : value;
 

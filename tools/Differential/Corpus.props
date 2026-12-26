@@ -2,7 +2,6 @@
 
     <PropertyGroup>
         <UsesQueryKit>true</UsesQueryKit>
-        <!-- RowFilter and the new settings are only in this tree -->
         <DefineConstants Condition="'$(Side)' != 'v1'">$(DefineConstants);WORKING</DefineConstants>
         <Corpus>$(MSBuildThisFileDirectory)obj/corpus</Corpus>
         <!-- The harvested tests are not ours to clean: nullable, unused code, async without await, xunit analyzers -->
