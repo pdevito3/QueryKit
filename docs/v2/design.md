@@ -844,14 +844,14 @@ The v2 times use keys that were already built, so they leave out the parse of a 
 
 | Filter | First row, v1 | First row, v2 | Gain | Text to expression, v1 | Text to expression, v2 | Gain |
 |---|---|---|---|---|---|---|
-| One text | 147 us, 76,050 B | 0.23 us, 240 B | 645x | 16.4 us, 70,338 B | 0.44 us, 680 B | 37x |
-| Items of a collection | 117 us, 94,632 B | 0.22 us, 304 B | 528x | 21.9 us, 85,957 B | 0.61 us, 952 B | 36x |
-| Typical (4 kinds of clause) | 261 us, 268,038 B | 0.83 us, 576 B | 315x | 64.8 us, 261,805 B | 1.19 us, 1,136 B | 54x |
-| `^^` with 10 values | 117 us, 268,587 B | 0.51 us, 648 B | 231x | 60.6 us, 263,027 B | 0.61 us, 928 B | 99x |
-| 20 numbers | 362 us, 920,524 B | 2.81 us, 1,416 B | 129x | 232 us, 910,847 B | 3.76 us, 3,488 B | 62x |
-| One number | 36.6 us, 70,704 B | 0.39 us, 200 B | 93x | 14.7 us, 66,372 B | 0.30 us, 448 B | 49x |
+| One text | 147 us, 76,050 B | 0.23 us, 240 B | 645x | 18.4 us, 70,594 B | 0.46 us, 736 B | 40x |
+| Items of a collection | 117 us, 94,632 B | 0.22 us, 304 B | 528x | 22.9 us, 85,957 B | 0.64 us, 1,008 B | 36x |
+| Typical (4 kinds of clause) | 261 us, 268,038 B | 0.83 us, 576 B | 315x | 72.7 us, 262,061 B | 1.33 us, 1,368 B | 54x |
+| `^^` with 10 values | 117 us, 268,587 B | 0.51 us, 648 B | 231x | 65.2 us, 263,027 B | 0.70 us, 960 B | 94x |
+| 20 numbers | 362 us, 920,524 B | 2.81 us, 1,416 B | 129x | 254 us, 912,121 B | 3.93 us, 4,608 B | 65x |
+| One number | 36.6 us, 70,704 B | 0.39 us, 200 B | 93x | 16.4 us, 66,308 B | 0.33 us, 504 B | 49x |
 
-**The targets.** The target for the typical filter was 50 times less time and 100 times fewer bytes from text to expression. It is reached, with 54 times and 230 times. The target of 500 times to the first row in memory is not reached for the typical filter, which has 315 times. Two other filters reach it.
+**The targets.** The target for the typical filter was 50 times less time and 100 times fewer bytes from text to expression. It is reached, with 54 times and 192 times. The target of 500 times to the first row in memory is not reached for the typical filter, which has 315 times. Two other filters reach it.
 
 The next table counts the rows of a list. A gain of 1.0x is the same speed.
 
@@ -873,6 +873,8 @@ The next table counts the rows of a list. A gain of 1.0x is the same speed.
 | 20,000 rows | 9.30 ms | 7.11 ms | 1.3x |
 
 **How sure the numbers are.** `tools/bench.sh cpu` measured the processor time in two runs of 9 processes for each side. It gives 303x for the first row and 51x to 52x from text to expression for the typical filter. The computer was not fully quiet, because its processors were idle for 63% of the time (median). The standard deviation is 11% or less of the mean for each result, except 12% for one result of v1.
+
+The columns from text to expression are from a later run, because the new default of break 64 changes the tree. The computer had other work in that run. `tools/bench.sh cpu` then gave 48x for the typical filter, in 3 processes for each side, and 365x for the first row.
 
 **Where the two methods differ.** The collection filter on 100,000 rows takes 2.2 ms in BenchmarkDotNet and 0.7 ms in the processor-time run. A test program gives about 2 ms when it runs only this filter, and 0.7 ms when it runs smaller lists first. So the result depends on what the process ran before. The sort of 1,000 rows has a gain of 1.6x in BenchmarkDotNet and 2.8x in the processor-time run. A repeat gave the same two values. Without the profile optimization of the JIT, the processor time of v2 increases from 67 us to 98 us, which explains a part of the difference. The tables have the BenchmarkDotNet values, which are the lower gains in both cases.
 
