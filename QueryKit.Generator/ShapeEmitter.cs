@@ -57,6 +57,13 @@ internal static class ShapeEmitter
         }
     }
 
+    /// <summary>The construction of an operator, without the <c>new</c> and the namespace.</summary>
+    public static string Operator(OperatorModel op)
+    {
+        var call = $"unchecked(a {op.Symbol} b)";
+        return $"UserOperator<{op.Left}, {op.Right}, {op.Result}>(global::System.Linq.Expressions.ExpressionType.{op.Expression}, static () => (a, b) => {call}, static (a, b) => {call})";
+    }
+
     private static string Shape(TypeModel type)
     {
         if (type.Shape == ShapeKind.Nullable)
@@ -94,8 +101,7 @@ internal static class ShapeEmitter
             text.Append(", operators: new UserOperator[]\n            {\n");
             foreach (var op in type.Operators)
             {
-                var call = $"unchecked(a {op.Symbol} b)";
-                text.Append($"                new UserOperator<{op.Left}, {op.Right}, {op.Result}>(global::System.Linq.Expressions.ExpressionType.{op.Expression}, static () => (a, b) => {call}, static (a, b) => {call}),\n");
+                text.Append("                new ").Append(Operator(op)).Append(",\n");
             }
 
             text.Append("            }");
