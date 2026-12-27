@@ -41,6 +41,9 @@ internal sealed record TestApp(string Source)
     /// <summary>Source that another generator adds, such as the code of a Razor component.</summary>
     public string? Generated { get; init; }
 
+    /// <summary>Source of a file that the compiler gets before the others.</summary>
+    public string FirstFile { get; init; } = "";
+
     public bool RunsGenerator { get; init; } = true;
 
     public LanguageVersion Language { get; init; } = LanguageVersion.CSharp14;
@@ -56,6 +59,7 @@ internal sealed record TestApp(string Source)
         Compilation compilation = CSharpCompilation.Create(
             Name,
             [
+                Parse(FirstFile, "/app/First.cs"),
                 Parse(usings + $"[assembly: System.Reflection.AssemblyVersion(\"{Version}\")]", "/app/Usings.cs"),
                 Parse(Source, File)
             ],
