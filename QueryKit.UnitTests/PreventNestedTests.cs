@@ -284,8 +284,5 @@ public class PreventNestedTests
         public int Number { get; set; }
     }
 
-    public class Email(string value)
-    {
-        public string Value { get; } = value;
-    }
+    public record Email(string Value);
 }

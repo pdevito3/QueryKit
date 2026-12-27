@@ -3,6 +3,7 @@ namespace QueryKit;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
 using Configuration;
+using Generated;
 using Operators;
 
 public class QueryKitPropertyMappings
@@ -132,6 +133,49 @@ public class QueryKitPropertyMappings
 
     public QueryKitPropertyInfo? GetPropertyInfo(string? propertyName)
         => propertyName != null && _propertyMappings.TryGetValue(propertyName, out var info) ? info : null;
+
+    /// <summary>The mapping of the longest path that these members start with.</summary>
+    internal QueryKitPropertyInfo? FindNearest(ReadOnlySpan<MemberShape> members)
+    {
+        QueryKitPropertyInfo? nearest = null;
+        var length = 0;
+        foreach (var (path, info) in _propertyMappings)
+        {
+            if (path.Length > length && StartsWith(members, path))
+            {
+                nearest = info;
+                length = path.Length;
+            }
+        }
+
+        return nearest;
+    }
+
+    private static bool StartsWith(ReadOnlySpan<MemberShape> members, ReadOnlySpan<char> path)
+    {
+        foreach (var member in members)
+        {
+            if (!path.StartsWith(member.Name, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            path = path[member.Name.Length..];
+            if (path.IsEmpty)
+            {
+                return true;
+            }
+
+            if (path[0] != '.')
+            {
+                return false;
+            }
+
+            path = path[1..];
+        }
+
+        return false;
+    }
 
     public QueryKitPropertyInfo? GetPropertyInfoByQueryName(string? queryName)
         => queryName is null ? null : FindByQueryName(_propertyMappings, queryName);

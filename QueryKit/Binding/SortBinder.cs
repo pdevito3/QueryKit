@@ -59,9 +59,7 @@ internal static class SortBinder
 
         if (property.Kind != PropertyKind.CustomOperation && !property.CanSort)
         {
-            return config is IQueryKitFilterBehavior { IgnoredClauseBehavior: IgnoredClauseBehavior.Throw }
-                ? throw PreventedPropertyException.ForSort(name.ToString())
-                : null;
+            return Ignore(name, config);
         }
 
         var sort = config?.PropertyMappings is { } mappings
@@ -69,11 +67,23 @@ internal static class SortBinder
                 ? new BoundSort { IsAscending = isAscending, Derived = derived }
                 : new BoundSort { IsAscending = isAscending, Members = Find(name, property, row, config) };
 
+        // The path binder does not know a member such as Tags.Count, so it found no mapping for it
+        if (property.Kind is PropertyKind.Unknown or PropertyKind.CustomOperation
+            && config?.PropertyMappings?.FindNearest(sort.Members) is { CanSort: false })
+        {
+            return Ignore(name, config);
+        }
+
         // A byte[] is one binary value, for example a SQL Server rowversion, so a database can sort it
         return sort.Shape is { Item: not null } shape && shape.Type != typeof(byte[])
             ? throw SortParsingException.ForCollection(name.ToString())
             : sort;
     }
+
+    private static BoundSort? Ignore(ReadOnlySpan<char> name, IQueryKitConfiguration? config)
+        => config is IQueryKitFilterBehavior { IgnoredClauseBehavior: IgnoredClauseBehavior.Throw }
+            ? throw PreventedPropertyException.ForSort(name.ToString())
+            : null;
 
     private static MemberShape[] Find(ReadOnlySpan<char> name, in BoundProperty property, TypeShape row, IQueryKitConfiguration? config)
     {
