@@ -8,7 +8,7 @@ This version has breaking changes. Read the [migration guide](migration.md) befo
 
 - **Move to .NET 10 or .NET 11.** The package has no other targets. It needs C# 11 or later.
 - **Quote text values in filters.** `Title == salt` throws a `ParsingException`. Write `Title == "salt"`.
-- **Look for filters with more than 100 terms.** Such a filter throws a `QueryKitTermCountExceededException`. A term is one name in a property path, or one name or number in arithmetic. For many values of one property, use `^^` with a list. Set `MaxTerms` to change the limit.
+- **Look for filters with more than 100 terms.** Such a filter throws a `QueryKitTermCountExceededException`. A term is one name in a property path, or one name or number in arithmetic. An unquoted word on the right side, such as an enum value, also counts. For many values of one property, use `^^` with a list. Set `MaxTerms` to change the limit.
 - **Raise `MaxInputLength` if your app sends long filters that you trust.** A filter with more than 5,000 characters throws a `QueryKitInputLengthExceededException`. A list of about 127 GUIDs in quotes has this length.
 - **Check dates that have no offset.** QueryKit reads them as UTC. If your `DateTime` columns have the type `timestamp without time zone`, set `DateTimeKindForValuesWithoutOffset` to `DateTimeKind.Unspecified`.
 - **Fix the types that the build reports.** A filter needs types that are `internal` or `public`, and members that are `public`.

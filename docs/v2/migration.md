@@ -9,7 +9,7 @@ The methods that you call are the same: `ApplyQueryKitFilter`, `ApplyQueryKitSor
 1. Check the target framework and the C# version of each project that uses QueryKit. See [Target .NET 10 or .NET 11](#target-net-10-or-net-11-break-1).
 2. Update the package, and build. The build reports a type that QueryKit cannot read, and gives the fix.
 3. Search your front end, your saved filters, and your tests for filters with unquoted text. See [Quote text values](#quote-text-values-break-2).
-4. Look for filters with more than 5,000 characters, for example a long list of ids. See [Limit the depth and the length of a filter](#limit-the-depth-and-the-length-of-a-filter-breaks-25-36-and-67). Also look for filters with more than 100 clauses. See [Limit the number of terms](#limit-the-number-of-terms-in-a-filter-break-69).
+4. Look for filters with more than 5,000 characters, for example a long list of ids. See [Limit the depth and the length of a filter](#limit-the-depth-and-the-length-of-a-filter-breaks-25-36-and-67). Also look for filters with more than 100 terms, for example 51 clauses such as `Status == Active`. See [Limit the number of terms](#limit-the-number-of-terms-in-a-filter-break-69).
 5. Run your tests. Call each endpoint that takes a filter at least once, because a type that only run-time code picks fails at run time and not in the build.
 6. Read the other sections for the features that your app uses.
 
@@ -118,13 +118,15 @@ var deeper = new QueryKitConfiguration(config =>
 });
 ```
 
+A deeper or longer filter can also need a higher [`MaxTerms`](#limit-the-number-of-terms-in-a-filter-break-69).
+
 To turn a limit off, use `int.MaxValue`. With a higher limit or no limit, a deep filter can stop the process inside EF Core, or inside .NET for a list with `AsQueryable()`. Your app cannot catch that. When a filter or a sort needs more stack than the thread has for the code of QueryKit, QueryKit throws a `ParsingException`. For rows in memory, it throws an `InsufficientExecutionStackException` if a thread with a smaller stack reads the rows. QueryKit 1.18.0 stopped the process in both cases.
 
 ### Limit the number of terms in a filter (break 69)
 
 QueryKit 2.0 refuses a filter with more than 100 terms, and throws a `QueryKitTermCountExceededException`. QueryKit 1.18.0 had no limit, so a filter with many clauses or one very long path could stop the process inside EF Core.
 
-A term is one name in a property path, or one name or number in arithmetic. `Age > 25` has 1 term, `Author.Name == "x"` has 2, and `(Age + 1) > 5` has 2. The values in a list do not count.
+A term is one name in a property path, or one name or number in arithmetic. `Age > 25` has 1 term, `Author.Name == "x"` has 2, and `(Age + 1) > 5` has 2. An unquoted word on the right side also counts, such as the enum value in `Status == Active`, which has 2 terms. A quoted value and the values in a list do not count.
 
 If a filter has many `==` clauses on one property, use a list:
 
