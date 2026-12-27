@@ -5,7 +5,7 @@ using QueryKit.WebApiTestProject.Entities.Authors.Models;
 
 public class FakeAuthorBuilder
 {
-    private AuthorForCreation _creationData = new FakeAuthorForCreation().Generate();
+    private AuthorForCreation _creationData = FakeAuthorForCreation.New.Create();
 
     public FakeAuthorBuilder WithModel(AuthorForCreation model)
     {

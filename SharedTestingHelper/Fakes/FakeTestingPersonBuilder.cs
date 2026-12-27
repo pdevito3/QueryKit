@@ -1,16 +1,10 @@
 namespace SharedTestingHelper.Fakes;
 
-using AutoBogus;
 using QueryKit.WebApiTestProject.Entities;
 
 public class FakeTestingPersonBuilder
 {
-    private readonly TestingPerson _baseTestingPerson = new AutoFaker<TestingPerson>()
-        .RuleFor(x => x.FirstName, faker => faker.Name.FirstName())
-        .RuleFor(x => x.LastName, faker => faker.Name.LastName())
-        .RuleFor(x => x.Title, faker => faker.Lorem.Sentence())
-        .RuleFor(x => x.LocalDateTime, _ => null)
-        .Generate();
+    private readonly TestingPerson _baseTestingPerson = FakeTestingPerson.New.Create();
     
     public FakeTestingPersonBuilder WithTitle(string? title)
     {

@@ -1,8 +1,8 @@
 namespace QueryKit.IntegrationTests.Tests;
 
-using Bogus;
 using Configuration;
 using FluentAssertions;
+using LeanFake;
 using Microsoft.EntityFrameworkCore;
 using SharedTestingHelper.Fakes;
 using SharedTestingHelper.Fakes.Author;
@@ -24,7 +24,7 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
+        var faker = Gen.Shared;
         var fakePersonOne = new FakeTestingPersonBuilder()
             .WithTitle(faker.Lorem.Sentence())
             .Build();
@@ -48,7 +48,7 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
+        var faker = Gen.Shared;
         var fakePersonOne = new FakeTestingPersonBuilder()
             .WithTitle(faker.Lorem.Sentence())
             .WithFavorite(true)
@@ -167,7 +167,7 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
+        var faker = Gen.Shared;
         var uniqueTitle = faker.Lorem.Sentence();
         var fakePersonOne = new FakeTestingPersonBuilder()
             .WithFirstName("John")
@@ -229,7 +229,7 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
+        var faker = Gen.Shared;
         var fakeIngredientOne = new FakeIngredientBuilder()
             .WithName(faker.Lorem.Sentence())
             .Build();
@@ -260,7 +260,7 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
+        var faker = Gen.Shared;
         var fakeIngredientOne = new FakeIngredientBuilder()
             .WithName(faker.Lorem.Sentence())
             .Build();
@@ -291,7 +291,7 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
+        var faker = Gen.Shared;
         var fakeIngredientOne = new FakeIngredientBuilder()
             .WithName("abc123")
             .Build();
@@ -308,7 +308,8 @@ public class DatabaseFilteringTests() : TestBase
         var input = $"""Ingredients.Name @=* "123" """;
 
         // Act
-        var queryableRecipes = testingServiceScope.DbContext().Recipes;
+        var queryableRecipes = testingServiceScope.DbContext().Recipes
+            .Where(x => x.Id == fakeRecipeOne.Id || x.Id == fakeRecipeTwo.Id);
         var appliedQueryable = queryableRecipes.ApplyQueryKitFilter(input);
         var recipes = await appliedQueryable.ToListAsync();
 
@@ -322,7 +323,7 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
+        var faker = Gen.Shared;
         var fakeIngredientOne = new FakeIngredientBuilder()
             .WithName(faker.Lorem.Sentence())
             .Build();
@@ -381,7 +382,7 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
+        var faker = Gen.Shared;
         var fakeIngredientOne = new FakeIngredientBuilder()
             .WithName($"{faker.Lorem.Sentence()}partial")
             .Build();
@@ -460,10 +461,10 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
-        var preparationOne = new FakeIngredientPreparation().Generate();
+        var faker = Gen.Shared;
+        var preparationOne = FakeIngredientPreparation.New.Create();
         preparationOne.Text = Guid.NewGuid().ToString();
-        var preparationTwo = new FakeIngredientPreparation().Generate();
+        var preparationTwo = FakeIngredientPreparation.New.Create();
         var fakeIngredientOne = new FakeIngredientBuilder()
             .WithPreparation(preparationOne)
             .Build();
@@ -498,10 +499,10 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
-        var preparationOne = new FakeIngredientPreparation().Generate();
+        var faker = Gen.Shared;
+        var preparationOne = FakeIngredientPreparation.New.Create();
         preparationOne.Text = Guid.NewGuid().ToString();
-        var preparationTwo = new FakeIngredientPreparation().Generate();
+        var preparationTwo = FakeIngredientPreparation.New.Create();
         var fakeIngredientOne = new FakeIngredientBuilder()
             .WithPreparation(preparationOne)
             .Build();
@@ -541,7 +542,7 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
+        var faker = Gen.Shared;
         var fakeIngredientOne = new FakeIngredientBuilder()
             .WithName($"{faker.Lorem.Sentence()}partial")
             .Build();
@@ -913,7 +914,7 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
+        var faker = Gen.Shared;
         var fakePersonOne = new FakeTestingPersonBuilder()
             .WithTitle(faker.Lorem.Sentence())
             .Build();
@@ -946,14 +947,14 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
+        var faker = Gen.Shared;
         var fakePersonOne = new FakeTestingPersonBuilder()
-            .WithPhysicalAddress(new Address(faker.Address.StreetAddress()
-                , faker.Address.SecondaryAddress()
+            .WithPhysicalAddress(new Address("1 Main St"
+                , "Apt 2"
                 , faker.Address.City()
                 , Guid.NewGuid().ToString()
-                , faker.Address.ZipCode()
-                , faker.Address.Country()))
+                , "75460"
+                , "United States"))
             .Build();
         await testingServiceScope.InsertAsync(fakePersonOne);
         var input = $"""PhysicalAddress.State == "{fakePersonOne.PhysicalAddress.State}" """;
@@ -979,14 +980,14 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
+        var faker = Gen.Shared;
         var fakePersonOne = new FakeTestingPersonBuilder()
-            .WithPhysicalAddress(new Address(faker.Address.StreetAddress()
-                , faker.Address.SecondaryAddress()
+            .WithPhysicalAddress(new Address("1 Main St"
+                , "Apt 2"
                 , faker.Address.City()
                 , Guid.NewGuid().ToString()
-                , faker.Address.ZipCode()
-                , faker.Address.Country()))
+                , "75460"
+                , "United States"))
             .Build();
         await testingServiceScope.InsertAsync(fakePersonOne);
         var input = $"""state == "{fakePersonOne.PhysicalAddress.State}" """;
@@ -1039,7 +1040,6 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
         var fakePersonOne = new FakeTestingPersonBuilder()
             .WithRating(-3.533M)
             .Build();
@@ -1064,7 +1064,6 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
         var fakePersonOne = new FakeTestingPersonBuilder()
             .WithTitle("Waffle & Chicken")
             .WithAge(35)
@@ -1085,7 +1084,8 @@ public class DatabaseFilteringTests() : TestBase
         var input = $"""""((Title @=* "waffle & chicken" && Age > 30) || Id == "{fakePersonOne.Id}" || Title == "lamb" || Title == null) && (Age < 18 || (BirthMonth == 1 && Title _= "ally")) || Rating > 3.5 || SpecificDate == 2022-07-01T00:00:03Z && (Date == 2022-07-01 || Time == 00:00:03)""""";
 
         // Act
-        var queryablePeople = testingServiceScope.DbContext().People;
+        var queryablePeople = testingServiceScope.DbContext().People
+            .Where(x => x.Id == fakePersonOne.Id || x.Id == fakePersonTwo.Id);
         var appliedQueryable = queryablePeople.ApplyQueryKitFilter(input);
         var people = await appliedQueryable.ToListAsync();
 
@@ -1544,7 +1544,7 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
+        var faker = Gen.Shared;
         var fakePersonOne = new FakeRecipeBuilder()
             .WithCollectionEmail(faker.Internet.Email())
             .Build();
@@ -1573,7 +1573,7 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
+        var faker = Gen.Shared;
         var fakePersonOne = new FakeRecipeBuilder()
             .WithCollectionEmail(faker.Internet.Email())
             .Build();
@@ -1602,7 +1602,6 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
         var fakePersonOne = new FakeRecipeBuilder()
             .WithCollectionEmail(null)
             .Build();
@@ -1631,7 +1630,7 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
+        var faker = Gen.Shared;
         var fakePersonOne = new FakeRecipeBuilder()
             .WithCollectionEmail(faker.Internet.Email())
             .Build();
@@ -1660,7 +1659,7 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
+        var faker = Gen.Shared;
         var fakePersonOne = new FakeTestingPersonBuilder()
             .WithTitle(faker.Lorem.Sentence())
             .WithBirthMonth(BirthMonthEnum.January)
@@ -1685,7 +1684,7 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
+        var faker = Gen.Shared;
         var fakePersonOne = new FakeTestingPersonBuilder()
             .WithTitle(faker.Lorem.Sentence())
             .WithBirthMonth(BirthMonthEnum.January)
@@ -1710,7 +1709,7 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
+        var faker = Gen.Shared;
         var fakePersonOne = new FakeTestingPersonBuilder()
             .WithTitle(faker.Lorem.Sentence())
             .WithBirthMonth(BirthMonthEnum.June)
@@ -1735,7 +1734,7 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
+        var faker = Gen.Shared;
         var fakePersonOne = new FakeTestingPersonBuilder()
             .WithTitle(faker.Lorem.Sentence())
             .WithBirthMonth(BirthMonthEnum.January)
@@ -1883,7 +1882,7 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
+        var faker = Gen.Shared;
         
         var fakePersonOne = new FakeTestingPersonBuilder()
             .WithFirstName("John")
@@ -1917,7 +1916,7 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
+        var faker = Gen.Shared;
         
         var fakePersonOne = new FakeTestingPersonBuilder()
             .WithAge(25)
@@ -1951,7 +1950,7 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
+        var faker = Gen.Shared;
         
         var fakePersonOne = new FakeTestingPersonBuilder()
             .WithFirstName("Alice")
@@ -1982,7 +1981,7 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
+        var faker = Gen.Shared;
         
         var fakePersonOne = new FakeTestingPersonBuilder()
             .WithFirstName("John")
@@ -2019,7 +2018,6 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
         
         var matchingName = "TestAuthor123";
         var fakeAuthor = new FakeAuthorBuilder()
@@ -2062,7 +2060,6 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
         
         var matchingValue = "matching@test.com";
         var fakeRecipe = new FakeRecipeBuilder()
@@ -2095,7 +2092,7 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
+        var faker = Gen.Shared;
         
         var authorName = "TestAuthor";
         var rating = 5;
@@ -2139,7 +2136,6 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
         
         var age = 25;
         var rating = 5;
@@ -2172,7 +2168,6 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
         
         var age = 30;
         var rating = 7;
@@ -2205,7 +2200,6 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
         
         var age = 5;
         var rating = 8;
@@ -2238,7 +2232,6 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
         
         var age = 40;
         var rating = 5;
@@ -2271,7 +2264,6 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
         
         var age = 22; // Even number
         var rating = 3;
@@ -2303,7 +2295,6 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
         
         var age = 10;
         var rating = 5;
@@ -2337,7 +2328,6 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
         
         var age = 5;
         var rating = 3;
@@ -2371,7 +2361,6 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
         
         var age = 25;
         var rating = 7;
@@ -2405,7 +2394,6 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
         
         var age = 30;
         var rating = 4.5m; // Use decimal for precise calculation
@@ -2439,7 +2427,6 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
         
         var age = 20;
         var rating = 3;
@@ -2470,7 +2457,6 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
         
         var age = 24;
         var rating = 6;
@@ -2505,7 +2491,6 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
         
         var age = 12;
         var rating = 4;
@@ -2540,7 +2525,6 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
         
         var age = 25;
         var rating = 4;
@@ -2579,7 +2563,6 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
         
         var age = 30;
         var rating = 5;
@@ -2618,7 +2601,6 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
         
         var highQualityIngredient = new FakeIngredientBuilder()
             .WithQualityLevel(8)
@@ -2660,7 +2642,6 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
         
         var age = 35;
         var rating = 8;
@@ -2705,7 +2686,6 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
         
         var age = 40;
         var rating = 6;
@@ -2747,7 +2727,6 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
         
         var uniqueTitle1 = "LogicalTest1";
         var uniqueTitle2 = "LogicalTest2";
@@ -2790,7 +2769,6 @@ public class DatabaseFilteringTests() : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
         
         var baseDate = new DateTime(2023, 6, 15, 0, 0, 0, DateTimeKind.Utc);
         var recentDate = baseDate.AddDays(-5); // 5 days before base date

@@ -1,11 +1,7 @@
 namespace SharedTestingHelper.Fakes.Author;
 
-using AutoBogus;
+using LeanFake;
 using QueryKit.WebApiTestProject.Entities.Authors.Models;
 
-public sealed class FakeAuthorForUpdate : AutoFaker<AuthorForUpdate>
-{
-    public FakeAuthorForUpdate()
-    {
-    }
-}
+[Fake<AuthorForUpdate>]
+public sealed partial class FakeAuthorForUpdate;

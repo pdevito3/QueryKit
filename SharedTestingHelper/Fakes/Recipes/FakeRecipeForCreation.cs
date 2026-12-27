@@ -1,15 +1,12 @@
 namespace SharedTestingHelper.Fakes.Recipes;
 
-using AutoBogus;
+using LeanFake;
 using QueryKit.WebApiTestProject.Entities.Recipes;
 using QueryKit.WebApiTestProject.Entities.Recipes.Models;
 
-public sealed class FakeRecipeForCreation : AutoFaker<RecipeForCreation>
+[Fake<RecipeForCreation>]
+public sealed partial class FakeRecipeForCreation
 {
-    public FakeRecipeForCreation()
-    {
-        RuleFor(r => r.Visibility, f => f.PickRandom<VisibilityEnum>(VisibilityEnum.List).Name);
-        RuleFor(x => x.CollectionEmail, f => f.Person.Email);
-        RuleFor(x => x.SecondaryId, Guid.NewGuid());
-    }
+    private static string Visibility(Gen g) => g.PickRandom(VisibilityEnum.List.ToArray()).Name;
+    private static string CollectionEmail(Gen g) => g.Internet.Email();
 }

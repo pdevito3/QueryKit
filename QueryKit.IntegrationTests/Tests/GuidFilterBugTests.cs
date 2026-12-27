@@ -1,8 +1,8 @@
 namespace QueryKit.IntegrationTests.Tests;
 
-using Bogus;
 using Configuration;
 using FluentAssertions;
+using LeanFake;
 using Microsoft.EntityFrameworkCore;
 using SharedTestingHelper.Fakes;
 using WebApiTestProject.Entities;
@@ -15,7 +15,7 @@ public class GuidFilterBugTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
+        var faker = Gen.Shared;
 
         var targetId = Guid.Parse("ab7afb17-abca-4530-9f8f-bd1497e0f6be");
         var targetEmail = faker.Internet.Email();
@@ -118,7 +118,6 @@ public class GuidFilterBugTests : TestBase
 
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
 
         var targetId = Guid.Parse("ef123456-bcda-4321-9876-fedcba987654");
         var targetTitle = "NotFinalizedTitle";
@@ -225,7 +224,7 @@ public class GuidFilterBugTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
+        var faker = Gen.Shared;
 
         var targetId = Guid.Parse("de9ffc39-cdec-6752-bf0f-df3509f2d8df");
         var targetEmail = faker.Internet.Email();

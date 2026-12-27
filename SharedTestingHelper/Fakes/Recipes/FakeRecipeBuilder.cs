@@ -5,7 +5,7 @@ using QueryKit.WebApiTestProject.Entities.Recipes.Models;
 
 public class FakeRecipeBuilder
 {
-    private RecipeForCreation _creationData = new FakeRecipeForCreation().Generate();
+    private RecipeForCreation _creationData = FakeRecipeForCreation.New.Create();
 
     public FakeRecipeBuilder WithModel(RecipeForCreation model)
     {

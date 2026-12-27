@@ -2,6 +2,7 @@ namespace QueryKit.IntegrationTests.Tests;
 
 using Configuration;
 using FluentAssertions;
+using LeanFake;
 using Microsoft.EntityFrameworkCore;
 using SharedTestingHelper.Fakes;
 using WebApiTestProject.Database;
@@ -15,7 +16,7 @@ public class HasConversionTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Bogus.Faker();
+        var faker = Gen.Shared;
         
         var testEmail = $"{Guid.NewGuid()}{faker.Internet.Email()}";
         var person = new FakeTestingPersonBuilder()

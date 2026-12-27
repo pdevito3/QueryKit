@@ -1,6 +1,5 @@
 namespace QueryKit.IntegrationTests.Tests;
 
-using Bogus;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using SharedTestingHelper.Fakes;
