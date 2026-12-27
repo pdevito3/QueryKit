@@ -984,11 +984,12 @@ The values in a list do not count. So to compare one property with many values, 
 
 `MaxTerms` protects the process. EF Core reads the expression tree with recursion, and each clause, each arithmetic operand, and each step of a path makes the tree deeper. A filter with too many of them overflows the stack inside EF Core. That stops the process, and your app cannot catch it. A list with `AsQueryable()` has the same risk. When a filter or a sort needs more stack than the thread has for the code of QueryKit itself, QueryKit throws a `ParsingException`.
 
-The limit of 100 terms is for threads with a stack of 1 MB or more. In our tests on 1 MB, EF Core overflowed at a little over 400 clauses, or at a little over 200 steps in one path. So the default keeps about half of the stack free. Before you set a higher limit, check the stack size of the threads that run your queries, and test your longest filters on such a thread. Some hosts, such as IIS in-process hosting, run queries on threads with a small stack. On 512 KB, 100 ordinary clauses still have the same margin, but a filter of only path steps can overflow the stack. For these threads, set a lower limit in proportion, such as 50 for 512 KB and 25 for 256 KB.
+The limit of 100 terms is for threads with a stack of 1 MB or more. In our tests on 1 MB, EF Core overflowed at a little over 400 clauses. For the steps of one path, the lowest value was 162, and most tests overflowed at about 200. So the default keeps more than a third of the stack free, also in the worst case that we found. Before you set a higher limit, check the stack size of the threads that run your queries, and test your longest filters on such a thread. Some hosts, such as IIS in-process hosting, run queries on threads with a small stack. On 512 KB, 100 ordinary clauses still pass, but a filter of only path steps can overflow the stack. For these threads, set a lower limit in proportion, such as 50 for 512 KB and 25 for 256 KB.
 
-`MaxTerms` does not cover these two cases:
+`MaxTerms` does not cover these cases:
 
-- A query name that you map to a long path. `HasQueryName("chef")` on `Author.Recipe.Author.Name` counts as one name. The clients of your app can repeat it, so keep such paths short or set a lower limit.
+- A query name that you map to a long path. `HasQueryName("chef")` on `Author.Recipe.Author.Name` counts as one name. Keep such paths short, or set a lower limit.
+- A derived property or a custom operation. Each one also counts as one name, whatever the size of its lambda.
 - A sort. The limits apply only to filters. If your app accepts sorts from users, check the length of the sort string.
 
 For rows in memory, LINQ reads the rows after `ApplyQueryKitFilter` returns. If your app reads them on a thread with a smaller stack, QueryKit throws an `InsufficientExecutionStackException` there. For a sort with thousands of keys, LINQ itself can overflow the smaller stack.
