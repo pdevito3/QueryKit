@@ -287,6 +287,12 @@ An operator of your own type can need such a type too, for example when one over
 
 The same occurs when your project and a project that it references compile one linked file. Remove the file from your project.
 
+### Declare each operator on one type only (break 53)
+
+If both types of an operation declare the same operator, C# cannot choose one. An example is `Walk > Ride`, when the types of `Walk` and `Ride` both declare `>` for these two types. A filter on a list then throws a `ParsingException`. QueryKit 1.18.0 found rows for it. A database query does not change.
+
+Declare the operator on one of the two types.
+
 ### Write the lambda of a derived property in the same project (break 55)
 
 QueryKit reads the type of a derived property from its lambda. The lambda can be in the call, or in a variable, a method, a property, or a list of the same project. When the lambda is in another assembly, a filter on the property can throw a `QueryKitMetadataException`. The information `QK012` shows most of these calls.

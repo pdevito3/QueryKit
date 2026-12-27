@@ -23,7 +23,11 @@ internal abstract class OperatorCall(ExpressionType kind, Type left, Type right)
 
     public Type Right { get; } = right;
 
-    public bool Fits(ExpressionType kind, Operand left, Operand right) => Kind == kind && Left == left.NotNullType && Right == right.NotNullType;
+    /// <summary>C# lifts only an operator whose result is a value type that is not nullable.</summary>
+    public abstract bool CanLift { get; }
+
+    public bool Fits(ExpressionType kind, Operand left, Operand right)
+        => Kind == kind && Left == left.NotNullType && Right == right.NotNullType && (left.IsNullable == right.IsNullable || Left == Right);
 
     public abstract Operand On(Operand left, Operand right);
 
@@ -34,24 +38,22 @@ internal abstract class OperatorCall(ExpressionType kind, Type left, Type right)
 internal sealed class OperatorCall<TLeft, TRight, TResult>(ExpressionType kind, Func<TLeft, TRight, TResult> call)
     : OperatorCall(kind, typeof(TLeft), typeof(TRight))
 {
+    public override bool CanLift => default(TResult) is not null;
+
     public override Operand On(Operand left, Operand right)
-        => IsDefined(left, right)
-            ? QueryKitMetadata.Of<TResult>().InMemory.Normalize(new CalledOperand<TLeft, TRight, TResult>(Kind, call, left, right))
-            : throw OperatorErrors.NotDefined(Kind, left.Type, right.Type);
+        => QueryKitMetadata.Of<TResult>().InMemory.Normalize(new CalledOperand<TLeft, TRight, TResult>(Kind, call, left, right));
 
     public override PairStep Compare(Operand left, Operand right)
-        => IsDefined(left, right) && call is Func<TLeft, TRight, bool> test
+        => call is Func<TLeft, TRight, bool> test
             ? new CalledPairStep<TLeft, TRight>(Kind, test, left, right)
             : throw OperatorErrors.NotDefined(Kind, left.Type, right.Type);
-
-    // A V? and a V fit together only when they are the same V
-    private bool IsDefined(Operand left, Operand right) => left.IsNullable == right.IsNullable || Left == Right;
 }
 
-/// <summary>Reads the operands of an operator call. Only an operator of a class takes null.</summary>
 internal readonly struct OperandPair<TLeft, TRight>(ExpressionType kind, Operand left, Operand right)
 {
-    private readonly bool _skipsRight = typeof(TLeft).IsValueType && kind is not (ExpressionType.Equal or ExpressionType.NotEqual);
+    private readonly bool _skipsRight = default(TLeft) is not null && kind is not (ExpressionType.Equal or ExpressionType.NotEqual);
+
+    public bool IsLifted => left.IsNullable && default(TLeft) is not null || right.IsNullable && default(TRight) is not null;
 
     /// <summary>Returns false when C# does not call the operator. <paramref name="areBothNull"/> then gives the result of an equality.</summary>
     public bool TryRead(object? leftRow, object? rightRow, out TLeft a, out TRight b, out bool areBothNull)
@@ -66,7 +68,7 @@ internal readonly struct OperandPair<TLeft, TRight>(ExpressionType kind, Operand
 
         var hasRight = TryRead(right, rightRow, out b);
         areBothNull = !hasLeft && !hasRight;
-        return (hasLeft || !typeof(TLeft).IsValueType) && (hasRight || !typeof(TRight).IsValueType);
+        return (hasLeft || default(TLeft) is null) && (hasRight || default(TRight) is null);
     }
 
     private static bool TryRead<T>(Operand operand, object? row, out T value)
@@ -76,14 +78,13 @@ internal readonly struct OperandPair<TLeft, TRight>(ExpressionType kind, Operand
             return typed.TryRead(row, out value!);
         }
 
-        var hasValue = ((Operand<object>)operand).TryRead(row, out var read);
-        value = (T)read!;
-        return hasValue;
+        var steps = typeof(T).IsValueType ? (TypeSteps<T>)QueryKitMetadata.Of<T>().InMemory : ObjectSteps<T>.Instance;
+        return steps.TryRead(operand, row, out value) && value is not null;
     }
 }
 
 internal sealed class CalledOperand<TLeft, TRight, TResult>(ExpressionType kind, Func<TLeft, TRight, TResult> call, Operand left, Operand right)
-    : Operand<TResult>(left.IsNullable || right.IsNullable ? QueryKitMetadata.Of<TResult>().OrNull : typeof(TResult))
+    : Operand<TResult>(new OperandPair<TLeft, TRight>(kind, left, right).IsLifted ? QueryKitMetadata.Of<TResult>().OrNull : typeof(TResult))
 {
     private readonly OperandPair<TLeft, TRight> _operands = new(kind, left, right);
 

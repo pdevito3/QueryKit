@@ -27,10 +27,13 @@ internal static class BinaryTrees
     public static (Expression Left, Expression Right) WithSameNull(Expression left, Expression right)
         => WithOneType(left, right, (a, b) => a == b ? a : null);
 
+    public static (Type Left, Type Right) WithSameNull(Type left, Type right)
+        => left == right || NotNullable(left) != NotNullable(right) ? (left, right) : NotNullable(left) == left ? (right, right) : (left, left);
+
     /// <summary>Joins two operands as they are.</summary>
     public static Expression Join(ExpressionType kind, Expression left, Expression right)
     {
-        if (left.Type.IsPrimitive)
+        if (left.Type.IsPrimitive && right.Type.IsPrimitive)
         {
             return Expression.MakeBinary(kind, left, right);
         }
@@ -39,25 +42,33 @@ internal static class BinaryTrees
         return OperatorTemplates.Binary(kind, left, right) ?? UserOperator(kind, left.Type, right.Type, isNullCheck)?.On(left, right) ?? Expression.MakeBinary(kind, left, right);
     }
 
-    /// <summary>Finds the operator that C# picks from the ones that the two types declare or inherit. Null when none of them fits.</summary>
+    /// <summary>Finds the operator that takes the two types as they are, or else the one that C# lifts to two nullable types. Null when none of them fits.</summary>
     /// <param name="isNullCheck">An inherited operator can refuse a null, so a check for null looks only at the reference, as in v1.</param>
     public static UserOperator? UserOperator(ExpressionType kind, Type left, Type right, bool isNullCheck = false)
     {
-        (left, right) = (NotNullable(left), NotNullable(right));
-        if (left == typeof(string) || left.IsPrimitive || right.IsArray)
+        var (leftValue, rightValue) = (NotNullable(left), NotNullable(right));
+        var ofLeft = OperatorsOf(leftValue);
+        var ofRight = leftValue == rightValue ? ofLeft : OperatorsOf(rightValue);
+        if (ofLeft.Length == 0 && ofRight.Length == 0)
         {
             return null;
         }
 
-        return Find(left) ?? (left == right ? null : Find(right));
+        return Find(left, right) ?? (left != leftValue && right != rightValue && Find(leftValue, rightValue) is { Call.CanLift: true } lifted ? lifted : null);
 
-        UserOperator? Find(Type owner)
+        // v1 looked at the operators that the left type declares, and then at the ones of the right type. C# also takes the inherited ones.
+        UserOperator? Find(Type a, Type b)
         {
-            UserOperator? best = null;
-            foreach (var op in QueryKitMetadata.Of(owner).Operators)
+            var declared = Best(ofLeft, leftValue, isInherited: false, null, a, b) ?? Best(ofRight, rightValue, isInherited: false, null, a, b);
+            return isNullCheck ? declared
+                : Best(ofRight, rightValue, isInherited: true, Best(ofLeft, leftValue, isInherited: true, declared, a, b), a, b);
+        }
+
+        UserOperator? Best(UserOperator[] operators, Type owner, bool isInherited, UserOperator? best, Type a, Type b)
+        {
+            foreach (var op in operators)
             {
-                var isInherited = op.Left != owner && op.Right != owner;
-                if (op.Kind == kind && !(isNullCheck && isInherited) && Takes(op.Left, left) && Takes(op.Right, right)
+                if (op.Kind == kind && isInherited == (NotNullable(op.Left) != owner && NotNullable(op.Right) != owner) && Takes(op.Left, a) && Takes(op.Right, b)
                     && (best is null || Takes(best.Left, op.Left) && Takes(best.Right, op.Right)))
                 {
                     best = op;
@@ -67,7 +78,24 @@ internal static class BinaryTrees
             return best;
         }
 
+        static UserOperator[] OperatorsOf(Type owner)
+            => owner.IsPrimitive || owner.IsArray || owner == typeof(string) ? [] : QueryKitMetadata.Of(owner).Operators;
+
         static bool Takes(Type parameter, Type operand) => parameter == operand || !operand.IsValueType && operand.IsAssignableTo(parameter);
+    }
+
+    /// <summary>True for a <c>V</c> whose operator takes two <c>V?</c>, so C# does not lift the operator of the <c>V</c>.</summary>
+    public static bool HasNullableOperator(ExpressionType kind, TypeShape shape)
+    {
+        foreach (var op in shape.Operators)
+        {
+            if (op.Kind == kind && op.Left != shape.Type && op.Left == shape.OrNull && op.Right == op.Left)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Converts two numbers to the type that <paramref name="wider"/> picks.</summary>

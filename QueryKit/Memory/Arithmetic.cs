@@ -32,9 +32,13 @@ internal static class Arithmetic
     {
         var (type, result) = left.Number.With(right.Number);
         (left, right) = Convert(left, right, type);
-        return OfNumbers(kind, left, right, result)
-            ?? Array.Find(TimeOperators, op => op.Fits(kind, left, right))?.On(left, right)
-            ?? BinaryTrees.UserOperator(kind, left.Type, right.Type)?.Call.On(left, right)
+        if ((OfNumbers(kind, left, right, result) ?? Array.Find(TimeOperators, op => op.Fits(kind, left, right))?.On(left, right)) is { } calculated)
+        {
+            return calculated;
+        }
+
+        var (leftType, rightType) = BinaryTrees.WithSameNull(left.Type, right.Type);
+        return BinaryTrees.UserOperator(kind, leftType, rightType)?.Call.On(left, right)
             ?? throw OperatorErrors.NotDefined(kind, left.Type, right.Type);
     }
 

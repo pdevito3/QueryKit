@@ -79,7 +79,12 @@ internal sealed class ValueKindFinder(Compilation compilation, TypeNames names)
     public IEnumerable<OperatorModel> Operators(INamedTypeSymbol type)
         => Methods(type).Select(Model);
 
-    public IEnumerable<ITypeSymbol> OperatorResults(INamedTypeSymbol type) => Methods(type).Select(method => method.ReturnType);
+    public IEnumerable<ITypeSymbol> OperatorResults(INamedTypeSymbol type)
+        => Methods(type).SelectMany(method => method.Parameters.Select(parameter => parameter.Type).Append(method.ReturnType).All(IsLiftable)
+            ? [method.ReturnType, compilation.GetSpecialType(SpecialType.System_Nullable_T).Construct(method.ReturnType)]
+            : new[] { method.ReturnType });
+
+    private static bool IsLiftable(ITypeSymbol type) => type.IsValueType && type.NullableValue() is null;
 
     private OperatorModel Model(IMethodSymbol method) => new(
         Binary[method.Name].Expression, Binary[method.Name].Symbol, names.Of(method.Parameters[0].Type), names.Of(method.Parameters[1].Type), names.Of(method.ReturnType));
