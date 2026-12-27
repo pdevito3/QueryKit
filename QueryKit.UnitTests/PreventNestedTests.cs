@@ -54,6 +54,35 @@ public class PreventNestedTests
         Sort(input).Should().Be("2,1");
     }
 
+    [Theory]
+    [InlineData("""Boss.Name == "Ann" """)]
+    [InlineData("""boss.name == "Ann" """)]
+    [InlineData("BossName == Boss.Name")]
+    [InlineData("""Title == "Zoe" """)]
+    public void prevented_derived_property_with_the_name_of_a_member_closes_the_filter(string input)
+    {
+        var act = () => Filter(input, DerivedWithNameOfMember());
+
+        act.Should().Throw<PreventedPropertyException>();
+        Filter(input).Should().NotBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("Boss.Name desc")]
+    [InlineData("Title desc")]
+    public void prevented_derived_property_with_the_name_of_a_member_closes_the_sort(string input)
+    {
+        var act = () => Sort(input, DerivedWithNameOfMember());
+
+        act.Should().Throw<PreventedPropertyException>();
+    }
+
+    private static QueryKitConfiguration DerivedWithNameOfMember() => Config(x =>
+    {
+        x.DerivedProperty<User>(u => u.Boss.Name).PreventFilter().PreventSort();
+        x.DerivedProperty<User>(u => u.Boss.Age).HasQueryName("Title").PreventFilter().PreventSort();
+    });
+
     [Fact]
     public void prevented_property_closes_only_the_members_below_it()
     {

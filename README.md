@@ -648,8 +648,10 @@ var config = new QueryKitConfiguration(config =>
 
 - The nearest mapping on the path decides. Here, `Author.Name` and `Author.Name.Length` are open, and `Author.Id` is closed.
 - Each mapping counts, also one that sets only a query name or a maximum depth.
-- `PreventFilter` and `PreventSort` are independent. A property that has only `PreventFilter` does not close a sort.
-- A derived property or a custom operation can read a prevented property. You write its lambda, so you decide what it shows.
+- `PreventFilter` and `PreventSort` are independent. A property that has only `PreventFilter` does not close a sort. So below a prevented property, a mapping with only `PreventFilter` opens the sort by that member.
+- A mapping applies to its path in every type that uses the configuration. If two types need different rules for `Author`, use two configurations.
+- A derived property or a custom operation can read a prevented property. You write its lambda, so you decide what it shows. Give it a query name that is not the path of a member.
+- A mapping for the `Length` of an array does not open it. Use a derived property with a query name.
 
 #### Derived Properties
 
