@@ -1,0 +1,15 @@
+Breaks: a - b - c is a - (b - c)
+Run: real arithmetic
+Expect: FAIL c: the reader gives Compare
+
+--- a/QueryKit/Syntax/FilterReader.cs
++++ b/QueryKit/Syntax/FilterReader.cs
+@@ -202,7 +202,7 @@ internal ref struct FilterReader
+         while (_lexer.IsAt('+') || _lexer.IsAt('-'))
+         {
+             _lexer.TryArithmeticOperator(out var kind);
+-            left = AddPair(kind, left, ReadProduct());
++            left = AddPair(kind, left, ReadSum());
+         }
+ 
+         return left;

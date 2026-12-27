@@ -1,0 +1,15 @@
+Breaks: a loop gives the result of a finished loop after the part that ends it
+Run: blocks
+Expect: FAIL a
+
+--- a/QueryKit/Memory/StepRange.cs
++++ b/QueryKit/Memory/StepRange.cs
+@@ -153,7 +153,7 @@ internal sealed class LoopStep : Step
+         {
+             if (part.Test(row) != IsAnd)
+             {
+-                return !IsAnd;
++                return IsAnd;
+             }
+         }
+ 

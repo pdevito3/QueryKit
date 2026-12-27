@@ -1,0 +1,15 @@
+Breaks: one name in parentheses is a name and no list
+Run: real parentheses
+Expect: FAIL c: the reader gives Compare ==(Name
+
+--- a/QueryKit/Syntax/FilterReader.cs
++++ b/QueryKit/Syntax/FilterReader.cs
+@@ -152,7 +152,7 @@ internal ref struct FilterReader
+             return false;
+         }
+ 
+-        list = names.CloseAlways(ref _nodes);
++        list = names.Close(ref _nodes);
+         return true;
+     }
+ 

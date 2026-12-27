@@ -1,0 +1,18 @@
+Breaks: AddSource writes _sources without CompareExchange
+Run: pairs
+Expect: FAIL NothingIsLost
+
+--- a/tools/formal/registration/Registration.tla
++++ b/tools/formal/registration/Registration.tla
+@@ -161,8 +161,9 @@
+ AddSource_Read:
+     read := sources;
+ AddSource_CompareExchange:
+-    if (sources = read) { sources := Append(read, load); added := added \cup {load}; return; }
+-    else { goto AddSource_Read; };
++    sources := Append(read, load);
++    added := added \cup {load};
++    return;
+ }
+ 
+ procedure LoadSources()

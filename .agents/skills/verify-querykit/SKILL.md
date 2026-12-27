@@ -17,7 +17,7 @@ The surface to drive is the public C# API on `IEnumerable<T>` and on an EF Core 
 Everything lives in this skill directory:
 
 - `qk` is the harness script. Run it from any directory.
-- `harness/Driver/` is a small console app. It references `QueryKit/QueryKit.csproj` directly, so it always runs the working-tree source. It has a fixed `Recipe` model with seed data (see `features/README.md`).
+- `harness/Driver/` is a small console app. It references `QueryKit/QueryKit.csproj` and the source generator directly, so it always runs the working-tree source. It has a fixed `Recipe` model with seed data (see `features/README.md`).
 
 One `qk run` executes one driver process. The process runs the same input against two targets:
 
@@ -49,7 +49,7 @@ Requirements: a .NET 11 SDK and a running Docker daemon.
 
 The driver creates the schema and the seed rows the first time it connects. Two runs with different ids do not share containers, ports, or state. Thus several agents can verify at the same time.
 
-After you change a file under `QueryKit/`, rebuild the driver:
+After you change a file under `QueryKit/` or `QueryKit.Generator/`, rebuild the driver:
 
 ```bash
 .agents/skills/verify-querykit/qk rebuild
@@ -69,9 +69,9 @@ The doctor is read-only. Each line starts with `ok` or `FAIL`. It exits non-zero
 - The host port maps to this container.
 - Postgres answers a query.
 - The driver dll exists.
-- The last driver build started after the last change to every `.cs` and `.csproj` file under `QueryKit/` and `harness/Driver/`. A `FAIL` on this line means that the proof would use old code. Run `qk rebuild`.
+- The last driver build started after the last change to every `.cs` and `.csproj` file under `QueryKit/`, `QueryKit.Generator/`, and `harness/Driver/`. A `FAIL` on this line means that the proof would use old code. Run `qk rebuild`.
 
-The last line shows the git revision of the build and the number of uncommitted `QueryKit/` files. Record it with the proof.
+The last line shows the git revision of the build and the number of uncommitted files under `QueryKit/` and `QueryKit.Generator/`. Record it with the proof.
 
 If the doctor fails and `qk rebuild` does not correct it, run `qk down` and then `qk up` again. Do not drive an instance that the doctor rejects.
 

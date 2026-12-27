@@ -1,0 +1,16 @@
+Breaks: Register writes Slot<T>.Entry without CompareExchange
+Run: pairs
+Expect: FAIL NothingIsLost
+
+--- a/tools/formal/registration/Registration.tla
++++ b/tools/formal/registration/Registration.tla
+@@ -147,8 +147,7 @@
+ Register_Read:
+     current := entry[type];
+ Register_CompareExchange:
+-    if (entry[type] = current) { entry[type] := Append(current, create); }
+-    else { goto Register_Read; };
++    entry[type] := Append(current, create);
+ Register_TryAdd:
+     byType := byType \cup {type};
+     registered := registered \cup {<<type, create>>};

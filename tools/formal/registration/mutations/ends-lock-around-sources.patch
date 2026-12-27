@@ -1,0 +1,34 @@
+Breaks: LoadSources holds a lock while a source runs
+Run: ends
+Expect: FAIL EveryOperationEnds
+
+--- a/tools/formal/registration/Registration.tla
++++ b/tools/formal/registration/Registration.tla
+@@ -37,6 +37,7 @@
+ 
+     \* QueryKitMetadata. An entry is its array of factories, and a shape is the list of its members.
+     sources = start.sources;
++    lock = Nobody;
+     entry = [t \in Types |-> Null];
+     shape = <<>>;
+     byType = {};
+@@ -166,10 +167,17 @@
+ }
+ 
+ procedure LoadSources()
+-    variables i = 1;
++    variables i = 1; enteredBefore = FALSE;
+ {
++LoadSources_Lock:
++    await lock \in {Nobody, self};
++    enteredBefore := lock = self;
++    lock := self;
+ LoadSources_Read:
+-    if (i > Len(sources)) { return; }
++    if (i > Len(sources)) {
++        if (~enteredBefore) { lock := Nobody; };
++        return;
++    }
+     \* Nothing changes a finished initializer, so its two checks are no steps of their own.
+     else if (owner[<<"module", sources[i]>>] = Finished /\ owner[<<"class", sources[i]>>] = Finished) { i := i + 1; goto LoadSources_Read; }
+     else { call Initialize(<<"module", sources[i]>>); };

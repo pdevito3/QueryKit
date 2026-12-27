@@ -1372,7 +1372,7 @@ public class DatabaseFilteringTests() : TestBase
         people.FirstOrDefault(x => x.Id == fakeRecipeTwo.Id).Should().BeNull();
     }
 
-    private class RecipeDto
+    internal class RecipeDto
     {
         public Guid Id { get; set; }
         public string Title { get; set; } = null!;

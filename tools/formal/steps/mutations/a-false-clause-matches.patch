@@ -1,0 +1,15 @@
+Breaks: a false clause at the end of the filter gives true
+Run: small
+Expect: FAIL a
+
+--- a/QueryKit/Generated/Step.cs
++++ b/QueryKit/Generated/Step.cs
+@@ -28,7 +28,7 @@ public abstract class Step
+         }
+ 
+         var no = No;
+-        return no is not null && no.Test(row);
++        return no is null || no.Test(row);
+     }
+ }
+ 

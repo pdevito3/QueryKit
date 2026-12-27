@@ -538,7 +538,7 @@ public class HasConversionTests
 
     [Theory]
     [InlineData("""Email == "[a]" """)]
-    [InlineData("""Email == [a]""")]
+    [InlineData("""Email == ["a"]""")]
     public void text_in_brackets_stays_one_value_for_equals_with_has_conversion(string input)
     {
         // Arrange
@@ -593,63 +593,63 @@ public class HasConversionTests
         new() { Id = Guid.NewGuid() }
     };
 
-    private readonly record struct WrappedId
+    internal readonly record struct WrappedId
     {
         public WrappedId(int value) => Value = value;
         public WrappedId(string value) : this(int.Parse(value)) { }
         public int Value { get; }
     }
 
-    private record EmailAddressRecord(string Value);
+    internal record EmailAddressRecord(string Value);
 
-    private class WrappedIdRow
+    internal class WrappedIdRow
     {
         public WrappedId Id { get; set; }
         public string Name { get; set; } = null!;
     }
 
-    private class NullableWrappedIdRow
+    internal class NullableWrappedIdRow
     {
         public WrappedId? Id { get; set; }
     }
 
-    private class EmailRow
+    internal class EmailRow
     {
         public EmailAddressRecord? Email { get; set; }
     }
 
-    private class Owner
+    internal class Owner
     {
         public EmailAddressRecord? Contact { get; set; }
     }
 
-    private class OwnerRow
+    internal class OwnerRow
     {
         public Owner Owner { get; set; } = new();
     }
 
-    private class GuidRow
+    internal class GuidRow
     {
         public Guid Id { get; set; }
     }
 
-    private class NumberRow
+    internal class NumberRow
     {
         public int Number { get; set; }
     }
 
-    private class NullableNumberRow
+    internal class NullableNumberRow
     {
         public int? Number { get; set; }
     }
 
-    private enum LevelKind
+    internal enum LevelKind
     {
         Low,
         High
     }
 
-    private class LevelRow
+    internal class LevelRow
     {
         public LevelKind Level { get; set; }
     }

@@ -6,10 +6,6 @@ using Exceptions;
 using FluentAssertions;
 using WebApiTestProject.Entities.Recipes;
 
-// A query name ignores case with the rules of the invariant culture, so the result does not depend on the culture of the parse.
-// Like v1.14.2, an operator alias matches with the case rules of the culture of each parse,
-// also when a parse in another culture used the same alias before.
-// Each test uses its own alias, so the result does not depend on the order of the tests.
 public class AliasCultureTests
 {
     [Theory]
@@ -24,7 +20,7 @@ public class AliasCultureTests
 
         var filterExpression = WithCulture(cultureName, () => FilterParser.ParseFilter<Recipe>("TIPALPHA > 3", config));
 
-        filterExpression.ToString().Should().Be("x => (x.Rating > 3)");
+        filterExpression.ToDisplayString().Should().Be("x => (x.Rating > 3)");
     }
 
     [Theory]
@@ -48,7 +44,7 @@ public class AliasCultureTests
         }
 
         var filterExpression = WithCulture(cultureName, () => FilterParser.ParseFilter<Recipe>(input, config));
-        filterExpression.ToString().Should().Be(expected);
+        filterExpression.ToDisplayString().Should().Be(expected);
     }
 
     [Theory]
@@ -66,19 +62,37 @@ public class AliasCultureTests
         turkish.Should().Throw<UnknownFilterPropertyException>();
     }
 
-    [Fact]
-    public void operator_alias_does_not_match_in_tr_tr_after_an_en_us_parse()
+    [Theory]
+    [InlineData("en-US", """Title EŞITGAMMA "Pancakes" """, """x => (x.Title == "Pancakes")""")]
+    [InlineData("tr-TR", """Title EŞITGAMMA "Pancakes" """, """x => (x.Title == "Pancakes")""")]
+    [InlineData("tr-TR", """Title EŞITGAMMAI "Pancakes" """, """x => ((x.Title != null) AndAlso (x.Title.ToLower() == "Pancakes".ToLower()))""")]
+    [InlineData("tr-TR", "Rating > 1 ILE Rating < 5", "x => ((x.Rating > 1) AndAlso (x.Rating < 5))")]
+    public void operator_alias_with_i_matches_its_upper_case_with_the_invariant_rules_in_every_culture(string cultureName, string input, string expected)
     {
         var config = new QueryKitConfiguration(settings =>
         {
             settings.EqualsOperator = "eşitgamma";
+            settings.CaseInsensitiveAppendix = "i";
+            settings.AndOperator = "ile";
         });
-        var input = """Title EŞITGAMMA "Pancakes" """;
 
-        var filterExpression = WithCulture("en-US", () => FilterParser.ParseFilter<Recipe>(input, config));
-        filterExpression.ToString().Should().Be("""x => (x.Title == "Pancakes")""");
+        var filterExpression = WithCulture(cultureName, () => FilterParser.ParseFilter<Recipe>(input, config));
 
-        var turkish = () => WithCulture("tr-TR", () => FilterParser.ParseFilter<Recipe>(input, config));
+        filterExpression.ToDisplayString().Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("eşıtdelta", "eşitdelta")]
+    [InlineData("eşitdelta", "EŞİTDELTA")]
+    public void operator_alias_does_not_match_with_the_dotted_and_dotless_i_rules_of_tr_tr(string alias, string written)
+    {
+        var config = new QueryKitConfiguration(settings =>
+        {
+            settings.EqualsOperator = alias;
+        });
+
+        var turkish = () => WithCulture("tr-TR", () => FilterParser.ParseFilter<Recipe>($"""Title {written} "Pancakes" """, config));
+
         turkish.Should().Throw<ParsingException>();
     }
 

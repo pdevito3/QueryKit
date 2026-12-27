@@ -1,0 +1,29 @@
+Breaks: the generated Start() calls AddSource after Load(), and not the static constructor before it registers the shapes
+Run: pairs
+Expect: FAIL ReachableIsFound
+
+--- a/tools/formal/registration/Registration.tla
++++ b/tools/formal/registration/Registration.tla
+@@ -102,7 +102,7 @@
+     if (owner[what] = Finished \/ RunsOrWaitsFor(what, self)) { return; }
+     else if (owner[what] = Nobody) {
+         owner[what] := self;
+-        if (what[1] = "class") { goto Class_AddSource; }
++        if (what[1] = "class") { goto Class_Load; }
+         else if (what[2] \in filtering) { call Of(FALSE, Shapes[what[2]][1]); goto Module_Start; }
+         else { goto Module_Start; }
+     }
+@@ -117,7 +117,12 @@
+     return;
+ Module_Start:
+     call Initialize(<<"class", what[2]>>);
+-    goto Initialize_Leave;
++Module_AddSource:
++    if (next <= Len(References[what[2]])) {
++        next := next + 1;
++        call AddSource(References[what[2]][next - 1]);
++        goto Module_AddSource;
++    } else { goto Initialize_Leave; };
+ Class_AddSource:
+     if (next <= Len(References[what[2]])) {
+         next := next + 1;

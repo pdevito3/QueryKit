@@ -1,0 +1,6 @@
+@typeparam TRow where TRow : class
+<p>lines @Rows.ApplyQueryKitFilter("Id < 5").Count()</p>
+@code {
+    [Parameter, EditorRequired]
+    public IEnumerable<TRow> Rows { get; set; } = [];
+}

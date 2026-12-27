@@ -71,14 +71,31 @@ public class ParseLimitsTests
         filterExpression.Should().NotBeNull();
     }
 
-    [Fact]
-    public void filter_over_5000_characters_parses_by_default()
+    [Theory]
+    [InlineData("no configuration")]
+    [InlineData("QueryKitConfiguration")]
+    [InlineData("only the interface")]
+    public void the_default_input_length_is_5000(string configuration)
     {
-        var padding = new string('a', 5000);
-        var input = $"""Title == "{padding}" """;
+        var config = Default(configuration);
 
-        var filterExpression = FilterParser.ParseFilter<TestingPerson>(input);
-        filterExpression.Should().NotBeNull();
+        FilterParser.ParseFilter<TestingPerson>(OfLength(5000), config).Should().NotBeNull();
+        var act = () => FilterParser.ParseFilter<TestingPerson>(OfLength(5001), config);
+        act.Should().Throw<QueryKitInputLengthExceededException>()
+            .WithMessage("*length of 5001*maximum allowed length of 5000*");
+        var inMemory = () => new[] { new TestingPerson() }.AsEnumerable().ApplyQueryKitFilter(OfLength(5001), config);
+        inMemory.Should().Throw<QueryKitInputLengthExceededException>();
+
+        static string OfLength(int length) => $"Title == \"{new string('a', length - 11)}\"";
+    }
+
+    [Fact]
+    public void the_largest_int_turns_the_input_length_limit_off()
+    {
+        var input = $"Title == \"{new string('a', 50_000)}\"";
+        var config = new QueryKitConfiguration(settings => settings.MaxInputLength = int.MaxValue);
+
+        FilterParser.ParseFilter<TestingPerson>(input, config).Should().NotBeNull();
     }
 
     [Fact]
@@ -108,16 +125,24 @@ public class ParseLimitsTests
         filterExpression.Should().NotBeNull();
     }
 
-    [Fact]
-    public void configuration_that_implements_only_the_interface_has_no_limits()
+    [Theory]
+    [InlineData("no configuration")]
+    [InlineData("QueryKitConfiguration")]
+    [InlineData("only the interface")]
+    public void the_default_nesting_depth_is_100(string configuration)
     {
-        var config = new FilterBehaviorInterfaceTests.InterfaceOnlyConfiguration();
+        var config = Default(configuration);
 
-        var deep = new string('(', 33) + """Title == "salt" """ + new string(')', 33);
-        FilterParser.ParseFilter<TestingPerson>(deep, config).Should().NotBeNull();
+        FilterParser.ParseFilter<TestingPerson>(Nested(100), config).Should().NotBeNull();
+        var act = () => FilterParser.ParseFilter<TestingPerson>(Nested(101), config);
+        act.Should().Throw<QueryKitNestingDepthExceededException>()
+            .WithMessage("*depth of 101*maximum allowed depth of 100*");
+    }
 
-        var longInput = $"""Title == "{new string('a', 5000)}" """;
-        FilterParser.ParseFilter<TestingPerson>(longInput, config).Should().NotBeNull();
+    [Fact]
+    public void the_largest_int_turns_the_nesting_depth_limit_off()
+    {
+        FilterParser.ParseFilter<TestingPerson>(Nested(500), DepthLimit(int.MaxValue)).Should().NotBeNull();
     }
 
     [Fact]
@@ -218,7 +243,7 @@ public class ParseLimitsTests
         {
             try
             {
-                FilterParser.ParseFilter<TestingPerson>(input, DepthLimit(10));
+                FilterParser.ParseFilter<TestingPerson>(input, new QueryKitConfiguration(settings => (settings.MaxNestingDepth, settings.MaxInputLength) = (10, int.MaxValue)));
             }
             catch (Exception e)
             {
@@ -291,7 +316,7 @@ public class ParseLimitsTests
     {
         var act = () => FilterParser.ParseFilter<TestingPerson>("Age > 1 && Age > 2 &&");
 
-        act.Should().Throw<ParsingException>().WithMessage("*Column 20*");
+        act.Should().Throw<ParsingException>().WithMessage("*Column 22*");
     }
 
     private static (Expression<Func<TestingPerson, bool>>? Expression, Exception? Thrown) ParseOnSmallStack(
@@ -316,11 +341,21 @@ public class ParseLimitsTests
         return (filterExpression, thrown);
     }
 
+    private static string Nested(int depth)
+        => new string('(', depth) + """Title == "salt" """ + new string(')', depth);
+
     private static QueryKitConfiguration NoLengthLimit()
         => new(settings => settings.MaxInputLength = int.MaxValue);
 
     private static QueryKitConfiguration DepthLimit(int maxNestingDepth)
         => new(settings => settings.MaxNestingDepth = maxNestingDepth);
+
+    private static IQueryKitConfiguration? Default(string configuration) => configuration switch
+    {
+        "no configuration" => null,
+        "QueryKitConfiguration" => new QueryKitConfiguration(_ => { }),
+        _ => new FilterBehaviorInterfaceTests.InterfaceOnlyConfiguration()
+    };
 
     private sealed class InterfaceOnlyConfigurationWithLimits : FilterBehaviorInterfaceTests.InterfaceOnlyConfiguration, IQueryKitParseLimits
     {

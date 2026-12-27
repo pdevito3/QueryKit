@@ -114,7 +114,7 @@ public class GuidFilterBugTests : TestBase
         // This test specifically reproduces the scenario from the user's bug report:
         // status != "Finalized" && id == "guid-value"
         // Without the Trim('"') fix in FilterParser.cs:450, this could fail if GUIDs
-        // with quotes somehow bypass the Sprache parser's quote stripping.
+        // with quotes somehow bypass the parser's quote stripping.
 
         // Arrange
         var testingServiceScope = new TestingServiceScope();

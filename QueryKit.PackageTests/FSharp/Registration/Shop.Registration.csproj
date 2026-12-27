@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+        <PackageReference Include="QueryKit" Version="$(QueryKitVersion)" />
+        <ProjectReference Include="../Domain/Domain.fsproj" />
+    </ItemGroup>
+
+</Project>

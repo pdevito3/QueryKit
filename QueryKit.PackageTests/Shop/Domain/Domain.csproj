@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+        <!-- With the value "compile", the projects that reference this one do not see Kernel. -->
+        <ProjectReference Include="../Kernel/Kernel.csproj" PrivateAssets="$(HideKernel)" />
+    </ItemGroup>
+
+</Project>

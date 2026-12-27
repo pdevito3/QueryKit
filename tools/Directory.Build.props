@@ -1,0 +1,14 @@
+<Project>
+    <!-- Side picks the QueryKit that a project under tools/ references: v1 is the published package, working is this source tree.
+         Both assemblies are named QueryKit, so each side has its own obj and bin folders and its own process. -->
+    <PropertyGroup>
+        <Side Condition="'$(Side)' == ''">working</Side>
+        <BaseIntermediateOutputPath>$(MSBuildProjectDirectory)/obj/$(Side)/</BaseIntermediateOutputPath>
+        <BaseOutputPath>$(MSBuildProjectDirectory)/bin/$(Side)/</BaseOutputPath>
+        <DefaultItemExcludes>$(DefaultItemExcludes);obj/**;bin/**</DefaultItemExcludes>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+</Project>

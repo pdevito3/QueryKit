@@ -1,0 +1,3 @@
+# The SDK writes files outside this folder when BenchmarkDotNet builds the project. The .editorconfig sets the error for the source.
+is_global = true
+dotnet_diagnostic.RS0030.severity = none

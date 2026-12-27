@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <IsPackable>false</IsPackable>
+        <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+        <InvariantGlobalization>true</InvariantGlobalization>
+        <!-- A PublishAot that is always on also turns off dynamic code in a JIT run, and run.sh compares the two runs. -->
+        <PublishAot Condition="'$(Aot)' == 'true'">true</PublishAot>
+        <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <Compile Include="..\QueryKit.Generator.Tests\Probe.cs" Link="Probe.cs" />
+        <ProjectReference Include="..\QueryKit\QueryKit.csproj" />
+        <ProjectReference Include="..\QueryKit.Generator\QueryKit.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    </ItemGroup>
+
+</Project>

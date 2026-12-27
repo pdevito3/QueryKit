@@ -5,9 +5,7 @@ using Exceptions;
 using FluentAssertions;
 using WebApiTestProject.Entities;
 
-// v1.14.2 read only the first word of a query name with a space or a hyphen, and threw
-// UnknownFilterPropertyException for that word. A filter with such a query name that fails
-// still throws the v1.14.2 exception. A filter that v1.14.2 rejected can now succeed.
+// A query name can have a space or a hyphen. A filter with such a name that fails throws the exception of its fault.
 public class QueryNameOverUnknownTests
 {
     private static readonly QueryKitConfiguration Config = new(config =>
@@ -18,20 +16,42 @@ public class QueryNameOverUnknownTests
     });
 
     [Theory]
-    [InlineData("double age > 6", "double")]
-    [InlineData("DOUBLE AGE > 6", "DOUBLE")]
-    [InlineData("""full-name == "Ann Lee" && Title ==""", "full")]
-    [InlineData("is adult", "is")]
-    [InlineData("is adult ==", "is")]
-    [InlineData("""is adult == true && Title ==""", "is")]
-    [InlineData("""is adult == true && Nope == "x" """, "is")]
-    [InlineData("""is adult == true && Age > "x" """, "is")]
-    [InlineData("""((is adult == true)) || (Title == "a" && is adult ==)""", "is")]
-    public void failed_filter_with_a_query_name_throws_unknown_property_for_the_first_word(string input, string unknownProperty)
+    [InlineData("double age > 6")]
+    [InlineData("DOUBLE AGE > 6")]
+    public void derived_property_with_a_space_in_its_name_filters(string input)
+    {
+        var filterExpression = FilterParser.ParseFilter<TestingPerson>(input, Config);
+
+        filterExpression.ToDisplayString().Should().Be("x => ((x.Age * Convert(2, Nullable`1)) > 6)");
+    }
+
+    [Theory]
+    [InlineData("""full-name == "Ann Lee" && Title ==""", 35)]
+    [InlineData("is adult", 9)]
+    [InlineData("is adult ==", 12)]
+    [InlineData("""is adult == true && Title ==""", 29)]
+    [InlineData("""((is adult == true)) || (Title == "a" && is adult ==)""", 53)]
+    public void grammar_error_after_a_query_name_has_its_position(string input, int column)
     {
         var act = () => FilterParser.ParseFilter<TestingPerson>(input, Config);
 
-        act.Should().ThrowExactly<UnknownFilterPropertyException>().WithMessage($"*'{unknownProperty}'*");
+        act.Should().ThrowExactly<ParsingException>().Which.Column.Should().Be(column);
+    }
+
+    [Fact]
+    public void unknown_property_after_a_query_name_throws_its_own_exception()
+    {
+        var act = () => FilterParser.ParseFilter<TestingPerson>("""is adult == true && Nope == "x" """, Config);
+
+        act.Should().ThrowExactly<UnknownFilterPropertyException>().WithMessage("*'Nope'*");
+    }
+
+    [Fact]
+    public void value_error_after_a_query_name_throws_its_own_exception()
+    {
+        var act = () => FilterParser.ParseFilter<TestingPerson>("""is adult == true && Age > "x" """, Config);
+
+        act.Should().ThrowExactly<ParsingException>().Which.PropertyName.Should().Be("Age");
     }
 
     [Fact]

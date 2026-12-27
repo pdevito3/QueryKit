@@ -1,0 +1,15 @@
+Breaks: Register reads Slot<T>.Entry one time before the loop, so a thread that loses the exchange tries the same exchange again and again
+Run: ends
+Expect: FAIL EveryOperationEnds
+
+--- a/tools/formal/registration/Registration.tla
++++ b/tools/formal/registration/Registration.tla
+@@ -148,7 +148,7 @@
+     current := entry[type];
+ Register_CompareExchange:
+     if (entry[type] = current) { entry[type] := Append(current, create); }
+-    else { goto Register_Read; };
++    else { goto Register_CompareExchange; };
+ Register_TryAdd:
+     byType := byType \cup {type};
+     registered := registered \cup {<<type, create>>};

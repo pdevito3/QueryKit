@@ -1,0 +1,15 @@
+Breaks: the text of a list is one character too long
+Run: real "list items"
+Expect: outside the text
+
+--- a/QueryKit/Syntax/FilterReader.cs
++++ b/QueryKit/Syntax/FilterReader.cs
+@@ -298,7 +298,7 @@ internal ref struct FilterReader
+         }
+ 
+         var list = items.CloseAlways(ref _nodes);
+-        _nodes[list].Text = new TextSpan(start, _lexer.Position - start);
++        _nodes[list].Text = new TextSpan(start, _lexer.Position - start + 1);
+         return list;
+     }
+ 

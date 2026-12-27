@@ -7,12 +7,11 @@ using Microsoft.EntityFrameworkCore;
 using SharedTestingHelper.Fakes;
 using WebApiTestProject.Entities;
 
-// Like v1.14.2, a failed filter with a query name that has a space throws UnknownFilterPropertyException
-// for the first word. The same query name in a filter that does not fail still filters the rows.
+// A query name can have a space. A filter with such a name that fails throws the exception of its fault.
 public class QueryNameOverUnknownTests : TestBase
 {
     [Fact]
-    public async Task failed_filter_with_a_spaced_query_name_throws_unknown_property()
+    public async Task failed_filter_with_a_spaced_query_name_throws_its_own_exception()
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
@@ -40,7 +39,7 @@ public class QueryNameOverUnknownTests : TestBase
         var people = await appliedQueryable.ToListAsync();
 
         // Assert
-        failedFilter.Should().ThrowExactly<UnknownFilterPropertyException>().WithMessage("*'is'*");
+        failedFilter.Should().ThrowExactly<ParsingException>().Which.Column.Should().Be(29);
         people.Count.Should().Be(1);
         people[0].Id.Should().Be(fakePersonOne.Id);
     }

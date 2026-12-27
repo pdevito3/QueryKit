@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <UsesQueryKit>true</UsesQueryKit>
+        <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+        <InvariantGlobalization>true</InvariantGlobalization>
+        <!-- A PublishAot that is always on also turns off dynamic code in a JIT run, and the JIT run proves the expected results -->
+        <PublishAot Condition="'$(Aot)' == 'true'">true</PublishAot>
+        <TrimmerSingleWarn>false</TrimmerSingleWarn>
+        <!-- The trim and AOT warnings of v1 are part of the baseline, so they must not stop the publish -->
+        <ILLinkTreatWarningsAsErrors>false</ILLinkTreatWarningsAsErrors>
+        <IlcTreatWarningsAsErrors>false</IlcTreatWarningsAsErrors>
+    </PropertyGroup>
+
+</Project>

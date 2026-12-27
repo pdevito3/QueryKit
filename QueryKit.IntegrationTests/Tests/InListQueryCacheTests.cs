@@ -4,11 +4,12 @@ using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Caching.Memory;
+using QueryKit.Configuration;
 using SharedTestingHelper.Fakes;
 using WebApiTestProject.Database;
 
-// In the default constant mode, EF Core finds a compiled query for an in-list with Equals and
-// GetHashCode on the list constant. These tests use one DbContextOptions with its own query cache.
+// In the constant mode (ParameterizeFilterValues = false), EF Core finds a compiled query for an in-list
+// with Equals and GetHashCode on the list constant.
 public class InListQueryCacheTests() : TestBase
 {
     [Theory]
@@ -29,39 +30,44 @@ public class InListQueryCacheTests() : TestBase
         cache.Compilations.Should().Be(1);
     }
 
-    // DateTime.Equals ignores Kind. If one cache entry served both requests, the first request would
-    // decide the result of the second.
     [Theory]
-    [InlineData("^^", true)]
-    [InlineData("^^*", true)]
-    [InlineData("!^^", true)]
-    [InlineData("!^^*", true)]
-    [InlineData("^^", false)]
-    [InlineData("^^*", false)]
-    [InlineData("!^^", false)]
-    [InlineData("!^^*", false)]
-    public async Task datetime_in_lists_that_differ_only_in_kind_do_not_share_a_query(string op, bool utcFirst)
+    [InlineData("^^")]
+    [InlineData("^^*")]
+    [InlineData("!^^")]
+    [InlineData("!^^*")]
+    public async Task datetime_in_list_without_a_zone_filters_like_the_utc_zone(string op)
     {
         var testingServiceScope = new TestingServiceScope();
         var when = new DateTime(2001, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(Random.Shared.Next(1, 900_000_000));
         var person = new FakeTestingPersonBuilder().WithSpecificDateTime(when).Build();
         await testingServiceScope.InsertAsync(person);
         var iso = when.ToString("yyyy-MM-ddTHH:mm:ss");
-        var utc = $"""SpecificDateTime {op} ["{iso}Z"]""";
-        var noZone = $"""SpecificDateTime {op} ["{iso}"]""";
         var cache = new QueryCache(testingServiceScope);
 
-        if (utcFirst)
-        {
-            await UtcRequestFilters(cache, utc, op, person.Id);
-            await NoZoneRequestFails(cache, noZone);
-        }
-        else
-        {
-            await NoZoneRequestFails(cache, noZone);
-            await UtcRequestFilters(cache, utc, op, person.Id);
-        }
+        await RequestFilters(cache, $"""SpecificDateTime {op} ["{iso}"]""", op, person.Id);
+        await RequestFilters(cache, $"""SpecificDateTime {op} ["{iso}Z"]""", op, person.Id);
 
+        cache.Compilations.Should().Be(1);
+    }
+
+    // DateTime.Equals ignores Kind. If one cache entry served both requests, the second would not fail.
+    [Theory]
+    [InlineData("^^")]
+    [InlineData("!^^")]
+    public void datetime_in_lists_that_differ_only_in_kind_do_not_share_a_query(string op)
+    {
+        var cache = new QueryCache(new TestingServiceScope());
+        var input = $"SpecificDateTime {op} [2001-01-01T00:00:00]";
+        var unspecified = new QueryKitConfiguration(settings =>
+        {
+            settings.ParameterizeFilterValues = false;
+            settings.DateTimeKindForValuesWithoutOffset = DateTimeKind.Unspecified;
+        });
+
+        cache.QueryString(input);
+        var act = () => cache.QueryString(input, unspecified);
+
+        act.Should().Throw<ArgumentException>();
         cache.Compilations.Should().Be(2);
     }
 
@@ -84,22 +90,16 @@ public class InListQueryCacheTests() : TestBase
         cache.KeyHashCodes.Distinct().Should().HaveCount(2);
     }
 
-    private static async Task UtcRequestFilters(QueryCache cache, string input, string op, Guid personId)
+    private static async Task RequestFilters(QueryCache cache, string input, string op, Guid personId)
     {
         var ids = await cache.Ids(input);
 
         ids.Contains(personId).Should().Be(!op.StartsWith('!'));
     }
 
-    private static async Task NoZoneRequestFails(QueryCache cache, string input)
-    {
-        var act = () => cache.Ids(input);
-
-        await act.Should().ThrowAsync<ArgumentException>().WithMessage("*Unspecified DateTime*");
-    }
-
     private sealed class QueryCache
     {
+        private static readonly QueryKitConfiguration ConstantMode = new(settings => settings.ParameterizeFilterValues = false);
         private readonly DbContextOptions<TestingDbContext> _options;
         private readonly RecordingMemoryCache _memoryCache = new();
         private int _compilations;
@@ -121,16 +121,16 @@ public class InListQueryCacheTests() : TestBase
 
         public IEnumerable<int> KeyHashCodes => _memoryCache.QueryKeys.Select(key => key.GetHashCode());
 
-        public string QueryString(string input)
+        public string QueryString(string input, QueryKitConfiguration? config = null)
         {
             using var context = new TestingDbContext(_options);
-            return context.People.ApplyQueryKitFilter(input).ToQueryString();
+            return context.People.ApplyQueryKitFilter(input, config ?? ConstantMode).ToQueryString();
         }
 
         public async Task<List<Guid>> Ids(string input)
         {
             await using var context = new TestingDbContext(_options);
-            return await context.People.ApplyQueryKitFilter(input).Select(x => x.Id).ToListAsync();
+            return await context.People.ApplyQueryKitFilter(input, ConstantMode).Select(x => x.Id).ToListAsync();
         }
     }
 

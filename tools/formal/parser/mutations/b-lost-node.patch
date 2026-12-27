@@ -1,0 +1,14 @@
+Breaks: the names of a parenthesis that is no list stay in the buffer, with no parent
+Run: real parentheses
+Expect: FAIL b: node
+
+--- a/QueryKit/Syntax/FilterReader.cs
++++ b/QueryKit/Syntax/FilterReader.cs
+@@ -124,7 +124,6 @@ internal ref struct FilterReader
+         }
+ 
+         (op, flags) = (0, NodeFlags.None);
+-        _nodes.Truncate(firstNode);
+         _lexer.Position = start;
+         return false;
+     }

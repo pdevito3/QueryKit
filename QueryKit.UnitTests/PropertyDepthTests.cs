@@ -285,7 +285,7 @@ public class PropertyDepthTests
         act.Should().Throw<QueryKitPropertyDepthExceededException>();
     }
 
-    private class Owner
+    internal class Owner
     {
         public Address Address { get; set; } = null!;
         public Address AddressBackup { get; set; } = null!;

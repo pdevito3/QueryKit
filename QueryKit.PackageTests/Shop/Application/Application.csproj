@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <DefineConstants Condition="'$(HiddenUse)' == 'true'">$(DefineConstants);HIDDEN_USE</DefineConstants>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="../Domain/Domain.csproj" />
+    </ItemGroup>
+
+</Project>

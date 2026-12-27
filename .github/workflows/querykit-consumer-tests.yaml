@@ -1,0 +1,40 @@
+name: Consumer Tests
+
+on: [pull_request, workflow_dispatch]
+
+jobs:
+  aot:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        framework: [net10.0, net11.0]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup .NET Core SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+
+      - name: Install the linker that Native AOT needs
+        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
+
+      - name: Compare a Native AOT app with the same app on the JIT
+        run: QueryKit.AotTests/run.sh ${{ matrix.framework }}
+
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup .NET Core SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          # The versions that run.sh uses by default
+          dotnet-version: |
+            10.0.405
+            11.0.101
+
+      - name: Build and run the apps that use the packed package
+        run: QueryKit.PackageTests/run.sh

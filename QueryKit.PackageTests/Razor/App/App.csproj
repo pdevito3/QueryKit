@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <!-- C# 14 has partial properties, and the MVVM generator of this version asks for "preview" to use them. -->
+        <LangVersion>preview</LangVersion>
+        <DefineConstants Condition="'$(Repaired)' == 'true'">$(DefineConstants);REPAIRED</DefineConstants>
+        <TreatWarningsAsErrors>$(Repaired)</TreatWarningsAsErrors>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <FrameworkReference Include="Microsoft.AspNetCore.App" />
+        <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+        <PackageReference Include="QueryKit" Version="$(QueryKitVersion)" />
+        <ProjectReference Include="../Shared/Shared.csproj" />
+    </ItemGroup>
+
+</Project>

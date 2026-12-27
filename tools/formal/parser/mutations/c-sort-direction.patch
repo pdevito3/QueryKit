@@ -1,0 +1,14 @@
+Breaks: a sort loses the direction of "-Title"
+Run: real sorts
+Expect: FAIL c: the reference gives (, True)
+
+--- a/QueryKit/Syntax/SortReader.cs
++++ b/QueryKit/Syntax/SortReader.cs
+@@ -45,7 +45,6 @@ internal static class SortReader
+         if (name.In(text).StartsWith('-'))
+         {
+             // The '-' decides, also before a name with "asc"
+-            isDescending = true;
+             name = new TextSpan(name.Start + 1, name.Length - 1);
+         }
+ 

@@ -1,0 +1,29 @@
+Breaks: Entry<T>.Shape caches the merged shape for the type and not for the array of factories, so a later registration does not replace it
+Run: pairs
+Expect: FAIL RegisteredIsFound
+
+--- a/tools/formal/registration/Registration.tla
++++ b/tools/formal/registration/Registration.tla
+@@ -90,8 +90,8 @@
+ }
+ 
+ macro ReturnShape() {
+-    found[self] := shape[<<target, factories>>];
+-    CheckRegistered(askedOf, {target} \X Assemblies, {target} \X Range(shape[<<target, factories>>]));
++    found[self] := shape[target];
++    CheckRegistered(askedOf, {target} \X Assemblies, {target} \X Range(shape[target]));
+ }
+ 
+ procedure Initialize(what = Null)
+@@ -190,9 +190,9 @@
+     if (entry[target] = Null) { goto Of_Null; }
+     else { factories := entry[target]; };
+ Of_ReadShape:
+-    if (<<target, factories>> \in DOMAIN shape) { ReturnShape(); return; };
++    if (target \in DOMAIN shape) { ReturnShape(); return; };
+ Of_ExchangeShape:
+-    if (<<target, factories>> \notin DOMAIN shape) { shape := (<<target, factories>> :> factories) @@ shape; };
++    if (target \notin DOMAIN shape) { shape := (target :> factories) @@ shape; };
+ Of_ReadShapeAgain:
+     ReturnShape();
+     return;

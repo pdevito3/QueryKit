@@ -282,13 +282,13 @@ public class EnumerableFilteringTests()
         string.Join(",", result.Select(x => x.Name)).Should().Be(expectedNames);
     }
 
-    private class PersonWithNullableEmail
+    internal class PersonWithNullableEmail
     {
         public string Name { get; set; } = null!;
         public string? Email { get; set; }
     }
 
-    private class EntityWithIdAndName
+    internal class EntityWithIdAndName
     {
         public int Id { get; set; }
         public string Name { get; set; } = null!;

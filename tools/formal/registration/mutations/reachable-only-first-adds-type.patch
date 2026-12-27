@@ -1,0 +1,15 @@
+Breaks: Register calls ByType.TryAdd only when the slot was empty, because the type is there after the first registration
+Run: triples
+Expect: FAIL ReachableIsFound
+
+--- a/tools/formal/registration/Registration.tla
++++ b/tools/formal/registration/Registration.tla
+@@ -150,7 +150,7 @@
+     if (entry[type] = current) { entry[type] := Append(current, create); }
+     else { goto Register_Read; };
+ Register_TryAdd:
+-    byType := byType \cup {type};
++    if (current = Null) { byType := byType \cup {type}; };
+     registered := registered \cup {<<type, create>>};
+     return;
+ }
