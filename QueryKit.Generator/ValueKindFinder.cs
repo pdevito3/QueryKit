@@ -102,13 +102,20 @@ internal sealed class ValueKindFinder(Compilation compilation, TypeNames names)
     {
         if (!_compiles.TryGetValue(method, out var compiles))
         {
-            _model ??= compilation.GetSemanticModel(compilation.SyntaxTrees.First());
+            _model ??= EmptyFileModel();
             var code = SyntaxFactory.ParseExpression("new global::QueryKit.Generated." + ShapeEmitter.Operator(Model(method)));
             compiles = _model.GetSpeculativeSymbolInfo(0, code, SpeculativeBindingOption.BindAsExpression).Symbol is not null;
             _compiles.Add(method, compiles);
         }
 
         return compiles;
+    }
+
+    // A file of the project can declare a file type, which hides the public type of the same name there.
+    private SemanticModel EmptyFileModel()
+    {
+        var file = CSharpSyntaxTree.ParseText("", (CSharpParseOptions)compilation.SyntaxTrees.First().Options);
+        return compilation.AddSyntaxTrees(file).GetSemanticModel(file);
     }
 
     /// <summary>The positions of <see cref="Comparisons"/>.</summary>
