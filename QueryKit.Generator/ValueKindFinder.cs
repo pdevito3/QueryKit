@@ -1,9 +1,10 @@
 namespace QueryKit.Generator;
 
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 
 /// <summary>Picks the comparison operators of a value type, and finds the operators that a type declares.</summary>
-internal sealed class ValueKindFinder(TypeNames names)
+internal sealed class ValueKindFinder(Compilation compilation, TypeNames names)
 {
     private static readonly Dictionary<string, (string Expression, string Symbol)> Binary = new(StringComparer.Ordinal)
     {
@@ -22,6 +23,9 @@ internal sealed class ValueKindFinder(TypeNames names)
 
     // In the order of ComparisonOperator.Value.
     private static readonly string[] Comparisons = ["==", "!=", ">", "<", ">=", "<="];
+
+    private readonly Dictionary<ISymbol, bool> _compiles = new(SymbolEqualityComparer.Default);
+    private SemanticModel? _model;
 
     /// <summary>The types that the library has a shape for.</summary>
     public static bool IsBuiltIn(ITypeSymbol type)
@@ -73,10 +77,12 @@ internal sealed class ValueKindFinder(TypeNames names)
 
     /// <summary>The operators that a type declares, and then the ones of its base types, which C# also uses for the type.</summary>
     public IEnumerable<OperatorModel> Operators(INamedTypeSymbol type)
-        => Methods(type).Select(method => new OperatorModel(
-            Binary[method.Name].Expression, Binary[method.Name].Symbol, names.Of(method.Parameters[0].Type), names.Of(method.Parameters[1].Type), names.Of(method.ReturnType)));
+        => Methods(type).Select(Model);
 
     public IEnumerable<ITypeSymbol> OperatorResults(INamedTypeSymbol type) => Methods(type).Select(method => method.ReturnType);
+
+    private OperatorModel Model(IMethodSymbol method) => new(
+        Binary[method.Name].Expression, Binary[method.Name].Symbol, names.Of(method.Parameters[0].Type), names.Of(method.Parameters[1].Type), names.Of(method.ReturnType));
 
     private IEnumerable<IMethodSymbol> Methods(INamedTypeSymbol type)
         => type.GetMembers().OfType<IMethodSymbol>()
@@ -84,33 +90,33 @@ internal sealed class ValueKindFinder(TypeNames names)
                              && Binary.ContainsKey(method.Name)
                              && method.Parameters.All(parameter => parameter.RefKind == RefKind.None && names.Problem(parameter.Type) is null)
                              && names.Problem(method.ReturnType) is null
-                             && !IsAmbiguous(type, method)
-                             && method.Parameters.All(parameter => IsFound(method, parameter.Type)))
+                             && Compiles(method))
             .Concat(type.BaseType is { } parent ? Methods(parent) : []);
 
     // C# has operators of its own for nint and nuint, and no filter has a value of these types to compare or add.
     private static bool IsNative(ITypeSymbol type) => type.SpecialType is SpecialType.System_IntPtr or SpecialType.System_UIntPtr;
 
-    // C# refuses "a + b" when both types declare the same operator.
-    private static bool IsAmbiguous(INamedTypeSymbol type, IMethodSymbol method)
+    // C# refuses "a + b" when two operators fit, or when it must read a type of an assembly without a reference to choose one.
+    // Its rules for this are long, so the compiler binds the code that the shape gets.
+    private bool Compiles(IMethodSymbol method)
     {
-        var other = method.Parameters.Select(parameter => parameter.Type).FirstOrDefault(parameter => !parameter.Is(type));
-        return other is not null && other.GetMembers(method.Name).OfType<IMethodSymbol>().Any(twin =>
-            twin.Parameters.Length == 2 && twin.Parameters[0].Type.Is(method.Parameters[0].Type) && twin.Parameters[1].Type.Is(method.Parameters[1].Type));
+        if (!_compiles.TryGetValue(method, out var compiles))
+        {
+            _model ??= EmptyFileModel();
+            var code = SyntaxFactory.ParseExpression("new global::QueryKit.Generated." + ShapeEmitter.Operator(Model(method)));
+            compiles = _model.GetSpeculativeSymbolInfo(0, code, SpeculativeBindingOption.BindAsExpression).Symbol is not null;
+            _compiles.Add(method, compiles);
+        }
+
+        return compiles;
     }
 
-    // To choose an operator, C# reads the base types of an operand, unless the operand declares this one alone and the other operand has none.
-    // It also reads the base types of each type that another overload takes, or that the operand converts to.
-    private static bool IsFound(IMethodSymbol method, ITypeSymbol operand)
-        => operand.GetMembers(method.Name) is { Length: 1 } own && own[0].Is(method)
-           && method.Parameters.Select(parameter => parameter.Type).Where(other => !other.Is(operand))
-               .All(other => other.BaseTypes().Prepend(other).All(type => type.GetMembers(method.Name).IsEmpty))
-           || operand.BaseTypes().Prepend(operand)
-               .SelectMany(type => type.GetMembers().OfType<IMethodSymbol>())
-               .Where(other => other.MethodKind == MethodKind.Conversion || other.Name == method.Name)
-               .SelectMany(other => other.Parameters.Select(parameter => parameter.Type).Concat(other.MethodKind == MethodKind.Conversion ? [other.ReturnType] : []))
-               .Prepend(operand)
-               .All(type => type.BaseTypes().All(parent => parent.Unknown() is null));
+    // A file of the project can declare a file type, which hides the public type of the same name there.
+    private SemanticModel EmptyFileModel()
+    {
+        var file = CSharpSyntaxTree.ParseText("", (CSharpParseOptions)compilation.SyntaxTrees.First().Options);
+        return compilation.AddSyntaxTrees(file).GetSemanticModel(file);
+    }
 
     /// <summary>The positions of <see cref="Comparisons"/>.</summary>
     public static int ValueOf(string comparison) => Array.IndexOf(Comparisons, comparison);

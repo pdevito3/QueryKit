@@ -313,6 +313,9 @@ public class AssemblyTests
     [InlineData("public class Unit : Base; public class Fee : Money { public static Fee operator +(Fee a, Unit b) => a; public static Fee operator +(Fee a, Fee b) => a; } public class Money { public static Money operator +(Money a, Money b) => a; }", "Fee", "")]
     [InlineData("public class Unit : Base; public class Money { public static Money operator +(Money a, Money b) => a; public static Money operator +(Money a, int b) => a; public static implicit operator Unit(Money a) => null!; }", "Money", "")]
     [InlineData("public struct Sum : IDeep { public static Sum operator +(Sum a, Sum b) => a; public static Sum operator +(Sum a, Extra b) => a; public static implicit operator Sum(Extra o) => default; public static implicit operator Extra(Sum o) => null!; }", "Sum", "")]
+    [InlineData("public class Invoice : Base; public class Fee { public static implicit operator Fee(Invoice a) => default!; } public class Money { public static Money operator +(Money a, Money b) => a; public static Money operator +(Money a, Fee b) => a; }", "Money", "")]
+    [InlineData("public class Invoice : Base; public class Fee { public static implicit operator Invoice(Fee a) => default!; } public class Money { public static Money operator +(Money a, Money b) => a; public static Money operator +(Money a, Fee b) => a; }", "Money", "")]
+    [InlineData("public class Invoice : Base; public struct Fee { public static implicit operator Fee(Invoice a) => default!; } public class Money { public static Money operator +(Money a, Money b) => a; public static Money operator +(Money a, Fee? b) => a; }", "Money", "")]
     [InlineData("public class Money { public static Money operator +(Money a, Money b) => a; } public class Fee : Base { public static Money operator +(Money a, Fee b) => a; }", "Fee", "the members that 'Fee' inherits, because its base type 'Base' is in")]
     public void a_member_whose_type_is_built_on_an_assembly_that_the_app_does_not_reference(string types, string part, string report)
     {
@@ -336,6 +339,11 @@ public class AssemblyTests
                 public static bool operator <(Money a, Money b) => false;
             }
             """, "Money", "(Part + Part) > Part").Reports.Select(report => $"{report.Severity} {report.Id}").Should().Equal("Info QK011");
+
+    [Fact]
+    public void keeps_an_operator_with_an_operand_that_converts_from_a_type_that_the_app_cannot_read()
+        => WithoutKernel("public class Line : Base; public class Rate { public static implicit operator Rate(Line a) => null!; } public class Money { public Rate Rate { get; set; } = new(); public static Money operator +(Money a, Rate b) => a; public static bool operator >(Money a, Money b) => true; public static bool operator <(Money a, Money b) => false; }",
+            "Money", "(Part + Part.Rate) > Part").Reports.Should().BeEmpty();
 
     [Fact]
     public void a_lost_member_of_a_type_that_an_operator_and_a_path_give_is_a_warning()

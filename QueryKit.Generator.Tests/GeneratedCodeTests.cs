@@ -149,4 +149,14 @@ public class GeneratedCodeTests
             BuiltInShapes.Find(type)!.Members.Select(member => member.Name).Should().BeEquivalentTo(expected, "{0} has them", type);
         }
     }
+
+    [Fact]
+    public void a_file_type_in_the_first_file_does_not_hide_the_operators_of_a_type_with_the_same_name()
+        => (TestApp.Of("""
+            public class Money { public int V { get; set; } public static Money operator +(Money a, Money b) => new() { V = a.V + b.V }; public static bool operator >(Money a, Money b) => a.V > b.V; public static bool operator <(Money a, Money b) => a.V < b.V; }
+            public class Order { public Money Price { get; set; } = new() { V = 1 }; }
+            """, """
+            Order[] rows = [new()];
+            Console.WriteLine(rows.ApplyQueryKitFilter("(Price + Price) > Price").Count());
+            """) with { FirstFile = "file class Money { }" }).Run().Should().Equal("1");
 }

@@ -34,7 +34,7 @@ internal sealed class TypeDescriber
         _compilation = compilation;
         _cancellation = cancellation;
         _names = new TypeNames(compilation);
-        _kinds = new ValueKindFinder(_names);
+        _kinds = new ValueKindFinder(compilation, _names);
     }
 
     public IEnumerable<Described> Types => _described.Values;
