@@ -131,7 +131,9 @@ var limits = new QueryKitConfiguration(config =>
 
 ### Expect SQL parameters (break 64)
 
-QueryKit 2.0 sends each filter value as a SQL parameter. QueryKit 1.18.0 wrote the values into the SQL as constants, unless you set `ParameterizeFilterValues`. The rows are the same. EF Core and the database can now use one query plan for filters that differ only in their values.
+QueryKit 2.0 sends each filter value as a SQL parameter. QueryKit 1.18.0 wrote the values into the SQL as constants, unless you set `ParameterizeFilterValues`. EF Core and the database can now use one query plan for filters that differ only in their values.
+
+The rows are the same, with one exception: a `float` property in a `real` column of PostgreSQL, or in SQLite. `F == 0.1` now finds a row with the value `0.1f`, and QueryKit 1.18.0 did not find it. The new result is correct, and it is the same as in memory.
 
 Update each test that compares the text of the SQL, or the text of the expression tree. If a query needs constants, for example for a partial index, turn the parameters off:
 
