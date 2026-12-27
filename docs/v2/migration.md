@@ -186,7 +186,7 @@ var open = new QueryKitConfiguration(config =>
 
 Look also for a mapping that you already have below a prevented property. It opens its path and the members below it, also when it sets only a query name. A mapping with only `PreventFilter` opens the sort, and a mapping with only `PreventSort` opens the filter.
 
-`PreventFilter` and `PreventSort` on a derived property now also work when the derived property has the name of a member, such as `DerivedProperty<Recipe>(x => x.Author.Name)`. QueryKit 1.18.0 ignored them there.
+`PreventFilter` and `PreventSort` on a derived property now also work when the derived property has the name of a member, such as `DerivedProperty<Recipe>(x => x.Author.Name)`. QueryKit 1.18.0 ignored them there. They close only that name, and not the members below it.
 
 ### Check dates if your server is not in UTC, or if a column has no time zone (break 66)
 

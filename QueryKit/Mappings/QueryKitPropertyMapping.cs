@@ -13,7 +13,7 @@ public class QueryKitPropertyMapping<TModel>
 
     /// <summary>
     /// Prevents a filter that uses this property or a member below it, such as <c>Author.Name</c> for <c>Author</c>. A Property
-    /// mapping for a member below it opens that path again, and the members below that member.
+    /// mapping for a member below it opens that path again, and the members below that member. On a derived property, it closes only the name of that property.
     /// </summary>
     public QueryKitPropertyMapping<TModel> PreventFilter()
     {
@@ -23,7 +23,7 @@ public class QueryKitPropertyMapping<TModel>
 
     /// <summary>
     /// Prevents a sort that uses this property or a member below it, such as <c>Author.Name</c> for <c>Author</c>. A Property
-    /// mapping for a member below it opens that path again, and the members below that member.
+    /// mapping for a member below it opens that path again, and the members below that member. On a derived property, it closes only the name of that property.
     /// </summary>
     public QueryKitPropertyMapping<TModel> PreventSort()
     {
