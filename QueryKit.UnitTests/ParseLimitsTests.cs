@@ -265,7 +265,7 @@ public class ParseLimitsTests
     {
         var input = string.Join($" {logicalOperator} ", Enumerable.Repeat("Age > 1", 20_000));
 
-        var (filterExpression, thrown) = ParseOnSmallStack(input, NoLengthLimit());
+        var (filterExpression, thrown) = ParseOnSmallStack(input, AnyLength());
 
         thrown.Should().BeNull();
         filterExpression.Should().NotBeNull();
@@ -278,7 +278,7 @@ public class ParseLimitsTests
         var config = new QueryKitConfiguration(settings =>
         {
             settings.AndOperator = "and";
-            settings.MaxInputLength = int.MaxValue;
+            (settings.MaxInputLength, settings.MaxTerms) = (int.MaxValue, int.MaxValue);
             settings.Property<TestingPerson>(x => x.Age!).HasQueryName("age");
         });
 
@@ -344,8 +344,8 @@ public class ParseLimitsTests
     private static string Nested(int depth)
         => new string('(', depth) + """Title == "salt" """ + new string(')', depth);
 
-    private static QueryKitConfiguration NoLengthLimit()
-        => new(settings => settings.MaxInputLength = int.MaxValue);
+    private static QueryKitConfiguration AnyLength()
+        => new(settings => (settings.MaxInputLength, settings.MaxTerms) = (int.MaxValue, int.MaxValue));
 
     private static QueryKitConfiguration DepthLimit(int maxNestingDepth)
         => new(settings => settings.MaxNestingDepth = maxNestingDepth);

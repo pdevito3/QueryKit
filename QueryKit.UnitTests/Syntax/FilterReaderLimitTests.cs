@@ -10,7 +10,7 @@ public class FilterReaderLimitTests
 {
     private const int Length = 200_000;
 
-    private static readonly QueryKitConfiguration NoLimits = new(settings => (settings.MaxNestingDepth, settings.MaxInputLength) = (int.MaxValue, int.MaxValue));
+    private static readonly QueryKitConfiguration NoLimits = new(settings => (settings.MaxNestingDepth, settings.MaxInputLength, settings.MaxTerms) = (int.MaxValue, int.MaxValue, int.MaxValue));
 
     [Theory]
     [InlineData("none", "Title == \"lamb\" && (Age > 25 || Rating <= 4.5) && (FirstName, Author.Name) @=* \"x\" && ((Age + 1) * 2) > 5")]

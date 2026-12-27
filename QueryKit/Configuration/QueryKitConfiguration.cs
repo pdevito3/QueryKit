@@ -71,6 +71,7 @@ public class QueryKitConfiguration : IQueryKitConfiguration, IQueryKitParseLimit
     public int? MaxPropertyDepth { get; set; }
     public int MaxNestingDepth { get; set; }
     public int MaxInputLength { get; set; }
+    public int MaxTerms { get; set; }
     public CaseInsensitiveMode CaseInsensitiveComparison { get; set; }
     public bool ParameterizeFilterValues { get; set; }
     public DateTimeKind DateTimeKindForValuesWithoutOffset { get; set; }
@@ -116,6 +117,7 @@ public class QueryKitConfiguration : IQueryKitConfiguration, IQueryKitParseLimit
         MaxPropertyDepth = settings.MaxPropertyDepth;
         MaxNestingDepth = settings.MaxNestingDepth;
         MaxInputLength = settings.MaxInputLength;
+        MaxTerms = settings.MaxTerms;
         CaseInsensitiveComparison = settings.CaseInsensitiveComparison;
         ParameterizeFilterValues = settings.ParameterizeFilterValues;
         DateTimeKindForValuesWithoutOffset = settings.DateTimeKindForValuesWithoutOffset;

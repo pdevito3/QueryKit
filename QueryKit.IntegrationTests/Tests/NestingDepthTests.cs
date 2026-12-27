@@ -1,6 +1,7 @@
 namespace QueryKit.IntegrationTests.Tests;
 
 using System.Runtime.ExceptionServices;
+using Configuration;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 
@@ -20,9 +21,10 @@ public class NestingDepthTests() : TestBase
         string evenOpen, string oddOpen, string inner, string evenClose, string oddClose, string end)
     {
         var filter = Levels(evenOpen, oddOpen) + inner + Levels(evenClose, oddClose) + end;
+        var config = new QueryKitConfiguration(settings => settings.MaxTerms = int.MaxValue);
 
         var sql = OnSmallStack(() =>
-            new TestingServiceScope().DbContext().Recipes.ApplyQueryKitFilter(filter).ToQueryString());
+            new TestingServiceScope().DbContext().Recipes.ApplyQueryKitFilter(filter, config).ToQueryString());
 
         sql.Should().Contain("WHERE").And.Contain("7");
     }

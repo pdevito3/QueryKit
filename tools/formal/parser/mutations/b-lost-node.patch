@@ -4,11 +4,11 @@ Expect: FAIL b: node
 
 --- a/QueryKit/Syntax/FilterReader.cs
 +++ b/QueryKit/Syntax/FilterReader.cs
-@@ -124,7 +124,6 @@ internal ref struct FilterReader
+@@ -127,7 +127,6 @@ internal ref struct FilterReader
          }
  
          (op, flags) = (0, NodeFlags.None);
 -        _nodes.Truncate(firstNode);
+         _terms = terms;
          _lexer.Position = start;
          return false;
-     }

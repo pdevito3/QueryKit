@@ -12,10 +12,18 @@ public class QueryKitSettings
     public const int DefaultMaxNestingDepth = 100;
 
     /// <summary>
-    /// The default limit is 5,000 characters. A long filter can overflow the stack inside EF Core, which stops the process,
-    /// and the default does not prevent that. If users send the filters, set <see cref="MaxInputLength"/> to 600 or less.
+    /// The default limit is 5,000 characters. It limits the work for one filter. <see cref="MaxTerms"/> protects the stack.
+    /// Set <see cref="MaxInputLength"/> to change the limit, or to <see cref="int.MaxValue"/> to turn it off.
     /// </summary>
     public const int DefaultMaxInputLength = 5000;
+
+    /// <summary>
+    /// The default limit is 100 terms. A term is one name in a property path or one operand of arithmetic, so
+    /// <c>Author.Name == "x"</c> has 2 terms. The values in a list do not count. A filter with more terms can overflow the
+    /// stack inside EF Core, which stops the process. Set <see cref="MaxTerms"/> to change the limit, or to
+    /// <see cref="int.MaxValue"/> to turn it off.
+    /// </summary>
+    public const int DefaultMaxTerms = 100;
 
     public QueryKitPropertyMappings PropertyMappings { get; set; } = new QueryKitPropertyMappings();
     public string EqualsOperator { get; set; } = ComparisonOperator.EqualsOperator().Operator();
@@ -50,6 +58,7 @@ public class QueryKitSettings
     public int? MaxPropertyDepth { get; set; }
     public int MaxNestingDepth { get; set; } = DefaultMaxNestingDepth;
     public int MaxInputLength { get; set; } = DefaultMaxInputLength;
+    public int MaxTerms { get; set; } = DefaultMaxTerms;
     public CaseInsensitiveMode CaseInsensitiveComparison { get; set; } = CaseInsensitiveMode.Lower;
 
     /// <summary>

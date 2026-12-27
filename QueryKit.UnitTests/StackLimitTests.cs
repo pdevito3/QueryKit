@@ -9,7 +9,7 @@ public class StackLimitTests
 {
     private static readonly int[] StackSizes = [256 * 1024, 512 * 1024, 1536 * 1024];
 
-    private static readonly QueryKitConfiguration NoLimits = new(settings => (settings.MaxNestingDepth, settings.MaxInputLength) = (int.MaxValue, int.MaxValue));
+    private static readonly QueryKitConfiguration NoLimits = new(settings => (settings.MaxNestingDepth, settings.MaxInputLength, settings.MaxTerms) = (int.MaxValue, int.MaxValue, int.MaxValue));
 
     // Each entry reads the rows through another chain of calls
     private static readonly Dictionary<string, Func<int, string>> Filters = new()
