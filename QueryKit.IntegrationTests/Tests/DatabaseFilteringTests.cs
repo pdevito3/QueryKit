@@ -153,7 +153,8 @@ public class DatabaseFilteringTests() : TestBase
         });
         
         // Act
-        var queryablePeople = testingServiceScope.DbContext().People;
+        var queryablePeople = testingServiceScope.DbContext().People
+            .Where(x => x.Id == fakePersonOne.Id || x.Id == fakePersonTwo.Id);
         var appliedQueryable = queryablePeople.ApplyQueryKitFilter(input, config);
         var people = await appliedQueryable.ToListAsync();
         
