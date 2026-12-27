@@ -131,7 +131,9 @@ var limits = new QueryKitConfiguration(config =>
 
 ### Expect SQL parameters (break 64)
 
-QueryKit 2.0 sends each filter value as a SQL parameter. QueryKit 1.18.0 wrote the values into the SQL as constants, unless you set `ParameterizeFilterValues`. The rows are the same. EF Core and the database can now use one query plan for filters that differ only in their values.
+QueryKit 2.0 sends each filter value as a SQL parameter. QueryKit 1.18.0 wrote the values into the SQL as constants, unless you set `ParameterizeFilterValues`. EF Core and the database can now use one query plan for filters that differ only in their values.
+
+The rows are the same, with one exception: a `float` property in a `real` column of PostgreSQL, or in SQLite. `F == 0.1` now finds a row with the value `0.1f`, and QueryKit 1.18.0 did not find it. The new result is correct, and it is the same as in memory.
 
 Update each test that compares the text of the SQL, or the text of the expression tree. If a query needs constants, for example for a partial index, turn the parameters off:
 
@@ -160,6 +162,31 @@ var refuse = new QueryKitConfiguration(config =>
 	config.IgnoredClauseBehavior = IgnoredClauseBehavior.Throw;
 });
 ```
+
+### Check the members below a prevented property (break 70)
+
+`PreventFilter` and `PreventSort` now also close the members below the property. In QueryKit 1.18.0, they closed only the property itself, so a user could still filter by its members.
+
+| Filter or sort, when `Author` has `PreventFilter` and `PreventSort` | 1.18.0 | 2.0 |
+| --- | --- | --- |
+| `Author.Name == "Ann"` | The rows of Ann | Ignored, as a filter on `Author` |
+| `Author.Name desc` | Sorted by the name | Ignored, as a sort on `Author` |
+
+`IgnoredClauseBehavior` decides what happens to such a clause or sort. The same applies to the items of a collection, such as `Ingredients.Name`, and to the members of a .NET type, such as `CreatedAt.Year`.
+
+If your users need a member below a prevented property, give that member its own mapping. The mapping also opens the members below it:
+
+```csharp
+var open = new QueryKitConfiguration(config =>
+{
+	config.Property<Recipe>(x => x.Author).PreventFilter().PreventSort();
+	config.Property<Recipe>(x => x.Author.Name);
+});
+```
+
+Look also for a mapping that you already have below a prevented property. It opens its path and the members below it, also when it sets only a query name. A mapping with only `PreventFilter` opens the sort, and a mapping with only `PreventSort` opens the filter.
+
+`PreventFilter` and `PreventSort` on a derived property now also work when the derived property has the name of a member, such as `DerivedProperty<Recipe>(x => x.Author.Name)`. QueryKit 1.18.0 ignored them there. They close only that name, and not the members below it.
 
 ### Check dates if your server is not in UTC, or if a column has no time zone (break 66)
 

@@ -617,7 +617,7 @@ public enum BirthMonthEnum
 Filtering is set up to create an expression using the property names you have on your entity, but you can pass in a config to customize things a bit when needed.
 
 * `HasQueryName()` to create a custom alias for a property. For exmaple, we can make `FirstName` aliased to `first`.
-* `PreventFilter()` to prevent filtering on a given property. The setting applies in every place that a filter can use the property: the left side, the right side, arithmetic, and a property list, in any letter case. It also applies to derived properties and custom operations.
+* `PreventFilter()` to prevent filtering on a given property. The setting applies in every place that a filter can use the property: the left side, the right side, arithmetic, and a property list, in any letter case. It also applies to derived properties and custom operations. The members below the property are closed too. See [Members Below a Prevented Property](#members-below-a-prevented-property).
 
 ```c#
 var input = $"""first == "Jane" || Age > 10""";
@@ -631,6 +631,28 @@ var config = new QueryKitConfiguration(config =>
 ```
 
 You can use a query name on the left side of a comparison, in a property list, and in an arithmetic expression. For example, `(first, LastName) == "Jane"` compares `FirstName` and `LastName` with `Jane`. QueryKit does not change text inside a quoted value. For example, `LastName == "first == x"` compares `LastName` with the text `first == x`. A query name ignores case with the rules of the invariant culture, so `FIRST` matches `first` in every culture, also in `tr-TR`.
+
+#### Members Below a Prevented Property
+
+`PreventFilter()` and `PreventSort()` also close each path that goes through the property. When you prevent `Author`, a filter cannot use `Author.Name` or `Author.Address.City`. The same applies to the items of a collection, such as `Ingredients.Name`, and to the members of a .NET type, such as `CreatedAt.Year`.
+
+To open one of these paths, give it its own `Property` mapping:
+
+```csharp
+var config = new QueryKitConfiguration(config =>
+{
+    config.Property<Recipe>(x => x.Author).PreventFilter().PreventSort();
+    config.Property<Recipe>(x => x.Author.Name);
+});
+```
+
+- The nearest mapping on the path decides. Here, `Author.Name` and `Author.Name.Length` are open, and `Author.Id` is closed.
+- Each mapping counts, also one that sets only a query name or a maximum depth.
+- `PreventFilter` and `PreventSort` are independent. A property that has only `PreventFilter` does not close a sort. So below a prevented property, a mapping with only `PreventFilter` opens the sort by that member.
+- A mapping applies to its path in every type that uses the configuration. If two types need different rules for `Author`, use two configurations.
+- A derived property or a custom operation can read a prevented property. You write its lambda, so you decide what it shows. Give it a query name that is not the path of a member.
+- A prevented derived property closes only its own name. To close a member and the members below it, use `Property`.
+- A mapping for the `Length` of an array does not open it. Use a derived property with a query name.
 
 #### Derived Properties
 
@@ -1098,7 +1120,7 @@ var input = "Title, -Age";
 Sorting is set up to create an expression using the property names you have on your entity, but you can pass in a config to customize things a bit when needed.
 
 * Just as with filtering, `HasQueryName()` to create a custom alias for a property. For exmaple, we can make `FirstName` aliased to `first`.
-* `PreventSort()` to prevent sorting on a given property. The setting applies in any letter case, also when the sort uses the member name of a property that has a query name. It also applies to derived properties.
+* `PreventSort()` to prevent sorting on a given property. The setting applies in any letter case, also when the sort uses the member name of a property that has a query name. It also applies to derived properties. The members below the property are closed too. See [Members Below a Prevented Property](#members-below-a-prevented-property).
 
 ```c#
 var input = "Age desc, first";

@@ -26,7 +26,8 @@ This version has breaking changes. Read the [migration guide](migration.md) befo
 
 ## Changed
 
-- Filter values are SQL parameters by default. Set `ParameterizeFilterValues` to `false` to get constants.
+- Filter values are SQL parameters by default. Set `ParameterizeFilterValues` to `false` to get constants. For a `float` property in a `real` column of PostgreSQL, or in SQLite, `F == 0.1` now finds a row with the value `0.1f`, as in memory.
+- `PreventFilter` and `PreventSort` also close the members below the property. When you prevent `Author`, a user can no longer filter by `Author.Name`. To open a member again, give it its own `Property` mapping.
 - QueryKit removes a clause on a prevented property, or on an unknown property that you allow. It replaced the clause with `true` before, so an `||` beside it returned every row. Set `IgnoredClauseBehavior` to `ReplaceWithTrue` to get the old result.
 - A date that has no offset is UTC. Before, a `DateTimeOffset` and a single `DateTime` were in the time zone of the server, and a `DateTime` in a list had no time zone. A single `DateTime` value with an offset is now the clock time in UTC, and not the clock time of the server.
 - A filter with more than 5,000 characters throws a `QueryKitInputLengthExceededException`. There was no limit by default before. Set `MaxInputLength` to change the limit.

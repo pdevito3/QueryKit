@@ -213,6 +213,38 @@ public class PropertyResolverTests : TestBase
     }
 
     [Fact]
+    public async Task prevented_property_closes_the_members_below_it()
+    {
+        // Arrange
+        var testingServiceScope = new TestingServiceScope();
+        var title = Guid.NewGuid().ToString();
+        var firstRecipe = new FakeRecipeBuilder().WithTitle(title).WithRating(1).Build();
+        firstRecipe.SetAuthor(new FakeAuthorBuilder().WithName("Ann").Build());
+        var secondRecipe = new FakeRecipeBuilder().WithTitle(title).WithRating(2).Build();
+        secondRecipe.SetAuthor(new FakeAuthorBuilder().WithName("Zoe").Build());
+        await testingServiceScope.InsertAsync(firstRecipe, secondRecipe);
+
+        var input = $"""Title == "{title}" && (Author.Name == "Ann" || Rating == 2)""";
+        var config = new QueryKitConfiguration(config =>
+        {
+            config.Property<Recipe>(x => x.Author).PreventFilter().PreventSort();
+        });
+
+        // Act
+        var filtered = await testingServiceScope.DbContext().Recipes
+            .ApplyQueryKitFilter(input, config)
+            .ToListAsync();
+        var sorted = await testingServiceScope.DbContext().Recipes
+            .Where(x => x.Title == title)
+            .ApplyQueryKitSort("Author.Name desc, Rating", config)
+            .ToListAsync();
+
+        // Assert
+        filtered.Select(x => x.Id).Should().Equal(secondRecipe.Id);
+        sorted.Select(x => x.Id).Should().Equal(firstRecipe.Id, secondRecipe.Id);
+    }
+
+    [Fact]
     public async Task prevented_property_in_arithmetic_is_not_filtered()
     {
         // Arrange

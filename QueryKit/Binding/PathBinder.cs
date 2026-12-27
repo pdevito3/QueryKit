@@ -27,12 +27,18 @@ internal readonly struct BoundProperty(BoundPath? path = null)
 
     public QueryKitPropertyInfo? Mapping { get; init; }
 
+    /// <summary>For a member with no mapping of its own, the nearest mapping on the path to it. It decides only if the member is prevented.</summary>
+    public QueryKitPropertyInfo? NearestMapping { get; init; }
+
+    /// <summary>A derived property with the name of this member. The name finds the member, so the derived property can only close it.</summary>
+    public QueryKitPropertyInfo? SameNameDerived { get; init; }
+
     /// <summary>When the name is not a member, the first part of it that is not one, as the caller wrote it.</summary>
     public string? UnknownSegment { get; init; }
 
-    public bool CanFilter => Mapping?.CanFilter ?? true;
+    public bool CanFilter => (Mapping ?? NearestMapping) is not { CanFilter: false } && SameNameDerived is not { CanFilter: false };
 
-    public bool CanSort => Mapping?.CanSort ?? true;
+    public bool CanSort => (Mapping ?? NearestMapping) is not { CanSort: false } && SameNameDerived is not { CanSort: false };
 }
 
 /// <summary>Resolves every name of a filter or a sort in the same way.</summary>
@@ -98,7 +104,14 @@ internal readonly struct PathBinder(TypeShape row, IQueryKitConfiguration? confi
             var mapping = _mappings?.GetPropertyInfo(memberPath);
             if (mapping is not null || !UsesAllowList)
             {
-                return new BoundProperty(members) { Kind = PropertyKind.Member, MemberPath = memberPath, Mapping = mapping };
+                return new BoundProperty(members)
+                {
+                    Kind = PropertyKind.Member,
+                    MemberPath = memberPath,
+                    Mapping = mapping,
+                    NearestMapping = mapping is null ? _mappings?.FindNearest(members.Parents) : null,
+                    SameNameDerived = _mappings is null ? null : QueryKitPropertyMappings.FindByQueryName(_mappings.DerivedPropertyMappings, name)
+                };
             }
 
             unknownSegment = name.ToString();
