@@ -163,6 +163,29 @@ var refuse = new QueryKitConfiguration(config =>
 });
 ```
 
+### Check the members below a prevented property (break 70)
+
+`PreventFilter` and `PreventSort` now also close the members below the property. In QueryKit 1.18.0, they closed only the property itself, so a user could still filter by its members.
+
+| Filter or sort, when `Author` has `PreventFilter` and `PreventSort` | 1.18.0 | 2.0 |
+| --- | --- | --- |
+| `Author.Name == "Ann"` | The rows of Ann | Ignored, as a filter on `Author` |
+| `Author.Name desc` | Sorted by the name | Ignored, as a sort on `Author` |
+
+`IgnoredClauseBehavior` decides what happens to such a clause or sort. The same applies to the items of a collection, such as `Ingredients.Name`, and to the members of a .NET type, such as `CreatedAt.Year`.
+
+If your users need a member below a prevented property, give that member its own mapping. The mapping also opens the members below it:
+
+```csharp
+var open = new QueryKitConfiguration(config =>
+{
+	config.Property<Recipe>(x => x.Author).PreventFilter().PreventSort();
+	config.Property<Recipe>(x => x.Author.Name);
+});
+```
+
+Look also for a mapping that you already have below a prevented property. It opens its path and the members below it, also when it sets only a query name.
+
 ### Check dates if your server is not in UTC, or if a column has no time zone (break 66)
 
 QueryKit 2.0 reads a `DateTime` value that has no offset as UTC, for example `2024-01-15T08:00:00`. QueryKit 1.18.0 read a single value in the time zone of the server, and a value in a list as `Unspecified`. A `DateTimeOffset` value that has no offset is now UTC too. A value with a `Z` does not change.
