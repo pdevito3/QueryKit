@@ -23,6 +23,10 @@ public readonly record struct Money(decimal Amount)
 
     public static Money operator *(Money a, decimal b) => new(a.Amount * b);
 
+    public static Money operator *(int a, Money b) => new(a * b.Amount);
+
+    public static Money operator +(Money a, int? b) => new(a.Amount + (b ?? 7));
+
     public static bool operator >=(Money a, decimal b) => a.Amount >= b;
 
     public static bool operator <=(Money a, decimal b) => a.Amount <= b;

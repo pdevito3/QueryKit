@@ -4,7 +4,6 @@ using Configuration;
 using Exceptions;
 using FluentAssertions;
 
-// Each filter has the clause that the C# compiler reads. QueryKit 1.18.0 gives the same rows, but it did not look at the operators of a base class.
 public class DeclaredOperatorTests
 {
     private static readonly Item[] Rows =
@@ -18,7 +17,6 @@ public class DeclaredOperatorTests
 
     private static readonly Dictionary<string, Func<Item, bool>> Clauses = new()
     {
-        // The type of the right side declares the operator
         ["(Count * Price) > Tax"] = x => x.Count * x.Price > x.Tax,
         ["(2 * Price) > Tax"] = x => 2 * x.Price > x.Tax,
         ["Count > Price"] = x => x.Count > x.Price,
@@ -26,11 +24,9 @@ public class DeclaredOperatorTests
         ["Text > Price"] = x => x.Text > x.Price,
         ["(Size + Price) > Tax"] = x => x.Size + x.Price > x.Tax,
 
-        // An array is the right side
         ["(Crate + Tags) > 3"] = x => x.Crate + x.Tags > 3,
         ["Crate > Tags"] = x => x.Crate > x.Tags,
 
-        // The operator takes a null
         ["(Points + Bonus) > Goal"] = x => x.Points + x.Bonus > x.Goal,
         ["(Bonus + Points) > Goal"] = x => x.Bonus + x.Points > x.Goal,
         ["Points > Bonus"] = x => x.Points > x.Bonus,
@@ -40,11 +36,10 @@ public class DeclaredOperatorTests
         // The operator that takes a null wins over the lifted one
         ["Level > MaybeLevel"] = x => x.Level > x.MaybeLevel,
         ["(Level + MaybeLevel) > 2"] = x => x.Level + x.MaybeLevel > 2,
-        ["Level == null"] = x => x.Level == null,
-        ["Level != null"] = x => x.Level != null,
         ["Level == MaybeLevel"] = x => x.Level == x.MaybeLevel,
         ["Levels == MaybeLevel"] = x => x.Levels.Any(level => level == x.MaybeLevel),
         ["Levels > Level"] = x => x.Levels.Any(level => level > x.Level),
+        ["Levels >= Floor"] = x => x.Levels.Any(level => level >= x.Floor),
 
         // C# lifts the operator
         ["(Discount + Refund) > Discount"] = x => x.Discount + x.Refund > x.Discount,
@@ -77,25 +72,26 @@ public class DeclaredOperatorTests
     }
 
     [Theory]
+    [InlineData("Level == null", 2, 3)]
+    [InlineData("Level != null", 1)]
     [InlineData("Level == \"0\"", 2, 3)]
     [InlineData("Level < \"1\"", 2, 3)]
     [InlineData("Level != \"0\"", 1)]
     public void a_value_uses_the_operator_that_takes_a_null(string filter, params int[] expected)
     {
-        var config = new QueryKitConfiguration(x => x.Property<Item>(y => y.Level).HasConversion<string>());
+        var config = new QueryKitConfiguration(x => x.Property<Item>(y => y.Level!).HasConversion<string>());
 
         Rows.ApplyQueryKitFilter(filter, config).Select(x => x.Id).Should().Equal(expected);
         ManyRows.ApplyQueryKitFilter(filter, config).Select(x => x.Id).Distinct().Should().BeEquivalentTo(expected);
         Rows.AsQueryable().ApplyQueryKitFilter(filter, config).Select(x => x.Id).Should().Equal(expected);
     }
 
-    // C# lifts the first one and converts in the second one. QueryKit 1.18.0 did not, and threw for each of these.
     [Theory]
     [InlineData("(Price * MaybeCount) > Tax")]
     [InlineData("(Points + Extra) > Goal")]
     [InlineData("Discount > Crate")]
     [InlineData("(Crate * Tags) > 1")]
-    public void an_operator_that_does_not_take_the_operands_is_not_defined(string filter)
+    public void a_filter_refuses_operands_that_1_18_0_refused(string filter)
     {
         FluentActions.Invoking(() => Rows.ApplyQueryKitFilter(filter).ToList()).Should().Throw<ParsingException>();
         FluentActions.Invoking(() => ManyRows.ApplyQueryKitFilter(filter).ToList()).Should().Throw<ParsingException>();
@@ -115,9 +111,10 @@ public class DeclaredOperatorTests
         public Points Goal { get; init; }
         public Bonus? Bonus { get; init; }
         public Bonus Extra { get; init; }
-        public Total Total { get; init; }
+        public NeverNullableTotal Total { get; init; }
         public Level? Level { get; init; }
         public Level? MaybeLevel { get; init; }
+        public Level Floor { get; init; } = new(0);
         public Level?[] Levels { get; init; } = [];
         public Crate? Crate { get; init; }
         public BigCrate BigCrate { get; init; } = new(2);
@@ -163,14 +160,11 @@ public class DeclaredOperatorTests
 
     public readonly record struct Bonus(int Value)
     {
-        public static Total operator -(Bonus a, Bonus b) => new(a.Value - b.Value);
+        public static NeverNullableTotal operator -(Bonus a, Bonus b) => new(a.Value - b.Value);
     }
 
-    /// <summary>No member has the type <c>Total?</c>.</summary>
-    public readonly record struct Total(int Value);
+    public readonly record struct NeverNullableTotal(int Value);
 
-    /// <summary>A null is a zero.</summary>
-#pragma warning disable CS0660, CS0661 // No filter calls Equals or GetHashCode
     public readonly struct Level(int value)
     {
         public Level(string value) : this(int.Parse(value))
@@ -179,16 +173,20 @@ public class DeclaredOperatorTests
 
         public int Value => value;
 
+        public override bool Equals(object? obj) => obj is Level other && other.Value == Value;
+        public override int GetHashCode() => Value;
+
         public static bool operator ==(Level? a, Level? b) => (a?.Value ?? 0) == (b?.Value ?? 0);
         public static bool operator !=(Level? a, Level? b) => !(a == b);
         public static bool operator >(Level? a, Level? b) => (a?.Value ?? 0) > (b?.Value ?? 0);
         public static bool operator <(Level? a, Level? b) => (a?.Value ?? 0) < (b?.Value ?? 0);
+        public static bool operator >=(Level? a, Level b) => (a?.Value ?? 0) >= b.Value;
+        public static bool operator <=(Level? a, Level b) => (a?.Value ?? 0) <= b.Value;
         public static bool operator >(Level a, Level b) => throw new NotSupportedException();
         public static bool operator <(Level a, Level b) => throw new NotSupportedException();
         public static int operator +(Level? a, Level? b) => (a?.Value ?? 0) + (b?.Value ?? 0) + 2;
         public static int operator +(Level a, Level b) => throw new NotSupportedException();
     }
-#pragma warning restore CS0660, CS0661
 
     public class Crate(int size)
     {

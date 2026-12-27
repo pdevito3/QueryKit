@@ -6,6 +6,7 @@ using Configuration;
 using Exceptions;
 using Generated;
 using Operators;
+using Trees;
 
 /// <summary>Picks the step of one comparison. It checks the two sides in the order of <c>ComparisonTrees</c>, so the errors are the same.</summary>
 internal readonly ref struct ComparisonSteps(ComparisonOperator op, ref readonly LeftSide left, CaseInsensitiveMode mode, Type? dbContextType)
@@ -56,7 +57,7 @@ internal readonly ref struct ComparisonSteps(ComparisonOperator op, ref readonly
     private Step OnValue(in BoundValue value, Operand? right)
     {
         var compares = op.IsEquality && _left.IsObject;
-        if (right is null && !compares && (value.Kind == BoundValueKind.NullCollection || HasTypeOfLeft(value)))
+        if (right is null && !compares && (value.Kind == BoundValueKind.NullCollection || HasTypeOfLeft(value) && !HasNullableOperator(op)))
         {
             return _left.Test(new BoundClause(op, value.Value, mode), all: false) ?? throw NotDefined(value);
         }
@@ -94,7 +95,7 @@ internal readonly ref struct ComparisonSteps(ComparisonOperator op, ref readonly
     {
         var positive = Positive();
         var all = op.UsesAll != (op.Value == OperatorValue.NotEqual);
-        var step = right is null && HasTypeOfLeft(value)
+        var step = right is null && HasTypeOfLeft(value) && !HasNullableOperator(positive)
             ? _left.Test(new BoundClause(positive, value.Value, op.TakesList ? mode : CaseInsensitiveMode.Lower, IsOnItem: true), all) ?? throw NotDefined(value)
             : OnItems(positive, right ?? Constant(value), all);
         return op.IsNegative ? new NotStep(step) : step;
@@ -116,10 +117,9 @@ internal readonly ref struct ComparisonSteps(ComparisonOperator op, ref readonly
 
         // An item keeps its type, so a number compares only with a number of the same type. A V compares with a V?.
         (item, right) = Arithmetic.ToBigInteger(item, right);
-        var areSameType = item.NotNullType == right.NotNullType;
-        return areSameType || item.IsNullable == right.IsNullable
-            ? new ItemPairsStep(items, Pairs.Compare(positive, item, right, areSameType), all)
-            : throw OperatorErrors.NotDefined(positive.Kind, item.Type, right.Type);
+        var step = _left.Type.Shape.NotNull.Operators.Length == 0 || item.IsNullable == right.IsNullable ? null
+            : BinaryTrees.UserOperator(positive.Kind, item.Type, right.Type)?.Call.Compare(item, right);
+        return new ItemPairsStep(items, step ?? Pairs.Compare(positive, item, right, item.NotNullType == right.NotNullType), all);
     }
 
     private ComparisonOperator Positive()
@@ -145,6 +145,10 @@ internal readonly ref struct ComparisonSteps(ComparisonOperator op, ref readonly
             ? areTexts ? true : throw OperatorErrors.NeedsTexts(op, left.Type, right.Type)
             : areTexts && op is { CaseInsensitive: true, IsEquality: true };
     }
+
+    private bool HasNullableOperator(ComparisonOperator comparison)
+        => _left.Type.Shape is var shape && shape.NotNull != shape && !comparison.TakesList && !comparison.IsStringComparisonOperator()
+            && BinaryTrees.HasNullableOperator(comparison.Kind, shape.NotNull);
 
     private bool HasTypeOfLeft(in BoundValue value)
         => value.Shape.Type == _left.Type.Shape.Type && (value.Kind != BoundValueKind.List || op.TakesList);

@@ -103,11 +103,23 @@ internal static class Pairs
     /// <param name="areSameType">True when .NET can compare the two types with one of its own operators.</param>
     /// <exception cref="InvalidOperationException">C# cannot compare the two types.</exception>
     public static PairStep Compare(ComparisonOperator op, Operand left, Operand right, bool areSameType)
-        => (areSameType && !left.Type.IsArray ? QueryKitMetadata.Of(left.NotNullType).InMemory.Compare(op, left, right) : null)
-            ?? BinaryTrees.UserOperator(op.Kind, left.Type, right.Type)?.Call.Compare(left, right)
+    {
+        if (areSameType && !left.Type.IsArray)
+        {
+            var shape = QueryKitMetadata.Of(left.NotNullType);
+            var takesNull = BinaryTrees.HasNullableOperator(op.Kind, shape) && (left.IsNullable || right.IsNullable);
+            if (!takesNull && shape.InMemory.Compare(op, left, right) is { } step)
+            {
+                return step;
+            }
+        }
+
+        var (leftType, rightType) = BinaryTrees.WithSameNull(left.Type, right.Type);
+        return BinaryTrees.UserOperator(op.Kind, leftType, rightType)?.Call.Compare(left, right)
             ?? (op.IsEquality && CanBeSameObject(left.Type, right.Type)
                 ? new ReferencePairStep((Operand<object>)left, (Operand<object>)right, op.IsNegative)
                 : throw OperatorErrors.NotDefined(op.Kind, left.Type, right.Type));
+    }
 
     private static bool CanBeSameObject(Type left, Type right)
         => !left.IsValueType && !right.IsValueType
