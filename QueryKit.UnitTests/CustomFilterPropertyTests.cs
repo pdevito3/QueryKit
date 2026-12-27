@@ -1,9 +1,9 @@
 namespace QueryKit.UnitTests;
 
-using Bogus;
 using Configuration;
 using Exceptions;
 using FluentAssertions;
+using LeanFake;
 using Operators;
 using WebApiTestProject.Entities;
 using WebApiTestProject.Entities.Recipes;
@@ -13,7 +13,7 @@ public class CustomFilterPropertyTests
     [Fact]
     public void can_have_child_prop_name_ownsone()
     {
-        var faker = new Faker();
+        var faker = Gen.Shared;
         var value = faker.Lorem.Word();
         var input = $"""PhysicalAddress.State == "{value}" """;
         var filterExpression = FilterParser.ParseFilter<TestingPerson>(input);
@@ -23,7 +23,7 @@ public class CustomFilterPropertyTests
     [Fact]
     public void can_have_custom_child_prop_name_ownsone()
     {
-        var faker = new Faker();
+        var faker = Gen.Shared;
         var value = faker.Lorem.Word();
         var input = $"""state == "{value}" """;
     
@@ -38,7 +38,7 @@ public class CustomFilterPropertyTests
     [Fact]
     public void can_have_custom_prop_name_for_string()
     {
-        var faker = new Faker();
+        var faker = Gen.Shared;
         var value = faker.Lorem.Word();
         var input = $"""special_title == "{value}" """;
 
@@ -53,7 +53,7 @@ public class CustomFilterPropertyTests
     [Fact]
     public void can_handle_alias_in_value()
     {
-        var faker = new Faker();
+        var faker = Gen.Shared;
         var value = faker.Lorem.Word();
         var input = $"""special_title == "{value} with special_value" """;
 
@@ -68,7 +68,7 @@ public class CustomFilterPropertyTests
     [Fact]
     public void can_handle_alias_in_value_with_operator_after_it()
     {
-        var faker = new Faker();
+        var faker = Gen.Shared;
         var value = faker.Lorem.Word();
         var input = $"""special_title == "{value} with special_value @=* a thing" """;
 
@@ -83,7 +83,7 @@ public class CustomFilterPropertyTests
     [Fact]
     public void can_have_custom_prop_name_for_multiple_props()
     {
-        var faker = new Faker();
+        var faker = Gen.Shared;
         var stringValue = faker.Lorem.Word();
         var guidValue = Guid.NewGuid();
         var input = $"""special_title == "{stringValue}" || identifier == "{guidValue}" """;
@@ -100,7 +100,7 @@ public class CustomFilterPropertyTests
     [Fact]
     public void can_have_custom_prop_name_for_some_props()
     {
-        var faker = new Faker();
+        var faker = Gen.Shared;
         var stringValue = faker.Lorem.Word();
         var guidValue = Guid.NewGuid();
         var input = $"""special_title == "{stringValue}" || Id == "{guidValue}" """;
@@ -116,7 +116,7 @@ public class CustomFilterPropertyTests
     [Fact]
     public void can_handle_case_insensitive_custom_props()
     {
-        var faker = new Faker();
+        var faker = Gen.Shared;
         var value = faker.Lorem.Word();
         var input = $"""SPECIALtitle == "{value}" """;
 
@@ -131,7 +131,7 @@ public class CustomFilterPropertyTests
     [Fact]
     public void can_have_custom_prop_excluded_from_filter()
     {
-        var faker = new Faker();
+        var faker = Gen.Shared;
         var stringValue = faker.Lorem.Word();
         var guidValue = Guid.NewGuid();
         var input = $"""special_title == "{stringValue}" || Id == "{guidValue}" """;
@@ -148,7 +148,7 @@ public class CustomFilterPropertyTests
     [Fact]
     public void can_have_custom_prop_excluded_from_filter_with_custom_propname()
     {
-        var faker = new Faker();
+        var faker = Gen.Shared;
         var stringValue = faker.Lorem.Word();
         var guidValue = Guid.NewGuid();
         var input = $"""special_title == "{stringValue}" || identifier == "{guidValue}" """;
@@ -213,7 +213,7 @@ public class CustomFilterPropertyTests
     [Fact]
     public void can_have_custom_prop_work_with_collection_filters()
     {
-        var faker = new Faker();
+        var faker = Gen.Shared;
         var stringValue = faker.Lorem.Word();
         var input = $"""special_title == "{stringValue}" && Ingredients.Name == "flour" """;
 
@@ -229,7 +229,7 @@ public class CustomFilterPropertyTests
     [Fact]
     public void can_have_derived_prop_work_with_collection_filters()
     {
-        var faker = new Faker();
+        var faker = Gen.Shared;
         var stringValue = faker.Lorem.Word();
         var input = $"""special_title_directions == "{stringValue}" && Ingredients.Name == "flour" """;
 
@@ -245,7 +245,7 @@ public class CustomFilterPropertyTests
     [Fact]
     public void filter_prevented_props_are_removed_regardless_of_comparison()
     {
-        var faker = new Faker();
+        var faker = Gen.Shared;
         var filterOperator = faker.PickRandom(ComparisonOperator.List.Where(x => x != ComparisonOperator.EqualsOperator()).ToList());
         var guidValue = Guid.NewGuid();
         var input = $"""Id {filterOperator} "{guidValue}" """;

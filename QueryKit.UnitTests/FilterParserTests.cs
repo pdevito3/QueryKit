@@ -5,7 +5,6 @@ using QueryKit.WebApiTestProject.Entities.Recipes;
 
 namespace QueryKit.UnitTests;
 
-using Bogus;
 using Exceptions;
 using FluentAssertions;
 using SharedTestingHelper.Fakes.Recipes;

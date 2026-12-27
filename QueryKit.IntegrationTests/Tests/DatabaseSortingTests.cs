@@ -1,10 +1,10 @@
 namespace QueryKit.IntegrationTests.Tests;
 
-using Bogus;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using QueryKit.Configuration;
 using QueryKit.Exceptions;
+using LeanFake;
 using SharedTestingHelper.Fakes;
 using SharedTestingHelper.Fakes.Author;
 using SharedTestingHelper.Fakes.Recipes;
@@ -90,22 +90,22 @@ public class DatabaseSortingTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
+        var faker = Gen.Shared;
         var fakePersonOne = new FakeTestingPersonBuilder()
-            .WithPhysicalAddress(new Address(faker.Address.StreetAddress()
-                , faker.Address.SecondaryAddress()
+            .WithPhysicalAddress(new Address("1 Main St"
+                , "Apt 2"
                 , faker.Address.City()
                 , "az"
-                , faker.Address.ZipCode()
-                , faker.Address.Country()))
+                , "75460"
+                , "United States"))
             .Build();
         var fakePersonTwo = new FakeTestingPersonBuilder()
-            .WithPhysicalAddress(new Address(faker.Address.StreetAddress()
-                , faker.Address.SecondaryAddress()
+            .WithPhysicalAddress(new Address("1 Main St"
+                , "Apt 2"
                 , faker.Address.City()
                 , "zulu"
-                , faker.Address.ZipCode()
-                , faker.Address.Country()))
+                , "75460"
+                , "United States"))
             .Build();
         await testingServiceScope.InsertAsync(fakePersonOne, fakePersonTwo);
         
@@ -178,7 +178,6 @@ public class DatabaseSortingTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var faker = new Faker();
         var fakePersonOne = new FakeTestingPersonBuilder()
             .WithTitle("alpha")
             .WithAge(10)

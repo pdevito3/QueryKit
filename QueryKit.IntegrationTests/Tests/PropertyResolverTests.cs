@@ -1,9 +1,9 @@
 namespace QueryKit.IntegrationTests.Tests;
 
-using Bogus;
 using Configuration;
 using Exceptions;
 using FluentAssertions;
+using LeanFake;
 using Microsoft.EntityFrameworkCore;
 using SharedTestingHelper.Fakes;
 using SharedTestingHelper.Fakes.Author;
@@ -18,7 +18,7 @@ public class PropertyResolverTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var title = new Faker().Lorem.Sentence();
+        var title = Gen.Shared.Lorem.Sentence();
         var fakePerson = new FakeTestingPersonBuilder()
             .WithTitle(title)
             .WithAge(30)
@@ -46,7 +46,7 @@ public class PropertyResolverTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var title = new Faker().Lorem.Sentence();
+        var title = Gen.Shared.Lorem.Sentence();
         var fakePerson = new FakeTestingPersonBuilder()
             .WithTitle(title)
             .WithAge(30)
@@ -74,7 +74,7 @@ public class PropertyResolverTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var title = new Faker().Lorem.Sentence();
+        var title = Gen.Shared.Lorem.Sentence();
         var fakePerson = new FakeTestingPersonBuilder()
             .WithTitle(title)
             .WithAge(30)
@@ -103,7 +103,7 @@ public class PropertyResolverTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var firstName = new Faker().Lorem.Sentence();
+        var firstName = Gen.Shared.Lorem.Sentence();
         var fakePerson = new FakeTestingPersonBuilder()
             .WithFirstName(firstName)
             .Build();
@@ -132,7 +132,7 @@ public class PropertyResolverTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var firstName = new Faker().Lorem.Sentence();
+        var firstName = Gen.Shared.Lorem.Sentence();
         var fakePerson = new FakeTestingPersonBuilder()
             .WithFirstName(firstName)
             .Build();
@@ -217,7 +217,7 @@ public class PropertyResolverTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var title = new Faker().Lorem.Sentence();
+        var title = Gen.Shared.Lorem.Sentence();
         var fakePerson = new FakeTestingPersonBuilder()
             .WithTitle(title)
             .WithAge(5)
@@ -244,7 +244,7 @@ public class PropertyResolverTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var title = new Faker().Lorem.Sentence();
+        var title = Gen.Shared.Lorem.Sentence();
         var fakePerson = new FakeTestingPersonBuilder()
             .WithTitle(title)
             .WithFirstName("Same")
@@ -274,7 +274,7 @@ public class PropertyResolverTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var title = new Faker().Lorem.Sentence();
+        var title = Gen.Shared.Lorem.Sentence();
         var fakePerson = new FakeTestingPersonBuilder()
             .WithTitle(title)
             .WithFirstName("Same")
@@ -305,7 +305,7 @@ public class PropertyResolverTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var title = new Faker().Lorem.Sentence();
+        var title = Gen.Shared.Lorem.Sentence();
         var fakePerson = new FakeTestingPersonBuilder()
             .WithTitle(title)
             .WithFirstName("Paul")
@@ -333,7 +333,7 @@ public class PropertyResolverTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var title = new Faker().Lorem.Sentence();
+        var title = Gen.Shared.Lorem.Sentence();
         var firstPerson = new FakeTestingPersonBuilder()
             .WithTitle(title)
             .WithFirstName("A")
@@ -367,7 +367,7 @@ public class PropertyResolverTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var title = new Faker().Lorem.Sentence();
+        var title = Gen.Shared.Lorem.Sentence();
         var fakePerson = new FakeTestingPersonBuilder()
             .WithTitle(title)
             .WithAge(5)
@@ -394,7 +394,7 @@ public class PropertyResolverTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var title = new Faker().Lorem.Sentence();
+        var title = Gen.Shared.Lorem.Sentence();
         var fakePerson = new FakeTestingPersonBuilder()
             .WithTitle(title)
             .WithFirstName("Paul")
@@ -422,7 +422,7 @@ public class PropertyResolverTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var title = new Faker().Lorem.Sentence();
+        var title = Gen.Shared.Lorem.Sentence();
         var firstPerson = new FakeTestingPersonBuilder()
             .WithTitle(title)
             .WithFirstName("A")
@@ -456,7 +456,7 @@ public class PropertyResolverTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var title = new Faker().Lorem.Sentence();
+        var title = Gen.Shared.Lorem.Sentence();
         var fakePerson = new FakeTestingPersonBuilder()
             .WithTitle(title)
             .WithFirstName("Paul")
@@ -484,7 +484,7 @@ public class PropertyResolverTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var title = new Faker().Lorem.Sentence();
+        var title = Gen.Shared.Lorem.Sentence();
         var fakePerson = new FakeTestingPersonBuilder()
             .WithTitle(title)
             .WithAge(30)
@@ -511,7 +511,7 @@ public class PropertyResolverTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var title = new Faker().Lorem.Sentence();
+        var title = Gen.Shared.Lorem.Sentence();
         var fakePerson = new FakeTestingPersonBuilder()
             .WithTitle(title)
             .WithFirstName("Paul")
@@ -540,7 +540,7 @@ public class PropertyResolverTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var title = new Faker().Lorem.Sentence();
+        var title = Gen.Shared.Lorem.Sentence();
         var fakePerson = new FakeTestingPersonBuilder()
             .WithTitle(title)
             .WithAge(30)
@@ -571,7 +571,7 @@ public class PropertyResolverTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var firstName = new Faker().Lorem.Sentence();
+        var firstName = Gen.Shared.Lorem.Sentence();
         var fakePerson = new FakeTestingPersonBuilder()
             .WithFirstName(firstName)
             .Build();
@@ -608,7 +608,7 @@ public class PropertyResolverTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var title = new Faker().Lorem.Sentence();
+        var title = Gen.Shared.Lorem.Sentence();
         var fakePerson = new FakeTestingPersonBuilder().WithTitle(title).Build();
         fakePerson.Nickname = "other";
         await testingServiceScope.InsertAsync(fakePerson);

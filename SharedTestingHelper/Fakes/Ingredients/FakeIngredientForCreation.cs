@@ -1,12 +1,8 @@
 namespace SharedTestingHelper.Fakes.Ingredients;
 
-using AutoBogus;
+using LeanFake;
 using QueryKit.WebApiTestProject.Entities.Ingredients;
 using QueryKit.WebApiTestProject.Entities.Ingredients.Models;
 
-public sealed class FakeIngredientForCreation : AutoFaker<IngredientForCreation>
-{
-    public FakeIngredientForCreation()
-    {
-    }
-}
+[Fake<IngredientForCreation>]
+public sealed partial class FakeIngredientForCreation;
