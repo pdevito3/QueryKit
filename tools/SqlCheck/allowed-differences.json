@@ -21,5 +21,5 @@
     { "Id": " filter: Code ", "Field": "^(sql|rows)$", "Working": "^(refused)?$", "Count": 8, "Reason": "break 9: a value that a HasConversion<string> type refuses throws ParsingException before the query runs" },
     { "Id": " filter: (?i:double age) > 6$", "Field": "^(sql|rows)$", "V1": "^(refused)?$", "Count": 4, "Reason": "break 10: a query name with a space can filter" },
     { "Id": " filter: profit > 50$", "Field": "^(sql|rows)$", "V1": "^(refused)?$", "Count": 2, "Reason": "break 26: a derived property with a number body can be compared" },
-    { "Id": "", "Field": "^(sql|rows)$", "V1": "^(?!refused$)", "Working": "^(refused)?$", "Count": 376, "Reason": "break 2: a bare word on the right side is a grammar error" }
+    { "Id": "", "Field": "^(sql|rows)$", "V1": "^(?!refused$)", "Working": "^(refused)?$", "Count": 374, "Reason": "break 2: a bare word on the right side is a grammar error" }
 ]

@@ -4,8 +4,8 @@ namespace QueryKit.Harvest
     using System.Linq.Expressions;
     using System.Reflection;
     using System.Runtime.CompilerServices;
-    using Bogus;
     using Configuration;
+    using LeanFake;
     using WebApiTestProject.Database;
     using WebApiTestProject.Entities;
     using WebApiTestProject.Entities.Recipes;
@@ -108,7 +108,7 @@ namespace QueryKit.Harvest
 
         private static List<T> Generate<T>(int count, Func<T> make, params T[] known)
         {
-            SameSeed.Start();
+            Fixed.Start();
             return [.. known, .. Enumerable.Range(0, count).Select(_ => make())];
         }
     }
@@ -119,6 +119,8 @@ namespace QueryKit.Harvest
 
         public static DateTime UtcNow { get; } = new DateTime(2024, 6, 15, 10, 20, 30, 123, DateTimeKind.Utc).AddTicks(4567);
 
+        public static Gen Gen { get; private set; } = new(1, UtcNow);
+
         public static Guid NewGuid()
         {
             var bytes = new byte[16];
@@ -126,7 +128,7 @@ namespace QueryKit.Harvest
             return new Guid(bytes);
         }
 
-        public static void Start() => _random = new Random(1);
+        public static void Start() => (_random, Gen) = (new Random(1), new Gen(1, UtcNow));
     }
 
     internal sealed class SameSeed : BeforeAfterTestAttribute
@@ -135,16 +137,17 @@ namespace QueryKit.Harvest
         {
             // xunit runs the test classes in a random order, so make the shared rows before the first test takes a random value
             StandardRows.For<Recipe>();
-            Start();
-        }
-
-        public static void Start()
-        {
             Fixed.Start();
-            Randomizer.Seed = new Random(1);
-            Bogus.DataSets.Date.SystemClock = () => Fixed.UtcNow;
-            AutoBogus.AutoFaker.Configure(x => x.WithDateTimeKind(DateTimeKind.Utc).WithRecursiveDepth(3).WithTreeDepth(1).WithRepeatCount(1));
         }
+    }
+
+    // The harvested tests call these methods, and LeanFake does not have them
+    internal static class AddressParts
+    {
+        public static string StreetAddress(this AddressGen _) => "1 Main St";
+        public static string SecondaryAddress(this AddressGen _) => "Apt 2";
+        public static string ZipCode(this AddressGen _) => "75460";
+        public static string Country(this AddressGen _) => "United States";
     }
 
     internal static class ExpressionDisplay
@@ -154,6 +157,47 @@ namespace QueryKit.Harvest
 
     // The tests name this internal type only in assertions, which run after the recorder
     internal sealed class FilterValue<T>;
+}
+
+// The recipes for the harvested builders. They are fixed, so a change to the fakes of the tests does not change the corpus.
+namespace SharedTestingHelper.Fakes
+{
+    using LeanFake;
+    using QueryKit.WebApiTestProject.Entities;
+    using QueryKit.WebApiTestProject.Entities.Authors.Models;
+    using QueryKit.WebApiTestProject.Entities.Ingredients.Models;
+    using QueryKit.WebApiTestProject.Entities.Recipes;
+    using QueryKit.WebApiTestProject.Entities.Recipes.Models;
+
+    [Fake<TestingPerson>]
+    public sealed partial class FakeTestingPerson
+    {
+        private static string FirstName(Gen g) => g.Name.FirstName();
+        private static string LastName(Gen g) => g.Name.LastName();
+        private static string Title(Gen g) => g.Lorem.Sentence();
+    }
+
+    [Fake<RecipeForCreation>]
+    public sealed partial class FakeRecipeForCreation
+    {
+        private static string Visibility(Gen g) => g.PickRandom(VisibilityEnum.List.ToArray()).Name;
+        private static string CollectionEmail(Gen g) => g.Internet.Email();
+    }
+
+    [Fake<AuthorForCreation>]
+    public sealed partial class FakeAuthorForCreation;
+
+    [Fake<IngredientForCreation>]
+    public sealed partial class FakeIngredientForCreation;
+}
+
+namespace SharedTestingHelper.Fakes.IngredientPreparations
+{
+    using LeanFake;
+    using QueryKit.WebApiTestProject.Entities.Ingredients;
+
+    [Fake<IngredientPreparation>]
+    public sealed partial class FakeIngredientPreparation;
 }
 
 namespace QueryKit.WebApiTestProject.Database
