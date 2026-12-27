@@ -1,0 +1,14 @@
+Breaks: the names of a text that is no property list count two times
+Run: real "term limit"
+Expect: FAIL c: the reader TooManyTerms, and the reference Reads
+
+--- a/QueryKit/Syntax/FilterReader.cs
++++ b/QueryKit/Syntax/FilterReader.cs
+@@ -128,7 +128,6 @@ internal ref struct FilterReader
+ 
+         (op, flags) = (0, NodeFlags.None);
+         _nodes.Truncate(firstNode);
+-        _terms = terms;
+         _lexer.Position = start;
+         return false;
+     }

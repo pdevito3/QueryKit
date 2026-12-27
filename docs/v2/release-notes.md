@@ -8,7 +8,7 @@ This version has breaking changes. Read the [migration guide](migration.md) befo
 
 - **Move to .NET 10 or .NET 11.** The package has no other targets. It needs C# 11 or later.
 - **Quote text values in filters.** `Title == salt` throws a `ParsingException`. Write `Title == "salt"`.
-- **Set `MaxInputLength` to 600 or less if your app accepts filters from users.** A long filter can overflow the stack inside EF Core and stop the process. The default of 5,000 characters does not prevent this.
+- **Look for filters with more than 100 terms.** Such a filter throws a `QueryKitTermCountExceededException`. A term is one name in a property path, or one name or number in arithmetic. An unquoted word on the right side, such as an enum value, also counts. For many values of one property, use `^^` with a list. Set `MaxTerms` to change the limit.
 - **Raise `MaxInputLength` if your app sends long filters that you trust.** A filter with more than 5,000 characters throws a `QueryKitInputLengthExceededException`. A list of about 127 GUIDs in quotes has this length.
 - **Check dates that have no offset.** QueryKit reads them as UTC. If your `DateTime` columns have the type `timestamp without time zone`, set `DateTimeKindForValuesWithoutOffset` to `DateTimeKind.Unspecified`.
 - **Fix the types that the build reports.** A filter needs types that are `internal` or `public`, and members that are `public`.
@@ -31,6 +31,7 @@ This version has breaking changes. Read the [migration guide](migration.md) befo
 - QueryKit removes a clause on a prevented property, or on an unknown property that you allow. It replaced the clause with `true` before, so an `||` beside it returned every row. Set `IgnoredClauseBehavior` to `ReplaceWithTrue` to get the old result.
 - A date that has no offset is UTC. Before, a `DateTimeOffset` and a single `DateTime` were in the time zone of the server, and a `DateTime` in a list had no time zone. A single `DateTime` value with an offset is now the clock time in UTC, and not the clock time of the server.
 - A filter with more than 5,000 characters throws a `QueryKitInputLengthExceededException`. There was no limit by default before. Set `MaxInputLength` to change the limit.
+- A filter with more than 100 terms throws a `QueryKitTermCountExceededException`. Before, a filter with many clauses or a very long path could stop the process inside EF Core. Set `MaxTerms` to change the limit.
 - `ArithmeticOperator.FromSymbol` is obsolete. QueryKit does not use it.
 - A filter with more than 100 levels of parentheses throws a `QueryKitNestingDepthExceededException`. There was no limit by default before. Set `MaxNestingDepth` to change the limit.
 - `null` for a collection that is not nullable throws a `QueryKitParsingException`. Use `Tags #== 0` to find an empty collection.

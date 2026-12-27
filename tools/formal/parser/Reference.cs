@@ -2,10 +2,10 @@ namespace QueryKit.ParserCheck;
 
 using System.Text.RegularExpressions;
 
-internal enum Answer { Reads, Rejects, TooDeep }
+internal enum Answer { Reads, Rejects, TooDeep, TooManyTerms }
 
 /// <summary>The words that a configuration adds to the grammar.</summary>
-internal sealed record Words(string? And = null, string? Or = null, string[]? QueryNames = null, int MaxDepth = int.MaxValue)
+internal sealed record Words(string? And = null, string? Or = null, string[]? QueryNames = null, int MaxDepth = int.MaxValue, int MaxTerms = int.MaxValue)
 {
     /// <summary>The operator that each alias stands for, for example "eq" for "==".</summary>
     public Dictionary<string, string> Operators { get; init; } = [];
@@ -66,9 +66,19 @@ internal sealed partial class Reference
         var reference = new Reference(text, words);
         var tree = reference.Or();
         return reference._tooDeep ? (Answer.TooDeep, null)
-            : tree is not null && reference._at == text.Length ? (Answer.Reads, tree)
-            : (Answer.Rejects, null);
+            : tree is null || reference._at != text.Length ? (Answer.Rejects, null)
+            : reference.Terms(tree) > words.MaxTerms ? (Answer.TooManyTerms, null)
+            : (Answer.Reads, tree);
     }
+
+    private int Terms(Tree tree, bool inArithmetic = false) => tree.Kind switch
+    {
+        "Name" => TextOf(tree).Split('.').Length,
+        "Bare" => TextOf(tree).ToLowerInvariant() is "true" or "false" ? 0 : TextOf(tree).Split('.').Length,
+        "Number" => inArithmetic ? 1 : 0,
+        "List" => 0,
+        var kind => tree.Children.Sum(x => Terms(x, kind is not ("Or" or "And" or "Compare" or "PropertyList")))
+    };
 
     // or = and { "||" and }
     private Tree? Or() => Chain("Or", And, "||", _words.Or);

@@ -61,6 +61,7 @@ The check has two builds:
 - A comparison operator and a logical operator that are both arithmetic signs. The design accepts a quadratic cost there (section 4.2).
 - Characters outside ASCII, line feeds, and cultures. `FilterReaderFuzzTests` reads random texts with them.
 - The exact position of an error, `MaxInputLength`, and the stack limit for deep text. `FilterReaderErrorTests`, `FilterReaderTests`, and `FilterReaderLimitTests` cover them.
+- The number of terms in the error of `MaxTerms`. The check compares only whether the reader refuses the text. `TermLimitTests` covers it.
 - The work of a loop that reads no text. Property d does not count it. If such a loop does not end, the check does not end either.
 - A caller that does not dispose its `SyntaxBuffer`. The check disposes the buffer itself.
 - The binder and everything after it: property names, types, values, and rows.

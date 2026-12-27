@@ -9,7 +9,7 @@ using FluentAssertions;
 // so these tests hold only what that comparison cannot show.
 public class InMemoryStepsTests
 {
-    private static readonly QueryKitConfiguration NoLimits = new(settings => (settings.MaxNestingDepth, settings.MaxInputLength) = (int.MaxValue, int.MaxValue));
+    private static readonly QueryKitConfiguration NoLimits = new(settings => (settings.MaxNestingDepth, settings.MaxInputLength, settings.MaxTerms) = (int.MaxValue, int.MaxValue, int.MaxValue));
 
     [Fact]
     public void a_filter_allocates_nothing_for_each_row()

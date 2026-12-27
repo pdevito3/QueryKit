@@ -1,0 +1,15 @@
+Breaks: a path of many names is one term, so a long path passes the limit
+Run: real "term limit"
+Expect: and the reference TooManyTerms
+
+--- a/QueryKit/Syntax/FilterReader.cs
++++ b/QueryKit/Syntax/FilterReader.cs
+@@ -336,7 +336,7 @@ internal ref struct FilterReader
+     // Each name of a path counts, because EF Core nests a join for each step
+     private int AddTerm(SyntaxNode term)
+     {
+-        _terms += term.Kind == NodeKind.Number ? 1 : term.Text.In(_text).Count('.') + 1;
++        _terms++;
+         return _nodes.Add(term);
+     }
+ 

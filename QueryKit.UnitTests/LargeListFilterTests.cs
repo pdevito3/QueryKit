@@ -227,7 +227,7 @@ public class LargeListFilterTests
             {
                 foreach (var filter in filters)
                 {
-                    var test = RowFilter.Create<Person>(filter, null, compile: true);
+                    var test = RowFilter.Create<Person>(filter, new QueryKitConfiguration(settings => settings.MaxTerms = int.MaxValue), compile: true);
                     results.Add(Compiles(test) ? rows.Count(test) : -1);
                 }
             },
@@ -246,7 +246,7 @@ public class LargeListFilterTests
     {
         var filter = "Age >= 0" + string.Concat(Enumerable.Repeat(" && Age >= 0", 10_000));
 
-        var config = new QueryKitConfiguration(settings => settings.MaxInputLength = int.MaxValue);
+        var config = new QueryKitConfiguration(settings => (settings.MaxInputLength, settings.MaxTerms) = (int.MaxValue, int.MaxValue));
 
         var test = RowFilter.Create<Person>(filter, config, compile: true);
 

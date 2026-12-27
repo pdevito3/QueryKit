@@ -15,6 +15,7 @@ internal ref struct FilterReader
     private FilterLexer _lexer;
     private ParenthesisScan _scan = new();
     private int _depth;
+    private int _terms;
 
     private FilterReader(ReadOnlySpan<char> text, NameTable names, int maxDepth, ref SyntaxBuffer nodes)
     {
@@ -28,6 +29,7 @@ internal ref struct FilterReader
     /// <exception cref="ParsingException">The text is not a filter.</exception>
     /// <exception cref="QueryKitInputLengthExceededException">The text is longer than the limit of the configuration.</exception>
     /// <exception cref="QueryKitNestingDepthExceededException">The parentheses are deeper than the limit of the configuration.</exception>
+    /// <exception cref="QueryKitTermCountExceededException">The filter has more terms than the limit of the configuration.</exception>
     public static int Read(ReadOnlySpan<char> text, IQueryKitConfiguration? config, ref SyntaxBuffer nodes)
     {
         var limits = config as IQueryKitParseLimits;
@@ -40,7 +42,13 @@ internal ref struct FilterReader
         var maxDepth = limits?.MaxNestingDepth ?? QueryKitSettings.DefaultMaxNestingDepth;
         var reader = new FilterReader(text, new NameTable(config), maxDepth, ref nodes);
         var root = reader.ReadClauses();
-        return reader._lexer.AtEnd ? root : throw reader.Error();
+        if (!reader._lexer.AtEnd)
+        {
+            throw reader.Error();
+        }
+
+        var maxTerms = limits?.MaxTerms ?? QueryKitSettings.DefaultMaxTerms;
+        return reader._terms <= maxTerms ? root : throw new QueryKitTermCountExceededException(reader._terms, maxTerms);
     }
 
     // Reads clauses with "and" and "or" between them. "and" binds tighter, so an "or" chain holds "and" chains.
@@ -92,7 +100,7 @@ internal ref struct FilterReader
         var hasName = _lexer.TryName(out var name);
         if (hasName && _lexer.TryComparisonOperator(out var op, out var flags))
         {
-            var left = _nodes.Add(new SyntaxNode(NodeKind.Name, name));
+            var left = AddTerm(new SyntaxNode(NodeKind.Name, name));
             return AddComparison(left, op, flags, ReadValue());
         }
 
@@ -112,7 +120,7 @@ internal ref struct FilterReader
     private bool TryReadComparedList(out int list, out byte op, out NodeFlags flags)
     {
         var start = _lexer.Position;
-        var firstNode = _nodes.Count;
+        var (firstNode, terms) = (_nodes.Count, _terms);
         if (TryReadNames(out list) && _lexer.TryComparisonOperator(out op, out flags) && !IsAtPathOrParenthesis())
         {
             return true;
@@ -120,6 +128,7 @@ internal ref struct FilterReader
 
         (op, flags) = (0, NodeFlags.None);
         _nodes.Truncate(firstNode);
+        _terms = terms;
         _lexer.Position = start;
         return false;
     }
@@ -137,7 +146,7 @@ internal ref struct FilterReader
                 return false;
             }
 
-            names.Append(_nodes.Add(new SyntaxNode(NodeKind.Name, name)), ref _nodes);
+            names.Append(AddTerm(new SyntaxNode(NodeKind.Name, name)), ref _nodes);
             _lexer.SkipWhiteSpace();
         }
         while (_lexer.TryTake(','));
@@ -229,11 +238,11 @@ internal ref struct FilterReader
         }
         else if (_lexer.TryPath(out var path, out _))
         {
-            term = _nodes.Add(new SyntaxNode(NodeKind.Name, path));
+            term = AddTerm(new SyntaxNode(NodeKind.Name, path));
         }
         else if (_lexer.TryNumber(out var number))
         {
-            term = _nodes.Add(new SyntaxNode(NodeKind.Number, number));
+            term = AddTerm(new SyntaxNode(NodeKind.Number, number));
         }
         else
         {
@@ -256,7 +265,7 @@ internal ref struct FilterReader
         }
         else if (!(hasAt && IsAtPath()) && _lexer.TryValue(out var node))
         {
-            value = _nodes.Add(node);
+            value = MayBeName(node) ? AddTerm(node) : _nodes.Add(node);
         }
         else
         {
@@ -319,6 +328,18 @@ internal ref struct FilterReader
 
         _depth--;
         _lexer.SkipWhiteSpace();
+    }
+
+    private readonly bool MayBeName(in SyntaxNode value)
+        => value.Kind == NodeKind.Bare
+            && !value.Text.In(_text).Equals("true", StringComparison.OrdinalIgnoreCase)
+            && !value.Text.In(_text).Equals("false", StringComparison.OrdinalIgnoreCase);
+
+    // Each name of a path counts, because EF Core nests a join for each step
+    private int AddTerm(SyntaxNode term)
+    {
+        _terms += term.Kind == NodeKind.Number ? 1 : term.Text.In(_text).Count('.') + 1;
+        return _nodes.Add(term);
     }
 
     private int AddComparison(int left, byte op, NodeFlags flags, int right)

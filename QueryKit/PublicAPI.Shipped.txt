@@ -75,6 +75,7 @@ QueryKit.Configuration.IQueryKitFilterBehavior.ParameterizeFilterValues.get -> b
 QueryKit.Configuration.IQueryKitParseLimits
 QueryKit.Configuration.IQueryKitParseLimits.MaxInputLength.get -> int
 QueryKit.Configuration.IQueryKitParseLimits.MaxNestingDepth.get -> int
+QueryKit.Configuration.IQueryKitParseLimits.MaxTerms.get -> int
 QueryKit.Configuration.IgnoredClauseBehavior
 QueryKit.Configuration.IgnoredClauseBehavior.Remove = 1 -> QueryKit.Configuration.IgnoredClauseBehavior
 QueryKit.Configuration.IgnoredClauseBehavior.ReplaceWithTrue = 0 -> QueryKit.Configuration.IgnoredClauseBehavior
@@ -134,6 +135,8 @@ QueryKit.Configuration.QueryKitConfiguration.MaxNestingDepth.get -> int
 QueryKit.Configuration.QueryKitConfiguration.MaxNestingDepth.set -> void
 QueryKit.Configuration.QueryKitConfiguration.MaxPropertyDepth.get -> int?
 QueryKit.Configuration.QueryKitConfiguration.MaxPropertyDepth.set -> void
+QueryKit.Configuration.QueryKitConfiguration.MaxTerms.get -> int
+QueryKit.Configuration.QueryKitConfiguration.MaxTerms.set -> void
 QueryKit.Configuration.QueryKitConfiguration.NotContainsOperator.get -> string!
 QueryKit.Configuration.QueryKitConfiguration.NotContainsOperator.set -> void
 QueryKit.Configuration.QueryKitConfiguration.NotEndsWithOperator.get -> string!
@@ -221,6 +224,8 @@ QueryKit.Configuration.QueryKitSettings.MaxNestingDepth.get -> int
 QueryKit.Configuration.QueryKitSettings.MaxNestingDepth.set -> void
 QueryKit.Configuration.QueryKitSettings.MaxPropertyDepth.get -> int?
 QueryKit.Configuration.QueryKitSettings.MaxPropertyDepth.set -> void
+QueryKit.Configuration.QueryKitSettings.MaxTerms.get -> int
+QueryKit.Configuration.QueryKitSettings.MaxTerms.set -> void
 QueryKit.Configuration.QueryKitSettings.NotContainsOperator.get -> string!
 QueryKit.Configuration.QueryKitSettings.NotContainsOperator.set -> void
 QueryKit.Configuration.QueryKitSettings.NotEndsWithOperator.get -> string!
@@ -279,6 +284,8 @@ QueryKit.Exceptions.QueryKitParsingReason.RefusesNull = 3 -> QueryKit.Exceptions
 QueryKit.Exceptions.QueryKitParsingReason.UnsupportedOperator = 1 -> QueryKit.Exceptions.QueryKitParsingReason
 QueryKit.Exceptions.QueryKitPropertyDepthExceededException
 QueryKit.Exceptions.QueryKitPropertyDepthExceededException.QueryKitPropertyDepthExceededException(string! propertyPath, int depth, int maxDepth) -> void
+QueryKit.Exceptions.QueryKitTermCountExceededException
+QueryKit.Exceptions.QueryKitTermCountExceededException.QueryKitTermCountExceededException(int count, int maxCount) -> void
 QueryKit.Exceptions.SortParsingException
 QueryKit.Exceptions.SortParsingException.PropertyName.get -> string!
 QueryKit.Exceptions.SortParsingException.SortParsingException(string! propertyName) -> void
@@ -433,6 +440,7 @@ abstract QueryKit.Generated.Step.Test(object? row) -> bool
 abstract QueryKit.Generated.TypeShape.Type.get -> System.Type!
 const QueryKit.Configuration.QueryKitSettings.DefaultMaxInputLength = 5000 -> int
 const QueryKit.Configuration.QueryKitSettings.DefaultMaxNestingDepth = 100 -> int
+const QueryKit.Configuration.QueryKitSettings.DefaultMaxTerms = 100 -> int
 const QueryKit.Operators.ComparisonOperator.AllPrefix = '%' -> char
 const QueryKit.Operators.ComparisonOperator.CaseSensitiveAppendix = '*' -> char
 override QueryKit.Generated.CollectionShape<TCollection, TItem>.Item.get -> QueryKit.Generated.TypeShape!

@@ -85,6 +85,8 @@ internal static class Scopes
 
     private static readonly Language TwoDeep = new(new QueryKitConfiguration(c => c.MaxNestingDepth = 2), new Words(MaxDepth: 2));
 
+    private static readonly Language TwoTerms = new(new QueryKitConfiguration(c => c.MaxTerms = 2), new Words(MaxTerms: 2));
+
     private static readonly Language QueryNames = new(
         new QueryKitConfiguration(c =>
         {
@@ -192,6 +194,9 @@ internal static class Scopes
 
         // The nesting limit counts each kind of parenthesis
         new Sequences("nesting limit", TwoDeep, 12, ["?"], ["(", ")", "a", "+", "==1", "a==1", ","], 7) { Expected = (960_800, 39) },
+
+        // The names of a try to read a list, which the reader gives up, must not count
+        new Sequences("term limit", TwoTerms, 12, ["?"], ["a", ".a", "(", ")", ",a", "+1.5", "==1.5", "==true", "||a==1"], 7) { Expected = (5_380_840, 187) },
 
         // More nodes than the first and the second array of the buffer hold, so the buffer grows at each place
         new Sequences("growth", Default, 12, [TenClauses + "?", TenClauses + TenClauses + "?"], ["(", ")", "a", "+", ",", "==1", "||a==1"], 6) { Expected = (274_514, 70) },

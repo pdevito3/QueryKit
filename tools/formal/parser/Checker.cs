@@ -79,6 +79,10 @@ internal static class Checker
         {
             answer = Answer.TooDeep;
         }
+        catch (QueryKitTermCountExceededException)
+        {
+            answer = Answer.TooManyTerms;
+        }
         catch (ParsingException e) when (!scope.IsSort)
         {
             answer = Answer.Rejects;

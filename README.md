@@ -10,7 +10,7 @@ dotnet add package QueryKit
 
 QueryKit needs .NET 10 or .NET 11, and C# 11 or later. It has no other dependencies.
 
-> **If your app accepts filters from users, set `MaxInputLength` to 600 or less.** A long filter can overflow the stack inside EF Core and stop the process. The default of 5,000 characters does not prevent this. See [Parse Limits](#parse-limits).
+> A filter can have up to 100 terms by default, which keeps a filter from a user from overflowing the stack inside EF Core and stopping the process. See [Parse Limits](#parse-limits).
 
 If we wanted to apply a filter to a `DbSet` called `People`, we just have to do something like this:
 
@@ -955,41 +955,46 @@ var filterExpression = FilterParser.ParseFilter<Recipe>(input, config);
 
 #### Parse Limits
 
-A filter can have up to 5,000 characters and up to 100 levels of nested parentheses. Two settings change these limits. A list of about 127 GUIDs in quotes has 5,000 characters, so an app that sends longer lists needs a higher `MaxInputLength`.
-
-**If your app accepts filters from users, set `MaxInputLength` to 600 or less.** The default does not prevent the fault that follows. When a filter or a sort needs more stack than the thread has for the code of QueryKit, QueryKit throws a `ParsingException`. EF Core does not have this protection. It reads the expression tree with recursion, so a deep filter or a long filter can overflow the stack there. The overflow stops the process, and your app cannot catch it. A list with `AsQueryable()` has the same risk.
+A filter can have up to 100 terms, up to 100 levels of nested parentheses, and up to 5,000 characters. Three settings change these limits:
 
 ```csharp
 var config = new QueryKitConfiguration(config =>
 {
-    config.MaxInputLength = 600;
+    config.MaxTerms = 50;
     config.MaxNestingDepth = 5;
+    config.MaxInputLength = 20_000;
 });
 var filterExpression = FilterParser.ParseFilter<Recipe>(input, config);
 ```
 
+- `MaxTerms` is a number of terms in the whole filter. A term is one name in a property path, or one name or number in arithmetic. A filter that goes over the limit throws a `QueryKitTermCountExceededException`. The default is 100. To turn the limit off, use `int.MaxValue`.
 - `MaxNestingDepth` is a number of levels of parentheses. A logical group, an arithmetic group, and a property list each count as one level. A `(` or `)` inside a quoted value does not count. A filter that goes over the limit throws a `QueryKitNestingDepthExceededException`. The default is 100. To turn the limit off, use `int.MaxValue`.
-- `MaxInputLength` is a number of characters. A filter that goes over the limit throws a `QueryKitInputLengthExceededException` before parsing starts. The default is 5,000. To turn the limit off, use `int.MaxValue`.
+- `MaxInputLength` is a number of characters. A filter that goes over the limit throws a `QueryKitInputLengthExceededException` before parsing starts. The default is 5,000. To turn the limit off, use `int.MaxValue`. A list of about 127 GUIDs in quotes has 5,000 characters, so an app that sends longer lists needs a higher limit.
 
-Before you set a higher `MaxNestingDepth`, check the stack size of the threads that run your queries. In our tests with one clause at each level, EF Core usually overflowed at about 716 levels on a 1 MB stack, 345 levels on a 512 KB stack, and 159 levels on a 256 KB stack. But .NET can optimize the code of EF Core while the app runs, and the same query can then need more stack. In a few test runs, EF Core overflowed at 97 levels on a 256 KB stack. So set a limit of no more than half of these values. On a 256 KB stack, set a limit below the default, such as 50.
-
-`MaxNestingDepth` does not limit a flat chain of `&&` or `||` clauses, but a long chain can also overflow the stack in EF Core. The same is true for a chain inside a group. `MaxInputLength` is the only limit on a chain. The number of clauses that overflows the stack is the same as the number of levels above.
-
-A sum and a property list are the shortest chains. Each item of `(Id + 1 + 1) > 1` adds one level and can have only 2 characters. In our tests on a normal .NET thread, a property list of 5,000 characters stopped the process on macOS and on Alpine Linux. On a 1 MB stack, it stopped the process on each system, and about 2,200 characters were the limit on macOS. After an app ran thousands of queries, a filter of 1,000 characters also stopped it on a 1 MB stack. The filters with these lengths passed, also after 4,000 queries. They are test results and not a guarantee:
-
-| Stack of the thread that runs the query | `MaxInputLength` |
+| Filter | Terms |
 |---|---|
-| 1 MB or more | 600 |
-| 512 KB | 300 |
-| 256 KB | 100 |
+| `Age > 25` | 1 |
+| `Author.Recipe.Title == "salt"` | 3 |
+| `Age > Rating` | 2 |
+| `(Title, Author.Name) == "salt"` | 3 |
+| `(Age + 1 + 1) > 5` | 3 |
+| `Age ^^ [1, 2, 3, 4]` | 1 |
 
-Some hosts, such as IIS in-process hosting, run queries on threads with a small stack.
+The values in a list do not count. So to compare one property with many values, use one `^^` with a list, and not many `==` clauses. An unquoted word on the right side, such as an enum value, counts as a name. The words `true`, `false`, and `null` do not count.
+
+`MaxTerms` protects the process. EF Core reads the expression tree with recursion, and each clause, each arithmetic operand, and each step of a path makes the tree deeper. A filter with too many of them overflows the stack inside EF Core. That stops the process, and your app cannot catch it. A list with `AsQueryable()` has the same risk. When a filter or a sort needs more stack than the thread has for the code of QueryKit itself, QueryKit throws a `ParsingException`.
+
+The limit of 100 terms is for threads with a stack of 1 MB or more. In our tests on 1 MB, EF Core overflowed at a little over 400 clauses. For the steps of one path, the lowest value was 162, and most tests overflowed at about 200. So the default keeps more than a third of the stack free, also in the worst case that we found. Before you set a higher limit, check the stack size of the threads that run your queries, and test your longest filters on such a thread. Some hosts, such as IIS in-process hosting, run queries on threads with a small stack. On 512 KB, 100 ordinary clauses still pass, but a filter of only path steps can overflow the stack. For these threads, set a lower limit in proportion, such as 50 for 512 KB and 25 for 256 KB.
+
+`MaxTerms` does not cover these cases:
+
+- A query name that you map to a long path. `HasQueryName("chef")` on `Author.Recipe.Author.Name` counts as one name. Keep such paths short, or set a lower limit.
+- A derived property or a custom operation. Each one also counts as one name, whatever the size of its lambda.
+- A sort. The limits apply only to filters. If your app accepts sorts from users, check the length of the sort string.
 
 For rows in memory, LINQ reads the rows after `ApplyQueryKitFilter` returns. If your app reads them on a thread with a smaller stack, QueryKit throws an `InsufficientExecutionStackException` there. For a sort with thousands of keys, LINQ itself can overflow the smaller stack.
 
-The limits apply only to filter strings. A sort string has no limit, and the number of items in a list has no limit. If your app accepts sorts from users, check the length of the sort string.
-
-Both settings come from the `IQueryKitParseLimits` interface. `QueryKitConfiguration` implements this interface, so a custom configuration class can implement `IQueryKitParseLimits` directly instead. A custom configuration class that does not implement it gets the default limits.
+The settings come from the `IQueryKitParseLimits` interface. `QueryKitConfiguration` implements this interface, so a custom configuration class can implement `IQueryKitParseLimits` directly instead. A custom configuration class that does not implement it gets the default limits.
 
 ### Nested Objects
 
@@ -1252,6 +1257,7 @@ any exception thrown by QueryKit.
 * A `QueryKitPropertyDepthExceededException` will be thrown when a property path exceeds the configured `MaxPropertyDepth` limit.
 * A `QueryKitInputLengthExceededException` will be thrown when a filter string exceeds the configured `MaxInputLength` limit.
 * A `QueryKitNestingDepthExceededException` will be thrown when a filter string exceeds the `MaxNestingDepth` limit. The default limit is 100 levels.
+* A `QueryKitTermCountExceededException` will be thrown when a filter string exceeds the `MaxTerms` limit. The default limit is 100 terms.
 
 Read the data of an exception from its properties, not from its message. A message can change in a later version.
 

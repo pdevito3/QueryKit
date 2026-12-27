@@ -23,7 +23,7 @@ perl -0pi -e 's/new AutoFaker<TestingPerson>\(\).*?\.Generate\(\)/new FakeTestin
 # - The shims in namespace QueryKit.Harvest hide the QueryKit entry points, TestBase, and the database.
 # - Each test starts from one seed, so both sides see the same rows and the same filter text.
 # - Two tests take a random operator from ComparisonOperator.List, which v1 sorts by name and v2 by value (break 3).
-# - V1Configuration takes back three new defaults.
+# - V1Configuration takes back four new defaults.
 # - A source generator cannot see a private type, so each private test type becomes internal.
 find "$corpus" -name '*.cs' -print0 | xargs -0 perl -pi -e '
     s/^namespace QueryKit\.(UnitTests|IntegrationTests)/namespace QueryKit.Harvest.$1/;
