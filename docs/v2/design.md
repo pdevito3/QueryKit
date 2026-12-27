@@ -1006,7 +1006,7 @@ SQL text:
 Types that the build of this project cannot see, each with a build report (section 3.7 gives the level and the cases with no report):
 
 52. A type that a filter gets only through a generic interface or base type of another project, when only a method body of another project names it, needs `QueryKitType` (QK013).
-53. A member whose type is in, or is built on a type of, an assembly that the project does not reference does not resolve, and neither do the members of such a base type. `HasConversion<string>` does not build a type when another constructor names such a type (QK011, QK002). An operator does not work when C# must read such a type to choose it, and the build has no report for this.
+53. A member whose type is in, or is built on a type of, an assembly that the project does not reference does not resolve, and neither do the members of such a base type. `HasConversion<string>` does not build a type when another constructor names such a type (QK011, QK002). An operator does not work when C# must read such a type to choose it, and the build has no report for this. On a list, the same applies to an operator that both operand types declare, because C# cannot choose one.
 54. A member whose type has the same full name in two referenced assemblies, or in the project and in a reference, does not resolve, when the project can access both types (QK011).
 55. A derived property whose lambda is in another assembly needs `QueryKitType` for the type that the lambda returns, unless a filter reaches the type in another way (QK012).
 56. A library that uses QueryKit and was built without the generator needs a new build, or `QueryKitType` for the types that it filters (QK014).

@@ -281,6 +281,8 @@ A filter does not find a member when your project does not reference the assembl
 
 An operator of your own type can need such a type too, for example when one overload of `+` takes it. A filter such as `(Price + Tax) > Price` then throws a `ParsingException`, and the build has no report for it. Add the reference to the assembly.
 
+If both types of an operation declare the same operator, C# cannot choose one, and a filter on a list throws a `ParsingException`. Declare the operator on one of the types.
+
 **With `AllowUnknownProperties`, a filter on such a member returns every row.** Add the reference that the message names.
 
 `QK011` also reports a member whose type has the same full name in two assemblies that your project references. Give one of the two references an extern alias.
